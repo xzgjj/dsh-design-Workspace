@@ -3,18 +3,41 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "设计工作台：PPT / 网页 / 图文卡片 / 文字，一个会话一个交付物、一块画布。",
+  "description": "设计工作台 · DeepSeek Harness 插件：首页 + 演示文稿 / 网页 / 图文卡片 / 文字四个工位，对话驱动改稿。",
   "license": "MIT",
   "main": "lib/host/index.js",
+  "exports": {
+    ".": "./lib/host/index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "lib",
+    "locale",
+    "cordis.patch.yml",
+    "icon.svg",
+    "docs"
+  ],
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node scripts/ci/run-tests.mjs",
-    "test:unit": "node scripts/ci/run-tests.mjs --level unit",
-    "ci": "node scripts/ci/run-all.mjs",
-    "ci:fast": "node scripts/ci/run-all.mjs --profile fast",
-    "ci:baseline": "node scripts/ci/init-baselines.mjs",
+    "test": "node --test \"tests/unit/*.test.mjs\" \"tests/integration/*.test.mjs\"",
+    "ci": "npm run typecheck && npm run build && npm run test",
+    "ci:gate": "node scripts/ci/run-all.mjs",
     "ci:install-hooks": "node scripts/ci/install-hooks.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

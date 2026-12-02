@@ -7,3 +7,4 @@
 | `scripts/ci` | unit | node | `tests/ci/ci.test.mjs` | fast |
 | `src/host` | unit | node | `tests/unit/request-trust.test.mjs` | fast, isolated |
 | `src/host` | integration | node | `tests/integration/status.test.mjs` | fast, fake-ctx |
+| `src/client` | unit | node | `tests/unit/client-entry.test.mjs` | fast |
