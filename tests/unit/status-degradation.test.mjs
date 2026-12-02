@@ -50,6 +50,29 @@ test('技能表按名称识别五类能力，缺哪个就 false', async () => {
   assert.deepEqual(view.skills, { ppt: true, page: true, card: true, humanizer: true, voice: false })
 })
 
+test('技能服务返回非数组时不崩，按缺失降级', async () => {
+  const view = await readStatusView({
+    ...BASE,
+    services: services({ skills: { list: () => ({ skills: [{ name: 'dsh-ppt' }] }) } }),
+  })
+  assert.deepEqual(view.skills, { ppt: false, page: false, card: false, humanizer: false, voice: false })
+})
+
+/**
+ * 回归：宿主 `dsh-skill` 的 `list()` 是 async（返回 Promise），旧实现直接
+ * `.map` 会抛 `listSkills(...).map is not a function` → `/status` 500 →
+ * 客户端心跳 3 s 内撤掉左栏入口（桌面实测 2026-12-02）。
+ */
+test('技能服务异步 list()（宿主真实形态）能识别，不把 Promise 当数组', async () => {
+  const view = await readStatusView({
+    ...BASE,
+    services: services({
+      skills: { list: async () => [{ name: 'dsh-ppt' }, { id: 'guizang-page' }, 'social-card', { name: 'humanizer' }, { name: 'voice-input' }] },
+    }),
+  })
+  assert.deepEqual(view.skills, { ppt: true, page: true, card: true, humanizer: true, voice: true })
+})
+
 test('服务读取抛错时降级而不透传异常', async () => {
   const view = await readStatusView({
     ...BASE,

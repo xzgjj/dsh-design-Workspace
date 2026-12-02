@@ -37,7 +37,8 @@ interface DefaultModelLike {
 }
 
 interface SkillsLike {
-  list(): unknown[]
+  /** 宿主的 `list()` 是异步的（`@deepseek-ai/dsh-skill` 0.2.1+ 返回 Promise）。 */
+  list(): unknown
 }
 
 function isSelection(value: unknown): value is ModelSelection {
@@ -67,19 +68,26 @@ function skillNameOf(item: unknown): string {
   return String(row.name ?? row.id ?? '').toLowerCase()
 }
 
-function listSkills(services: StatusServiceHost): unknown[] {
+/**
+ * 读技能摘要；宿主的 `list()` 可能是异步的，也必须容忍非数组返回。
+ *
+ * 这两条都按"没有装技能"降级——`/status` 是左栏图标的探活口，
+ * 它一旦 500，心跳会在 3 s 内把入口撤掉，页面看起来就是"图标没出现"。
+ */
+async function listSkills(services: StatusServiceHost): Promise<unknown[]> {
   try {
     const service = services.get('skills') as SkillsLike | undefined
     if (!service || typeof service.list !== 'function') return []
-    return service.list()
+    const value = await service.list()
+    return Array.isArray(value) ? value : []
   } catch {
     // 技能服务可选：读失败等价于"没有装技能"，页面据此显示灰条。
     return []
   }
 }
 
-function skillNames(services: StatusServiceHost): string[] {
-  return listSkills(services).map(skillNameOf)
+async function skillNames(services: StatusServiceHost): Promise<string[]> {
+  return (await listSkills(services)).map(skillNameOf)
 }
 
 function readSkills(names: string[]): SkillsStatus {
@@ -106,7 +114,7 @@ function readEngine(): EngineStatus {
  */
 export async function readStatusView(input: StatusInput): Promise<StatusView> {
   const model = readModel(input.services)
-  const names = skillNames(input.services)
+  const names = await skillNames(input.services)
   return {
     app: 'des-design',
     packageVersion: input.packageVersion,
