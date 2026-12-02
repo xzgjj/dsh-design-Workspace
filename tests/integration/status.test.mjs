@@ -88,6 +88,26 @@ test('GET /status 返回契约与引擎未接入状态', async () => {
     assert.equal(body.data.engine.ok, false)
     assert.deepEqual(body.data.capabilities, ['entry', 'status'])
     assert.equal(body.data.model.current, null)
+    assert.equal(body.data.adapterVersion, 0)
+    assert.equal(body.data.agent.available, false)
+    assert.deepEqual(body.data.engine.capabilities, {})
+    assert.deepEqual(body.data.skills, { ppt: false, page: false, card: false, humanizer: false, voice: false })
+    assert.deepEqual(body.data.queue, { running: 0, queued: 0 })
+    assert.ok(body.data.disk.freeBytes === null || Number.isInteger(body.data.disk.freeBytes))
+  } finally {
+    await app.close()
+  }
+})
+
+test('HEAD /status 只回头，不返回 body', async () => {
+  const app = await boot()
+  try {
+    const response = await request(app.port, '/des-design/api/status', {
+      method: 'HEAD',
+      headers: { host: `127.0.0.1:${app.port}` },
+    })
+    assert.equal(response.status, 200)
+    assert.equal(response.body, '')
   } finally {
     await app.close()
   }

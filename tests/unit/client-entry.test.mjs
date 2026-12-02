@@ -38,7 +38,7 @@ const ReactStub = {
   Fragment: 'fragment',
 }
 
-test('client bundle 注册左栏入口与整页面板，并带 3 秒心跳', async () => {
+test('client bundle 注册左栏入口与整页面板，并带 1.5 秒心跳（N-06）', async () => {
   const document = makeDocument()
   const loads = []
   const registrations = []
@@ -111,7 +111,7 @@ test('client bundle 注册左栏入口与整页面板，并带 3 秒心跳', asy
     assert.ok(localeRegisters[0].dict['tab.label'])
 
     assert.ok(heartbeat, '心跳没有启动')
-    assert.equal(heartbeat.ms, 3000)
+    assert.equal(heartbeat.ms, 1500)
   } finally {
     effectCleanup?.()
     globalThis.setInterval = realSetInterval

@@ -8,3 +8,10 @@
 | `src/host` | unit | node | `tests/unit/request-trust.test.mjs` | fast, isolated |
 | `src/host` | integration | node | `tests/integration/status.test.mjs` | fast, fake-ctx |
 | `src/client` | unit | node | `tests/unit/client-entry.test.mjs` | fast |
+| `src/shared` | unit | node | `tests/unit/contract.test.mjs` | fast, isolated |
+| `src/host` | unit | node | `tests/unit/status-degradation.test.mjs` | fast, isolated |
+| `src/shared` | unit | node | `tests/unit/ops.test.mjs` | fast, isolated |
+| `src/client` | unit | node | `tests/unit/client-panel.test.mjs` | fast, fake-ctx |
+| `src/client` | unit | node | `tests/unit/client-heartbeat.test.mjs` | fast, fake-ctx |
+| `src/host` | integration | node | `tests/integration/status-channels.test.mjs` | fast, fake-ctx |
+

@@ -1,0 +1,124 @@
+/**
+ * 面板状态仓（订阅式）。
+ *
+ * 客户端不允许直接读写宿主状态，所有数据都经 `/des-design/api/*`；
+ * 这里只保存"最近一次成功读取的结果"，失败一律降级为空值并保留离线态。
+ */
+
+import type { ProjectSummary, StatusView } from '../shared/contract.js'
+import { defaultTab, PAGE_IDS, type PageId } from './nav.js'
+import type { FetchLike, ProjectsPayload, StatusPayload } from './types.js'
+
+export interface PanelSnapshot {
+  status: StatusView | null
+  online: boolean
+  loading: boolean
+  works: ProjectSummary[]
+  query: string
+  draft: string
+  page: PageId
+  tab: Record<PageId, string>
+}
+
+export interface PanelStore {
+  get(): PanelSnapshot
+  subscribe(listener: (snapshot: PanelSnapshot) => void): () => void
+  setOnline(next: boolean): void
+  setQuery(value: string): void
+  setDraft(value: string): void
+  setPage(page: PageId): void
+  setTab(page: PageId, tab: string): void
+  refresh(): Promise<void>
+  loadStatus(): Promise<void>
+  loadWorks(limit?: number): Promise<void>
+}
+
+const API = '/des-design/api'
+
+function initialTabs(): Record<PageId, string> {
+ return Object.fromEntries(PAGE_IDS.map(id => [id, defaultTab(id) ?? ''])) as Record<PageId, string>
+}
+
+function isStatus(payload: unknown): StatusView | null {
+ const body = payload as StatusPayload | null
+ return body?.ok === true && body.data !== undefined ? body.data : null
+}
+
+function isProjects(payload: unknown): ProjectSummary[] {
+ const body = payload as ProjectsPayload | null
+ if (body?.ok !== true || body.data === undefined) return []
+ return Array.isArray(body.data.items) ? body.data.items : []
+}
+
+/**
+ * 创建面板状态仓。
+ *
+ * @param deps.fetchImpl - 宿主注入或测试注入的 fetch。
+ */
+export function createPanelStore(deps: { fetchImpl: FetchLike }): PanelStore {
+ let snapshot: PanelSnapshot = {
+  status: null,
+  online: true,
+  loading: true,
+  works: [],
+  query: '',
+  draft: '',
+  page: 'home',
+  tab: initialTabs(),
+ }
+ const listeners = new Set<(value: PanelSnapshot) => void>()
+
+ const emit = (patch: Partial<PanelSnapshot>): void => {
+  snapshot = { ...snapshot, ...patch }
+  for (const listener of listeners) listener(snapshot)
+ }
+
+ const loadStatus = async (): Promise<void> => {
+  try {
+   const response = await deps.fetchImpl(`${API}/status`, { cache: 'no-store' })
+   emit({ status: response.ok ? isStatus(await response.json()) : null, loading: false })
+  } catch {
+   // 状态读取失败只表示"这次读不到"，在线与否由心跳独立判定。
+   emit({ status: null, loading: false })
+  }
+ }
+
+ const loadWorks = async (limit = 50): Promise<void> => {
+  try {
+   const response = await deps.fetchImpl(`${API}/projects?limit=${limit}`, { cache: 'no-store' })
+   emit({ works: response.ok ? isProjects(await response.json()) : [] })
+  } catch {
+   // 列表读不到时显示空态，不阻断页面其余部分。
+   emit({ works: [] })
+  }
+ }
+
+ const setOnline = (next: boolean): void => {
+  if (snapshot.online === next) return
+  emit({ online: next })
+  if (next) {
+   void loadStatus()
+   void loadWorks()
+  }
+ }
+
+ return {
+  get: () => snapshot,
+  subscribe(listener) {
+   listeners.add(listener)
+   return () => {
+    listeners.delete(listener)
+   }
+  },
+  setOnline,
+  setQuery: value => emit({ query: value }),
+  setDraft: value => emit({ draft: value }),
+  setPage: page => emit({ page }),
+  setTab: (page, tab) => emit({ tab: { ...snapshot.tab, [page]: tab } }),
+  async refresh() {
+   await Promise.all([loadStatus(), loadWorks()])
+  },
+  loadStatus,
+  loadWorks,
+ }
+}
