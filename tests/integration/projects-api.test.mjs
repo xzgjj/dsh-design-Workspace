@@ -135,3 +135,40 @@ test('目录/示例/资产：静态清单与 sha 寻址，任意路径 404', asy
     assert.equal(wrong.status, 400)
   })
 })
+
+test('对话计划落稿：接受 deck（含 4:5 画幅与多页），坏页按 BAD_REQUEST', async () => {
+  await withApp(async ({ json }) => {
+    const deck = {
+      title: '上新卡片',
+      language: 'zh-CN',
+      theme: 'default',
+      aspect: '4:5',
+      slides: [
+        { id: 's1', layout: 'card', title: '新品一' },
+        { id: 's2', layout: 'card', title: '新品二' },
+      ],
+    }
+    const created = await json('/des-design/api/projects', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ kind: 'card', title: deck.title, source: 'example', deck }),
+    })
+    assert.equal(created.status, 201)
+    assert.equal(created.body.data.meta.aspect, '4:5', '画幅取 deck.aspect')
+    assert.equal(created.body.data.meta.slideCount, 2)
+    assert.equal(created.body.data.meta.source, 'example')
+
+    const bad = await json('/des-design/api/projects', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ kind: 'card', deck: { title: '坏页', slides: ['oops'] } }),
+    })
+    assert.equal(bad.status, 400)
+    assert.equal(bad.body.error.code, 'BAD_REQUEST')
+
+    const empty = await json('/des-design/api/projects', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ kind: 'ppt', deck: { title: '空', slides: [] } }),
+    })
+    assert.equal(empty.status, 400)
+    assert.equal(empty.body.error.code, 'BAD_REQUEST')
+  })
+})

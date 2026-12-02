@@ -1,0 +1,40 @@
+/**
+ * 对话路由：SSE 编码、文件导入与技能清单。
+ *
+ * 事件帧固定为 `data: <json>\n\n`；客户端只按 `type` 分派，不解析文本。
+ */
+
+import type { Hono } from 'hono'
+
+import { API_PREFIX } from '../../shared/contract.js'
+import { jsonOk, methodNotAllowed, readJsonBody } from '../http.js'
+import { registerChatStream } from './chat-stream.js'
+import { importFile } from '../services/imports.js'
+import type { ChatService } from '../services/chat.js'
+
+const BASE = `${API_PREFIX}/chat`
+
+/**
+ * 注册对话相关路由。
+ *
+ * @param app - Hono 实例。
+ * @param service - 对话业务层。
+ * @param dataDir - 导入文件落点。
+ */
+export function registerChatRoutes(app: Hono, service: ChatService, dataDir: string): void {
+  app.post(`${BASE}/stream`, context => registerChatStream(context, service))
+  app.all(`${BASE}/stream`, () => methodNotAllowed('POST'))
+
+  app.get(`${BASE}/history`, async context => {
+    const threadId = context.req.query('threadId') ?? ''
+    return jsonOk(await service.history(threadId, context.req.query('limit')))
+  })
+  app.all(`${BASE}/history`, () => methodNotAllowed('GET, HEAD'))
+
+  app.get(`${API_PREFIX}/skills`, async context => jsonOk({ items: await service.skills() }))
+  app.all(`${API_PREFIX}/skills`, () => methodNotAllowed('GET, HEAD'))
+
+  app.post(`${API_PREFIX}/files/import`, async context => jsonOk(await importFile(dataDir, await readJsonBody(context.req.raw)), 201))
+  app.all(`${API_PREFIX}/files/import`, () => methodNotAllowed('POST'))
+}
+

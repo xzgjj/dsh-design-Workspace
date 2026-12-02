@@ -108,7 +108,7 @@ export async function createProject(options: {
     id,
     kind: options.kind,
     title,
-    aspect: DEFAULT_ASPECT[options.kind],
+    aspect: options.deck?.aspect ?? DEFAULT_ASPECT[options.kind],
     themeId: 'default',
     masterId: 'default',
     brandLocked: false,

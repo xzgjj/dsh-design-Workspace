@@ -5,7 +5,7 @@
  * 避免 `PROJECT_NOT_FOUND:des-x` 这种内部细节漏到客户端。
  */
 
-import type { Aspect, Op, ProjectKind, ProjectSource } from '../../shared/contract.js'
+import type { Aspect, Deck, Op, ProjectKind, ProjectSource, Slide } from '../../shared/contract.js'
 import { validateOps } from '../../shared/ops-validate.js'
 import { isRecord } from '../../shared/guards.js'
 import { DesDesignError } from '../errors.js'
@@ -38,6 +38,44 @@ function requireString(value: unknown, label: string, max = 120): string {
   return value.trim()
 }
 
+/** 对话计划落稿时的 deck 上限；与 `Deck` 契约一致，超出按参数错误。 */
+const DECK_SLIDE_LIMIT = 80
+
+function parseSlide(value: unknown, index: number): Slide {
+  if (!isRecord(value)) throw new DesDesignError('BAD_REQUEST', `第 ${index + 1} 页必须是对象`)
+  const title = typeof value.title === 'string' ? value.title : ''
+  const layout = typeof value.layout === 'string' && value.layout.trim() !== '' ? value.layout.trim() : 'content'
+  const id = typeof value.id === 'string' && value.id.trim() !== '' ? value.id.trim() : `s${index + 1}`
+  if (title.length > 300) throw new DesDesignError('BAD_REQUEST', `第 ${index + 1} 页标题超过 300 字`)
+  return { ...value, id, layout, title } as Slide
+}
+
+/** 只做形状校验：内容正确性交给工位渲染阶段。 */
+function textOr(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : fallback
+}
+
+function aspectOr(value: unknown): Aspect | undefined {
+  return ASPECTS.includes(value as Aspect) ? (value as Aspect) : undefined
+}
+
+/** 只做形状校验：内容正确性交给工位渲染阶段。 */
+function parseDeckInput(value: unknown): Deck | undefined {
+  if (value === undefined) return undefined
+  if (!isRecord(value)) throw new DesDesignError('BAD_REQUEST', 'deck 必须是对象')
+  if (!Array.isArray(value.slides) || value.slides.length === 0) throw new DesDesignError('BAD_REQUEST', 'deck.slides 至少一页')
+  if (value.slides.length > DECK_SLIDE_LIMIT) throw new DesDesignError('BAD_REQUEST', `deck.slides 最多 ${DECK_SLIDE_LIMIT} 页`)
+  const aspect = aspectOr(value.aspect)
+  return {
+    ...value,
+    title: textOr(value.title, '未命名作品'),
+    language: textOr(value.language, 'zh-CN'),
+    theme: textOr(value.theme, 'default'),
+    slides: value.slides.map(parseSlide),
+    ...(aspect === undefined ? {} : { aspect }),
+  } as Deck
+}
+
 function requireRevision(value: unknown): number {
   if (!Number.isInteger(value) || (value as number) < 1) throw new DesDesignError('BAD_REQUEST', 'baseRevision 必须是正整数')
   return value as number
@@ -68,8 +106,9 @@ export class ProjectService {
     const source = typeof body.source === 'string' && SOURCES.includes(body.source as ProjectSource)
       ? (body.source as ProjectSource)
       : 'blank'
+    const deck = parseDeckInput(body.deck)
     try {
-      return await createProject({ dataDir: this.dataDir, kind, title, source })
+      return await createProject({ dataDir: this.dataDir, kind, title, source, ...(deck === undefined ? {} : { deck }) })
     } catch (error) {
       fail(error)
     }

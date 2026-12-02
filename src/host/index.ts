@@ -22,6 +22,9 @@ import { LibraryService } from './services/library.js'
 import { registerProjectRoutes } from './routes/projects.js'
 import { registerLibraryRoutes } from './routes/library.js'
 import { registerMiscRoutes } from './routes/misc.js'
+import { registerChatRoutes } from './routes/chat.js'
+import { ChatService } from './services/chat.js'
+import type { LlmLike } from './conversation/model-chat.js'
 
 /** 供契约/集成测试直接引用，避免测试去碰内部文件布局。 */
 export { createApp } from './app.js'
@@ -39,6 +42,11 @@ export { migrateSources } from './services/migrate.js'
 export { gcDataDir } from './storage/gc.js'
 export { readAsset, listExamples } from './services/assets.js'
 export { MOTION_TABLE, resolveMotion, flipDelta, staggerDelay } from '../shared/motion.js'
+export { ChatService } from './services/chat.js'
+export { runDesignChat, shouldPlan } from './conversation/model-chat.js'
+export { ensureThread, appendTurn, readHistory, newThreadId } from './conversation/thread-store.js'
+export { importFile, IMPORT_LIMIT_BYTES } from './services/imports.js'
+export { encodeEvent, errorEvent } from './routes/sse.js'
 export { createProject, readProject, applyProjectOps, undoProject, restoreProject, recoverProject, listHistory } from './repository/project-repo.js'
 export { listIndex, upsertIndex, countIndex } from './repository/index-repo.js'
 export { addLibraryItem, listLibrary, relinkLibraryItem } from './repository/library-repo.js'
@@ -53,24 +61,52 @@ interface HostContext {
   effect?(callback: () => () => void): () => void
 }
 
-/** 本阶段真正接通的能力；没接的不许先报（SPEC-P0 R-04）。 */
+/** 基线能力；`chat` 只在宿主真的提供 `llm` 时才追加，避免"报了却不能聊"。 */
 const CAPABILITIES = ['entry', 'status', 'projects', 'library', 'assets', 'examples'] as const
+
+function capabilitiesOf(host: { get(name: string): unknown }): string[] {
+  try {
+    return host.get('llm') === undefined ? [...CAPABILITIES] : [...CAPABILITIES, 'chat']
+  } catch {
+    // 服务读取异常按"没有模型"处理：状态接口不能因此失败。
+    return [...CAPABILITIES]
+  }
+}
 
 /**
  * 装配带数据路由的 app（Host 与测试共用，避免两套挂载）。
  *
  * @param dataDir - 数据根。
  * @param status - 状态读取函数。
+ * @param host - 宿主服务读取口（`llm`、`agentDefaultModel`、`skills`）；测试可省略。
  */
-export function createDataApp(dataDir: string, status: () => Promise<import('../shared/contract.js').StatusView>) {
+export function createDataApp(
+  dataDir: string,
+  status: () => Promise<import('../shared/contract.js').StatusView>,
+  host: { get(name: string): unknown } = { get: () => undefined },
+) {
   const projects = new ProjectService(dataDir)
   const library = new LibraryService(dataDir)
+  const model = {
+    llm: host.get('llm') as LlmLike | undefined,
+    selection: (): { provider: string; model: string } | null => {
+      try {
+        const service = host.get('agentDefaultModel') as { currentSelection?: () => { provider: string; model: string } | null } | undefined
+        return service?.currentSelection?.() ?? null
+      } catch {
+        // 默认模型服务可选；读不到就是"未配置模型"，由 NO_MODEL 错误码表达。
+        return null
+      }
+    },
+  }
+  const chat = new ChatService({ dataDir, model, host })
   return createApp({
     status,
     attach: instance => {
       registerProjectRoutes(instance, projects)
       registerLibraryRoutes(instance, library)
       registerMiscRoutes(instance, dataDir)
+      registerChatRoutes(instance, chat, dataDir)
     },
   })
 }
@@ -83,12 +119,13 @@ export function createDataApp(dataDir: string, status: () => Promise<import('../
  */
 export function apply(ctx: HostContext, rawConfig?: Record<string, unknown>): void {
   const config = resolveConfig(rawConfig)
+  const host = { get: (name: string): unknown => ctx.get(name) }
   const app = createDataApp(config.dataDir, () => readStatusView({
-    services: { get: name => ctx.get(name) },
+    services: host,
     dataDir: config.dataDir,
-    capabilities: CAPABILITIES,
+    capabilities: capabilitiesOf(host),
     packageVersion: pkg.version,
-  }))
+  }), host)
   const dispose = registerApi(ctx, {
     prefix: API_PREFIX,
     handler: async request => app.fetch(request),

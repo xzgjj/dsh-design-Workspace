@@ -18,6 +18,7 @@ import {
   type StatusView,
 } from '../shared/contract.js'
 import { readFreeBytes } from './disk.js'
+import { readSkillRows } from './skill-rows.js'
 
 /** 只读宿主服务的窄接口，避免把整个 ctx 类型带进状态层。 */
 export interface StatusServiceHost {
@@ -34,11 +35,6 @@ export interface StatusInput {
 
 interface DefaultModelLike {
   currentSelection(): ModelSelection | null
-}
-
-interface SkillsLike {
-  /** 宿主的 `list()` 是异步的（`@deepseek-ai/dsh-skill` 0.2.1+ 返回 Promise）。 */
-  list(): unknown
 }
 
 function isSelection(value: unknown): value is ModelSelection {
@@ -69,21 +65,13 @@ function skillNameOf(item: unknown): string {
 }
 
 /**
- * 读技能摘要；宿主的 `list()` 可能是异步的，也必须容忍非数组返回。
+ * 读技能摘要。
  *
- * 这两条都按"没有装技能"降级——`/status` 是左栏图标的探活口，
+ * 必须容忍异步 `list()` 与非数组返回——`/status` 是左栏图标的探活口，
  * 它一旦 500，心跳会在 3 s 内把入口撤掉，页面看起来就是"图标没出现"。
  */
 async function listSkills(services: StatusServiceHost): Promise<unknown[]> {
-  try {
-    const service = services.get('skills') as SkillsLike | undefined
-    if (!service || typeof service.list !== 'function') return []
-    const value = await service.list()
-    return Array.isArray(value) ? value : []
-  } catch {
-    // 技能服务可选：读失败等价于"没有装技能"，页面据此显示灰条。
-    return []
-  }
+  return readSkillRows(services)
 }
 
 async function skillNames(services: StatusServiceHost): Promise<string[]> {

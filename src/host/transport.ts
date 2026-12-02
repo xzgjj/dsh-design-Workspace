@@ -17,12 +17,12 @@ import { jsonError, jsonFail } from './http.js'
 import { isTrustedWebRequest } from './request-trust.js'
 
 /**
- * JSON 请求体临时上限。
+ * 请求体上限。
  *
- * TODO(N-08)：真实上限必须由最大 deck 与单批 op 载荷实测推出，当前值只是
- * 防止内存被单请求打爆的护栏，不作为验收依据。
+ * 与 `IMPORT_LIMIT_BYTES` 对齐（单文件 64 MiB）；本地桌面单进程使用，
+ * 超过上限直接 413，不做流式落盘（P5 若需要再改成分块上传）。
  */
-export const BODY_LIMIT_BYTES = 8 * 1024 * 1024
+export const BODY_LIMIT_BYTES = 64 * 1024 * 1024
 
 export interface WebRoute {
   kind: 'prefix' | 'exact' | 'fallback'
@@ -76,10 +76,10 @@ async function readBody(req: IncomingMessage, limit: number): Promise<BodyRead> 
   return { kind: 'bytes', value: bytes.buffer }
 }
 
-function buildRequest(req: IncomingMessage, body: BodyRead): Request {
+function buildRequest(req: IncomingMessage, body: BodyRead, signal: AbortSignal): Request {
   const host = typeof req.headers.host === 'string' ? req.headers.host : '127.0.0.1'
   const url = new URL(req.url ?? '/', `http://${host}`)
-  const init: RequestInit = { method: req.method ?? 'GET', headers: headerPairs(req) }
+  const init: RequestInit = { method: req.method ?? 'GET', headers: headerPairs(req), signal }
   if (body.kind === 'bytes') init.body = body.value
   return new Request(url, init)
 }
@@ -94,27 +94,54 @@ function writeTooLarge(res: ServerResponse, req: IncomingMessage): void {
   req.resume()
 }
 
-async function writeResponse(res: ServerResponse, response: Response): Promise<void> {
+async function writeResponse(res: ServerResponse, response: Response, req: IncomingMessage): Promise<void> {
   res.statusCode = response.status
   response.headers.forEach((value, key) => res.setHeader(key, value))
+  const streaming = response.headers.get('content-type')?.includes('text/event-stream') === true && response.body !== null
+  if (streaming) {
+    // SSE 必须逐块 flush；一次性 arrayBuffer 会把"流式"变成"等完再发"。
+    res.setHeader('cache-control', 'no-store')
+    res.flushHeaders?.()
+    const reader = (response.body as ReadableStream<Uint8Array>).getReader()
+    const onClose = (): void => {
+      void reader.cancel().catch(() => undefined)
+    }
+    req.once('close', onClose)
+    try {
+      while (true) {
+        const chunk = await reader.read()
+        if (chunk.done) break
+        if (chunk.value !== undefined) res.write(Buffer.from(chunk.value))
+      }
+      res.end()
+    } catch {
+      // 客户端已断开（EPIPE/ERR_STREAM_DESTROYED）：结束本地响应即可，SSE 无信封可回。
+      res.end()
+    } finally {
+      req.off('close', onClose)
+    }
+    return
+  }
   const buffer = Buffer.from(await response.arrayBuffer())
   res.end(buffer)
 }
 
 function createNodeHandler(options: RegisterOptions) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    const abort = new AbortController()
+    req.once('close', () => abort.abort())
     try {
       const body = await readBody(req, BODY_LIMIT_BYTES)
       if (body.kind === 'too-large') {
         writeTooLarge(res, req)
         return
       }
-      const request = buildRequest(req, body)
+      const request = buildRequest(req, body, abort.signal)
       if (!isTrustedWebRequest(request, { requireLoopbackHost: true })) {
-        await writeResponse(res, jsonFail('FORBIDDEN', '请求未通过本机信任栅栏'))
+        await writeResponse(res, jsonFail('FORBIDDEN', '请求未通过本机信任栅栏'), req)
         return
       }
-      await writeResponse(res, await options.handler(request))
+      await writeResponse(res, await options.handler(request), req)
     } catch (error) {
       if (res.headersSent) {
         // 已经写出状态行就无法再改信封，只能断开并记录（路由边界已尽力）。
@@ -122,7 +149,7 @@ function createNodeHandler(options: RegisterOptions) {
         res.end()
         return
       }
-      await writeResponse(res, jsonError(error))
+      await writeResponse(res, jsonError(error), req)
     }
   }
 }
