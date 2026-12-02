@@ -11,6 +11,14 @@
 5. **模块顶层零副作用**：Host 半只在 `apply` 里做事；Client 半 bundle 顶层只允许一次 `__ModuleLoader__.load()` 调用，其余全部放进 factory 闭包。
 6. **不写全局环境**：不 `setx`、不改进程级 `PATH`；需要 Node/引擎路径时从配置读绝对路径，只传给子进程。
 7. **不提交构建产物与验证痕迹**：`lib/`、`node_modules/`、`coverage/`、`.e2e/`、`*.log` 只在 `.gitignore` 里，不入库。
+8. **启停只改 profile 层**：停用/启用只改 `C:\Users\72440\.dsh\profiles\desktop` 的 patch；**绝不删除包内 `cordis.patch.yml` 的 `insert` 行**。删了它，profile 的 edit 行就是死配置，插件永远无法恢复。该约束由 `tests/unit/launch-contract.test.mjs` 守护。
+
+### 1.1 启停与启动排查（固定顺序，不跳步）
+
+1. **改前备份** profile 目录为 `.bak-YYYYMMDD-HHMM`；**改后跑 guard**：`node D:\ai_project\scripts\dsh-profile-guard.mjs --profile desktop-verify`。CLI 拒载 `desktop`，校验必须用副本。
+2. **启用顺序**：在 profile 层删掉末尾用于停用的两行 → **重启 GUI**（不是刷新页面）→ 三查：① 左栏图标出现；② 3 秒后仍在；③ `curl http://127.0.0.1:64622/des-design/api/status` 返回 200。
+3. **改代码后**：先 `npm run build`（`lib/` 必须新于 `src/`）再重启；HMR 只重挂 client，host 改动必须重启。
+4. **排查顺序固定**：先看 patch 是否 `disabled` → 再看 `/status` 状态码 → 最后才怀疑 `order` 冲突。不要先被“通知设置”带偏。
 
 ## 2. 身份命名（一次定死，后改代价高）
 
