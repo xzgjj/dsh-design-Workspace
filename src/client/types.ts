@@ -7,11 +7,15 @@
 
 import type { ProjectSummary, StatusView } from '../shared/contract.js'
 
-/** 宿主注入的 React 形状（只列本插件真正用到的四件事）。 */
+/** 宿主注入的 React 形状（只列本插件真正用到的方法）。 */
 export interface ReactApi {
   createElement(type: unknown, props?: Record<string, unknown> | null, ...children: unknown[]): unknown
   useState<T>(initial: T): [T, (next: T | ((previous: T) => T)) => void]
   useEffect(effect: () => void | (() => void), deps: unknown[]): void
+  /** 共享胶囊定位需要拿到真实节点；不用 state 触发额外渲染。 */
+  useRef<T>(initial: T): { current: T }
+  /** 布局阶段同步指示器，避免首帧从 (0,0) 飞入。 */
+  useLayoutEffect(effect: () => void | (() => void), deps: unknown[]): void
   Fragment: unknown
 }
 

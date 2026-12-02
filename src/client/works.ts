@@ -86,7 +86,7 @@ export function createWorks(deps: WorksDeps): unknown {
   const snapshot = deps.store.get()
   const tab = snapshot.tab.works
   const hits = filterWorks(snapshot.works, tabToKind(tab), snapshot.query)
-  const heading = el(deps, 'div', { className: 'dsd-page-head' }, el(deps, 'h1', null, deps.t('nav.works')), el(deps, 'p', null, deps.t('works.subtitle')))
+  const heading = el(deps, 'div', { className: 'dsd-page-head' }, el(deps, 'h1', { 'data-dsd-heading': '', tabIndex: -1 }, deps.t('nav.works')), el(deps, 'p', null, deps.t('works.subtitle')))
   const count = el(deps, 'span', { className: 'dsd-count' }, deps.t('works.count', { count: hits.length }))
   if (snapshot.worksLoading) return el(deps, 'div', { className: 'dsd-page' }, heading, count, renderSkeleton(deps))
   if (hits.length === 0) return el(deps, 'div', { className: 'dsd-page' }, heading, count, renderEmpty(deps, snapshot.query.trim() !== ''))

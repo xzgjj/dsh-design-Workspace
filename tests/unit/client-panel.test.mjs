@@ -52,6 +52,10 @@ function createReact() {
     useEffect: effect => {
       effect()
     },
+    useRef: initial => ({ current: initial }),
+    useLayoutEffect: effect => {
+      effect()
+    },
     Fragment: 'Fragment',
   }
 }
@@ -162,6 +166,8 @@ test('首页只有对话：大标题、输入器、四个提示，没有作品�
   assert.equal(collect(tree, 'dsd-work').length, 0)
   assert.equal(collect(tree, 'dsd-stage-visual').length, 0)
   assert.equal(collect(tree, 'dsd-tab').length, 0, '首页不应有顶部子标签')
+  assert.equal(collect(tree, 'dsd-nav-pill').length, 2, '两组导航各一枚共享胶囊')
+  assert.equal(collect(tree, 'dsd-page-enter').length, 1, '页面交接容器只有一层')
   assert.equal(collect(tree, 'dsd-notice').length, 1, '未配置模型时要给提示')
   assert.equal(collect(tree, 'dsd-send')[0].props.disabled, true)
 })
@@ -174,6 +180,7 @@ test('点左侧「作品」进入作品页：顶部五个标签，按类型与�
   const tabs = collect(works, 'dsd-tab')
   assert.equal(tabs.length, 5)
   assert.equal(tabs[0].props['data-active'], 'true')
+  assert.equal(collect(works, 'dsd-tab-pill').length, 1, '标签只有一枚共享胶囊')
   assert.equal(collect(works, 'dsd-work').length, 2)
 
   tabs.find(tab => textOf(tab) === '演示文稿').props.onClick()

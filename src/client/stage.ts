@@ -41,7 +41,7 @@ export function createStage(deps: StageDeps): unknown {
    deps,
    'div',
    { className: 'dsd-page-head' },
-   el(deps, 'h1', null, deps.t(page.labelKey)),
+   el(deps, 'h1', { 'data-dsd-heading': '', tabIndex: -1 }, deps.t(page.labelKey)),
    el(deps, 'span', { className: 'dsd-badge-inline' }, deps.t('stage.badge')),
   )
   const body = el(deps, 'p', { className: 'dsd-stage-body' }, deps.t(`stage.body.${tabDef?.id ?? 'start'}`))

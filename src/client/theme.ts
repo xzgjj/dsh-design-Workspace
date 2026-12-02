@@ -21,6 +21,9 @@ export const CSS = `
   --dsd-shadow-sm: none; --dsd-shadow-md: none; --dsd-shadow-lg: 0 18px 48px rgba(0,0,0,.12);
   --dsd-font: Inter, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --dsd-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --dsd-dur-page: 360ms; --dsd-dur-panel: 280ms; --dsd-dur-pill: 280ms;
+  --dsd-dur-screen: 180ms; --dsd-dur-nudge: 150ms; --dsd-dur-fade: 150ms; --dsd-stagger: 30ms;
+  --dsd-ease-expand: cubic-bezier(.32,.72,0,1); --dsd-ease-screen: ease-in-out;
   height: 100%; display: flex; position: relative; overflow: hidden;
   background: var(--dsd-bg); color: var(--dsd-text-1); font: 14px/1.6 var(--dsd-font);
 }
@@ -33,15 +36,17 @@ export const CSS = `
 .dsd-nav-mark { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 7px;
   background: var(--dsd-accent); color: #FFFFFF; font-size: 12px; }
 .dsd-nav-title { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
-.dsd-nav-group { display: flex; flex-direction: column; gap: 3px; margin-top: 16px; }
-.dsd-nav-group > span { padding: 0 10px 6px; font-size: 11px; letter-spacing: .08em; color: var(--dsd-text-4); }
-.dsd-nav-item { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px;
+.dsd-nav-group { position: relative; display: flex; flex-direction: column; gap: 3px; margin-top: 16px; }
+.dsd-nav-group > span { position: relative; z-index: 1; padding: 0 10px 6px; font-size: 11px; letter-spacing: .08em; color: var(--dsd-text-4); }
+.dsd-nav-pill { position: absolute; left: 0; top: 0; z-index: 0; width: 0; height: 34px; border-radius: 8px;
+  background: var(--dsd-hover); box-shadow: inset 2px 0 0 var(--dsd-accent); pointer-events: none;
+  transition: transform var(--dsd-dur-pill) var(--dsd-ease-expand), width var(--dsd-dur-pill) var(--dsd-ease-expand); }
+.dsd-nav-item { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px;
   border: 0; border-radius: 8px; background: transparent; color: var(--dsd-text-2); font: inherit;
   font-size: 13px; text-align: left; cursor: pointer;
-  transition: background 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out; }
-.dsd-nav-item:hover { background: var(--dsd-hover); color: var(--dsd-text-1); }
-.dsd-nav-item[data-active="true"] { background: var(--dsd-hover); color: var(--dsd-text-1);
-  font-weight: 600; box-shadow: inset 2px 0 0 var(--dsd-accent); }
+  transition: color var(--dsd-dur-nudge) ease-out; }
+.dsd-nav-item:hover { background: transparent; color: var(--dsd-text-1); }
+.dsd-nav-item[data-active="true"] { background: transparent; color: var(--dsd-text-1); font-weight: 600; box-shadow: none; }
 .dsd-nav-item:focus-visible { outline: 2px solid var(--dsd-focus); outline-offset: 1px; }
 .dsd-nav-icon { display: inline-flex; color: var(--dsd-text-3); }
 .dsd-nav-item[data-active="true"] .dsd-nav-icon { color: var(--dsd-text-1); }
@@ -51,11 +56,14 @@ export const CSS = `
 .dsd-top { height: 56px; flex: 0 0 56px; display: flex; align-items: center; gap: 16px; padding: 0 20px;
   background: var(--dsd-surface); border-bottom: 1px solid var(--dsd-line); position: relative; z-index: 5; }
 .dsd-top-title { font-size: 16px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
-.dsd-tabs { display: flex; gap: 2px; padding: 0; background: transparent; border-radius: 0; }
-.dsd-tab { height: 27px; padding: 0 12px; border: 0; border-radius: 0; background: transparent;
-  color: var(--dsd-text-3); font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.dsd-tabs { position: relative; display: flex; gap: 2px; padding: 0; background: transparent; border-radius: 0; }
+.dsd-tab-pill { position: absolute; bottom: 0; left: 0; z-index: 0; width: 0; height: 2px; background: var(--dsd-accent);
+  pointer-events: none; transition: transform var(--dsd-dur-pill) var(--dsd-ease-expand), width var(--dsd-dur-pill) var(--dsd-ease-expand); }
+.dsd-tab { position: relative; z-index: 1; height: 27px; padding: 0 12px; border: 0; border-radius: 0; background: transparent;
+  color: var(--dsd-text-3); font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap;
+  transition: color var(--dsd-dur-nudge) ease-out; }
 .dsd-tab:hover { color: var(--dsd-text-1); }
-.dsd-tab[data-active="true"] { background: transparent; color: var(--dsd-text-1); box-shadow: inset 0 -2px 0 var(--dsd-accent); }
+.dsd-tab[data-active="true"] { background: transparent; color: var(--dsd-text-1); box-shadow: none; }
 .dsd-tab:focus-visible { outline: 2px solid var(--dsd-focus); outline-offset: 1px; }
 .dsd-top-spacer { flex: 1; }
 .dsd-top-actions { display: flex; align-items: center; gap: 8px; }
@@ -169,6 +177,12 @@ export const CSS = `
 .dsd-dialog p { margin: 8px 0 0; font-size: 13px; color: var(--dsd-text-3); }
 .dsd-dialog button { margin-top: 16px; height: 32px; padding: 0 14px; border: 1px solid var(--dsd-line);
   border-radius: 8px; background: var(--dsd-surface); color: var(--dsd-text-2); font: inherit; cursor: pointer; }
+.dsd-page-enter { animation: dsd-enter var(--dsd-dur-screen) var(--dsd-ease-screen) both; }
+.dsd-overlay { animation: dsd-fade var(--dsd-dur-screen) ease-out both; }
+.dsd-dialog { animation: dsd-dialog-in var(--dsd-dur-panel) var(--dsd-ease-expand) both; }
+@keyframes dsd-enter { from { opacity: 0; transform: translateX(6px); } to { opacity: 1; transform: none; } }
+@keyframes dsd-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dsd-dialog-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
 @media (max-width: 1180px) {
   .dsd-nav { width: 176px; flex-basis: 176px; }
   .dsd-search { width: 180px; }
@@ -182,5 +196,9 @@ export const CSS = `
   .dsd-grid[data-cols="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dsd-home-title { font-size: 30px; }
 }
-@media (prefers-reduced-motion: reduce) { .dsd-root * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .dsd-root * { transition-property: opacity !important; transition-duration: var(--dsd-dur-fade) !important; animation-duration: 1ms !important; }
+  .dsd-root .dsd-page-enter, .dsd-root .dsd-overlay, .dsd-root .dsd-dialog { animation: dsd-fade var(--dsd-dur-fade) ease-out both !important; }
+  .dsd-root .dsd-nav-pill, .dsd-root .dsd-tab-pill { transition: none !important; }
+}
 `

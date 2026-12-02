@@ -76,7 +76,7 @@ export function createHome(deps: HomeDeps): unknown {
   const state = resolveHomeState({ online: snapshot.online, status: snapshot.status })
   if (state === 'offline') return el(deps, 'div', { className: 'dsd-home' })
   const kicker = el(deps, 'p', { className: 'dsd-kicker' }, deps.t('home.kicker'))
-  const heading = el(deps, 'h1', { className: 'dsd-home-title' }, deps.t('home.hero.title'))
+  const heading = el(deps, 'h1', { className: 'dsd-home-title', 'data-dsd-heading': '', tabIndex: -1 }, deps.t('home.hero.title'))
   const sub = el(deps, 'p', { className: 'dsd-home-sub' }, deps.t('home.hero.subtitle'))
   const pending = el(deps, 'p', { className: 'dsd-home-pending' }, deps.t('home.pending'))
   const keys = el(deps, 'p', { className: 'dsd-keys' }, deps.t('home.composer.keys'))

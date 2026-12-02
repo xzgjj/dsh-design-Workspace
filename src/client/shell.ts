@@ -12,6 +12,7 @@ import { createStage } from './stage.js'
 import { createWorks } from './works.js'
 import { renderIcon } from './icons.js'
 import { installShortcuts } from './shortcuts.js'
+import { placePill, prefersReduced } from './motion.js'
 import type { PanelStore } from './store.js'
 import type { ReactApi } from './types.js'
 import type { Translate } from './types.js'
@@ -50,12 +51,13 @@ function renderNav(deps: PanelDeps): unknown {
   el(deps, 'span', { className: 'dsd-nav-mark' }, '◈'),
   el(deps, 'span', { className: 'dsd-nav-title' }, deps.t('top.title.home')),
  )
- const workGroup = el(deps, 'div', { className: 'dsd-nav-group' }, el(deps, 'span', null, deps.t('nav.group.work')), ...main.map(page => navItem(deps, page, snapshot.page === page.id)))
+ const workGroup = el(deps, 'div', { className: 'dsd-nav-group' }, el(deps, 'span', null, deps.t('nav.group.work')), el(deps, 'span', { className: 'dsd-nav-pill', 'aria-hidden': true }), ...main.map(page => navItem(deps, page, snapshot.page === page.id)))
  const stationGroup = el(
   deps,
   'div',
   { className: 'dsd-nav-group' },
   el(deps, 'span', null, deps.t('nav.group.station')),
+  el(deps, 'span', { className: 'dsd-nav-pill', 'aria-hidden': true }),
   ...station.map(page => navItem(deps, page, snapshot.page === page.id)),
  )
  const foot = el(deps, 'div', { className: 'dsd-nav-foot' }, deps.t('nav.foot'))
@@ -73,7 +75,7 @@ function renderTabs(deps: PanelDeps, page: PageDef): unknown {
    deps.t(tab.labelKey),
   ),
  )
- return el(deps, 'div', { className: 'dsd-tabs', role: 'tablist' }, ...buttons)
+ return el(deps, 'div', { className: 'dsd-tabs', role: 'tablist' }, el(deps, 'span', { className: 'dsd-tab-pill', 'aria-hidden': true }), ...buttons)
 }
 
 function renderActions(deps: PanelDeps, page: PageDef): unknown {
@@ -132,6 +134,27 @@ function renderPage(deps: PanelDeps, page: PageDef, Home: unknown, Works: unknow
 }
 
 /**
+ * 把导航与标签的共享胶囊对齐到当前选中项。
+ *
+ * 用 `querySelector` 而非 React ref：两组导航各有一枚胶囊，按"活动项的父组"
+ * 找同组胶囊，避免两组互相抢第一个节点。测试桩没有 DOM API 时静默跳过。
+ */
+function syncIndicators(doc: Document | undefined, ready: boolean): void {
+  const groups = doc?.querySelectorAll?.('.dsd-nav-group')
+  if (groups !== undefined) {
+    for (let index = 0; index < groups.length; index += 1) {
+      const group = groups[index]
+      const active = group?.querySelector('[data-active="true"]')
+      const pill = group?.querySelector('.dsd-nav-pill')
+      placePill(pill, active, ready)
+    }
+  }
+  const tabs = doc?.querySelector?.('.dsd-tabs')
+  const activeTab = tabs?.querySelector('.dsd-tab[data-active="true"]')
+  placePill(tabs?.querySelector('.dsd-tab-pill'), activeTab, ready)
+}
+
+/**
  * 创建整页组件。
  *
  * @param deps - React、翻译、状态仓与可选 document。
@@ -140,6 +163,9 @@ export function createPanel(deps: PanelDeps): unknown {
  const Home = createHome(deps)
  const Works = createWorks(deps)
  const Stage = createStage(deps)
+ const scrollMemory = new Map<string, number>()
+ let pillsReady = false
+ let mounted = false
  return function Panel(): unknown {
   const [, setTick] = deps.React.useState(0)
   deps.React.useEffect(() => deps.store.subscribe(() => setTick(value => value + 1)), [])
@@ -150,8 +176,32 @@ export function createPanel(deps: PanelDeps): unknown {
 
   const snapshot = deps.store.get()
   const page = findPage(snapshot.page)
+  deps.React.useEffect(() => {
+   const doc = deps.document ?? globalThis.document
+   syncIndicators(doc, pillsReady)
+   pillsReady = true
+   if (mounted) (doc?.querySelector?.('[data-dsd-heading]') as HTMLElement | null | undefined)?.focus?.()
+   mounted = true
+  }, [snapshot.page, snapshot.tab[snapshot.page]])
+  deps.React.useEffect(() => {
+   const doc = deps.document ?? globalThis.document
+   const scroller = doc?.querySelector?.('.dsd-scroll')
+   if (scroller === undefined || scroller === null) return
+   const save = (): void => {
+    scrollMemory.set(page.id, scroller.scrollTop)
+   }
+   scroller.addEventListener('scroll', save, { passive: true })
+   scroller.scrollTop = scrollMemory.get(page.id) ?? 0
+   return () => scroller.removeEventListener('scroll', save)
+  }, [snapshot.page])
+
   const content = renderPage(deps, page, Home, Works, Stage)
-  const body = el(deps, 'div', { className: 'dsd-scroll', 'data-page': page.id as PageId }, content)
+  const body = el(
+   deps,
+   'div',
+   { className: 'dsd-scroll', 'data-page': page.id as PageId, 'data-reduced': String(prefersReduced()) },
+   el(deps, 'div', { className: 'dsd-page-enter', key: page.id }, content),
+  )
   return el(
    deps,
    'div',
