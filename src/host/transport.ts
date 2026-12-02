@@ -39,6 +39,7 @@ export interface FetchRegistration {
 export interface TransportHost {
   connection?: { fetch?: { register(spec: FetchRegistration): () => void } }
   webServer?: { register(route: WebRoute): () => void }
+  get?(name: string): unknown
 }
 
 export interface RegisterOptions {
@@ -136,6 +137,18 @@ function createNodeHandler(options: RegisterOptions) {
 }
 
 /**
+ * 取 `connection` 服务。
+ *
+ * 生产环境的 ctx 是 Cordis 代理：未声明 inject 就直接读 `ctx.connection`
+ * 会抛 `cannot get property "connection" without inject`。`ctx.get()` 明确
+ * 允许无 inject 读取，因此有 get 时只走 get；没有 get 的测试替身才读属性。
+ */
+function readConnection(host: TransportHost): TransportHost['connection'] {
+  if (typeof host.get === 'function') return host.get('connection') as TransportHost['connection']
+  return host.connection
+}
+
+/**
  * 在宿主上注册 API；返回合并后的释放函数。
  *
  * @param host - 至少提供 `webServer` 或 `connection.fetch` 之一。
@@ -143,7 +156,7 @@ function createNodeHandler(options: RegisterOptions) {
  */
 export function registerApi(host: TransportHost, options: RegisterOptions): () => void {
   const disposers: Array<() => void> = []
-  const fetchChannel = host.connection?.fetch
+  const fetchChannel = readConnection(host)?.fetch
   if (fetchChannel !== undefined) {
     disposers.push(
       fetchChannel.register({

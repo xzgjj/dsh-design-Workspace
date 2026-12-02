@@ -23,6 +23,7 @@ function boot({ services } = {}) {
       },
     },
     get(name) {
+      if (name === 'connection') return ctx.connection
       return map.get(name)
     },
     effect() {},
@@ -33,6 +34,32 @@ function boot({ services } = {}) {
 }
 
 const URL_STATUS = 'http://127.0.0.1/des-design/api/status'
+
+test('未 inject connection 时只经 ctx.get 读取，不触发属性代理异常', () => {
+  let spec
+  const connection = {
+    fetch: {
+      register(candidate) {
+        spec = candidate
+        return () => {}
+      },
+    },
+  }
+  const base = {
+    get(name) {
+      return name === 'connection' ? connection : undefined
+    },
+    effect() {},
+  }
+  const ctx = new Proxy(base, {
+    get(target, prop) {
+      if (prop === 'connection') throw new Error('cannot get property "connection" without inject')
+      return Reflect.get(target, prop)
+    },
+  })
+  apply(ctx, { dataDir: 'C:/tmp/des-design-test' })
+  assert.equal(spec?.path, '/des-design/api')
+})
 
 test('connection.fetch 注册前缀与五个方法，GET 返回 200', async () => {
   const spec = boot()
