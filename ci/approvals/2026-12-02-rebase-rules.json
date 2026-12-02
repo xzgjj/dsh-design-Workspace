@@ -1,0 +1,9 @@
+{
+  "id": "2026-12-02-rebase-rules",
+  "kinds": ["rules-change"],
+  "author": "agent",
+  "approvedBy": "user",
+  "approvedAt": "2026-12-02",
+  "expires": "2026-12-05",
+  "reason": "仓库基座重建：删除 docs 门禁、测试注册表迁到 tests/registry.md、lint/复杂度改为扫 src、Hooks 与 Action 增加 npm ci + build。用户在本轮明确要求「CI 能留的留下、其它覆盖」。"
+}
