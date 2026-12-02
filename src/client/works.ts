@@ -38,7 +38,7 @@ function workCard(deps: WorksDeps, work: ProjectSummary): unknown {
   el(deps, 'span', { className: 'dsd-cover-tag' }, kindLabel(deps, work)),
  )
  const title = el(deps, 'p', { className: 'dsd-work-title' }, work.title)
- const meta = el(deps, 'p', { className: 'dsd-work-meta' }, `${work.slideCount} 页 · ${formatUpdated(work.updatedAt)}`)
+ const meta = el(deps, 'p', { className: 'dsd-work-meta' }, deps.t('works.meta', { pages: work.slideCount, time: formatUpdated(work.updatedAt) }))
  return el(
   deps,
   'button',
@@ -46,6 +46,11 @@ function workCard(deps: WorksDeps, work: ProjectSummary): unknown {
   cover,
   el(deps, 'div', { className: 'dsd-work-body' }, title, meta),
  )
+}
+
+function renderSkeleton(deps: WorksDeps): unknown {
+ const cards = [0, 1, 2, 3].map(index => el(deps, 'div', { key: `s${index}`, className: 'dsd-work-skeleton' }, el(deps, 'div', { className: 'dsd-work-skeleton-cover' }), el(deps, 'div', { className: 'dsd-work-skeleton-line' })))
+ return el(deps, 'div', { className: 'dsd-grid', 'data-cols': '4', 'aria-busy': 'true' }, ...cards)
 }
 
 function renderEmpty(deps: WorksDeps, searching: boolean): unknown {
@@ -83,6 +88,7 @@ export function createWorks(deps: WorksDeps): unknown {
   const hits = filterWorks(snapshot.works, tabToKind(tab), snapshot.query)
   const heading = el(deps, 'div', { className: 'dsd-page-head' }, el(deps, 'h1', null, deps.t('nav.works')), el(deps, 'p', null, deps.t('works.subtitle')))
   const count = el(deps, 'span', { className: 'dsd-count' }, deps.t('works.count', { count: hits.length }))
+  if (snapshot.worksLoading) return el(deps, 'div', { className: 'dsd-page' }, heading, count, renderSkeleton(deps))
   if (hits.length === 0) return el(deps, 'div', { className: 'dsd-page' }, heading, count, renderEmpty(deps, snapshot.query.trim() !== ''))
   const cards = hits.map(work => el(deps, 'div', { key: work.id }, workCard(deps, work)))
   return el(deps, 'div', { className: 'dsd-page' }, heading, count, el(deps, 'div', { className: 'dsd-grid', 'data-cols': '4' }, ...cards))

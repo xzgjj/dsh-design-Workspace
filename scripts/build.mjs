@@ -28,6 +28,16 @@ await build({
 
 await build({
   ...shared,
+  entryPoints: ['src/cli/index.ts'],
+  outfile: 'lib/cli.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+  external: ['node:*'],
+})
+
+await build({
+  ...shared,
   entryPoints: ['src/client/entry.ts'],
   outfile: 'lib/client.js',
   platform: 'browser',

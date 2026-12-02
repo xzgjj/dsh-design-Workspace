@@ -98,7 +98,7 @@ function renderActions(deps: PanelDeps, page: PageDef): unknown {
   el(deps, 'span', { className: 'dsd-chip-dot' }),
   model === null ? deps.t('top.model.none') : `${model.provider} · ${model.model}`,
  )
- const settings = el(deps, 'button', { className: 'dsd-icon-btn', type: 'button', disabled: true, title: '设置页还没开放' }, '⚙')
+ const settings = el(deps, 'button', { className: 'dsd-icon-btn', type: 'button', disabled: true, title: deps.t('top.settings.soon'), 'aria-label': deps.t('top.settings') }, '⚙')
  return el(deps, 'div', { className: 'dsd-top-actions' }, search, chip, settings)
 }
 

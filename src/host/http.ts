@@ -27,3 +27,21 @@ export function jsonError(error: unknown): Response {
 export function jsonFail(code: DesDesignError['code'], message: string): Response {
   return jsonError(new DesDesignError(code, message))
 }
+
+/** 405 响应；`allow` 按路由真实支持的方法填写。 */
+export function methodNotAllowed(allow: string): Response {
+  const response = jsonFail('METHOD_NOT_ALLOWED', '该方法不被支持')
+  response.headers.set('allow', allow)
+  return response
+}
+
+/**
+ * 解析 JSON 请求体；语法错误一律 400，不把解析器异常漏成 500。
+ */
+export async function readJsonBody(request: Request): Promise<unknown> {
+  try {
+    return await request.json()
+  } catch {
+    throw new DesDesignError('BAD_REQUEST', '请求体不是合法 JSON')
+  }
+}

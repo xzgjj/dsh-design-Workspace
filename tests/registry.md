@@ -14,4 +14,11 @@
 | `src/client` | unit | node | `tests/unit/client-panel.test.mjs` | fast, fake-ctx |
 | `src/client` | unit | node | `tests/unit/client-heartbeat.test.mjs` | fast, fake-ctx |
 | `src/host` | integration | node | `tests/integration/status-channels.test.mjs` | fast, fake-ctx |
+| `src/host` | unit | node | `tests/unit/storage-paths.test.mjs` | fast, isolated |
+| `src/host` | unit | node | `tests/unit/project-repo.test.mjs` | fast, tmpdir |
+| `src/host` | unit | node | `tests/unit/library-repo.test.mjs` | fast, tmpdir |
+| `src/host` | unit | node | `tests/unit/migrate.test.mjs` | fast, tmpdir |
+| `src/host` | unit | node | `tests/unit/gc.test.mjs` | fast, tmpdir |
+| `src/host` | integration | node | `tests/integration/projects-api.test.mjs` | fast, fake-ctx |
+| `src/cli` | integration | node | `tests/integration/cli.test.mjs` | slow, fake-ctx |
 

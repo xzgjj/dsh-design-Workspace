@@ -7,7 +7,7 @@
 
 export const CSS = `
 .dsd-root {
-  --dsd-bg: #F5F5F7; --dsd-paper: #FBFAF7; --dsd-surface: #FFFFFF;
+  --dsd-bg: #F5F5F7; --dsd-paper: #FBFAF7; --dsd-surface: #FFFFFF; --dsd-surface-2: #F3F4F7;
   --dsd-text-1: #0B0B0C; --dsd-text-2: #3A3A3F; --dsd-text-3: #6B6B73; --dsd-text-4: #A6A6AE;
   --dsd-line: #E7E7EC; --dsd-line-strong: #CFCFD6; --dsd-accent: #2F6BFF;
   --dsd-accent-2: #7A5CFF; --dsd-accent-weak: rgba(47,107,255,.10); --dsd-success: #16A34A;
@@ -131,6 +131,9 @@ export const CSS = `
 .dsd-work-body { padding: 10px 12px 12px; }
 .dsd-work-title { margin: 0; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dsd-work-meta { margin: 3px 0 0; font-size: 12px; color: var(--dsd-text-3); }
+.dsd-work-skeleton { border: 1px solid var(--dsd-line); border-radius: 14px; overflow: hidden; background: var(--dsd-surface); }
+.dsd-work-skeleton-cover { aspect-ratio: 16 / 10; background: var(--dsd-surface-2); }
+.dsd-work-skeleton-line { height: 12px; margin: 12px; border-radius: 6px; background: var(--dsd-surface-2); width: 55%; }
 .dsd-empty { margin-top: 20px; padding: 56px 24px; border: 1px dashed var(--dsd-line-strong); border-radius: 16px;
   text-align: center; background: rgba(255,255,255,.6); }
 .dsd-empty-mark { width: 44px; height: 44px; margin: 0 auto 12px; display: grid; place-items: center;

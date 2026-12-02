@@ -86,7 +86,7 @@ test('GET /status 返回契约与引擎未接入状态', async () => {
     assert.equal(body.data.app, 'des-design')
     assert.equal(body.data.contractVersion, 1)
     assert.equal(body.data.engine.ok, false)
-    assert.deepEqual(body.data.capabilities, ['entry', 'status'])
+    assert.deepEqual(body.data.capabilities, ['entry', 'status', 'projects', 'library', 'assets', 'examples'])
     assert.equal(body.data.model.current, null)
     assert.equal(body.data.adapterVersion, 0)
     assert.equal(body.data.agent.available, false)

@@ -8,18 +8,12 @@
 import { Hono } from 'hono'
 
 import { API_PREFIX, type StatusView } from '../shared/contract.js'
-import { jsonError, jsonFail, jsonOk } from './http.js'
+import { jsonError, jsonFail, jsonOk, methodNotAllowed } from './http.js'
 
 export interface AppDeps {
   status: () => Promise<StatusView>
   /** 追加业务路由；P1 起由 `routes/index.ts` 注入。 */
   attach?: (app: Hono) => void
-}
-
-function methodNotAllowed(): Response {
-  const response = jsonFail('METHOD_NOT_ALLOWED', '该方法不被支持')
-  response.headers.set('allow', 'GET, HEAD')
-  return response
 }
 
 /**
@@ -32,7 +26,7 @@ export function createApp(deps: AppDeps): Hono {
   const app = new Hono()
 
   app.get(`${API_PREFIX}/status`, async context => jsonOk(await deps.status()))
-  app.all(`${API_PREFIX}/status`, () => methodNotAllowed())
+  app.all(`${API_PREFIX}/status`, () => methodNotAllowed('GET, HEAD'))
 
   deps.attach?.(app)
 
@@ -40,3 +34,4 @@ export function createApp(deps: AppDeps): Hono {
   app.onError(error => jsonError(error))
   return app
 }
+

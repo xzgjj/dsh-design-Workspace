@@ -13,6 +13,7 @@ export interface PanelSnapshot {
   status: StatusView | null
   online: boolean
   loading: boolean
+  worksLoading: boolean
   works: ProjectSummary[]
   query: string
   draft: string
@@ -60,6 +61,7 @@ export function createPanelStore(deps: { fetchImpl: FetchLike }): PanelStore {
   status: null,
   online: true,
   loading: true,
+  worksLoading: true,
   works: [],
   query: '',
   draft: '',
@@ -84,12 +86,13 @@ export function createPanelStore(deps: { fetchImpl: FetchLike }): PanelStore {
  }
 
  const loadWorks = async (limit = 50): Promise<void> => {
+  emit({ worksLoading: true })
   try {
    const response = await deps.fetchImpl(`${API}/projects?limit=${limit}`, { cache: 'no-store' })
-   emit({ works: response.ok ? isProjects(await response.json()) : [] })
+   emit({ works: response.ok ? isProjects(await response.json()) : [], worksLoading: false })
   } catch {
    // 列表读不到时显示空态，不阻断页面其余部分。
-   emit({ works: [] })
+   emit({ works: [], worksLoading: false })
   }
  }
 
