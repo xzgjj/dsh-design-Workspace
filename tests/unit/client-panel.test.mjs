@@ -220,3 +220,174 @@ test('模型就绪时：首页不出提示，顶部胶囊显示 provider · mode
   assert.equal(chip.props['data-on'], 'true')
   assert.match(textOf(chip), /deepseek · v4/)
 })
+
+const flush = () => new Promise(resolve => setTimeout(resolve, 0))
+
+function sse(frames) {
+  return frames.map(frame => `data: ${JSON.stringify(frame)}\n\n`).join("")
+}
+
+const TURN = {
+  id: "t1",
+  threadId: "thr-0123456789ab",
+  prompt: "做一份季度复盘 PPT",
+  reply: "先按四段结构起草：背景、结果、问题、下一步。",
+  activity: [
+    { id: "a1", kind: "context", label: "读取工位", status: "done", at: 1 },
+    { id: "a2", kind: "tool", label: "deck-core", detail: "12 页", status: "done", at: 2 },
+  ],
+  stats: { steps: 3, durationMs: 1200, tokensIn: 100, tokensOut: 240, tokensPerSec: 40, cacheHitPercent: 82, contextPercent: 12 },
+  plan: { kind: "ppt", title: "季度复盘", outline: ["封面", "结果", "问题", "下一步"], ops: [], model: "deepseek" },
+  canceled: false,
+  createdAt: 1,
+}
+
+async function renderChat({ status = STATUS, frames } = {}) {
+  const server = frames ?? [
+    { type: "run", item: TURN.activity[0] },
+    { type: "delta", text: "先按四段结构起草" },
+    { type: "delta", text: "：背景、结果、问题、下一步。" },
+    { type: "done", threadId: TURN.threadId, turn: TURN },
+  ]
+  let captured
+  globalThis.window = { __ModuleLoader__: { load: spec => (captured = spec) } }
+  globalThis.document = createDocument()
+  globalThis.fetch = async url => {
+    if (url.includes("/chat/stream")) return { ok: true, status: 200, text: async () => sse(server) }
+    if (url.includes("/skills")) return { ok: true, status: 200, json: async () => ({ ok: true, data: { items: [{ name: "deck", label: "演示文稿" }] } }) }
+    if (url.includes("/projects")) return { ok: true, status: 200, json: async () => ({ ok: true, data: { items: PROJECTS, nextCursor: null } }) }
+    return { ok: true, status: 200, json: async () => ({ ok: true, data: status }) }
+  }
+  const realSetInterval = globalThis.setInterval
+  const realClearInterval = globalThis.clearInterval
+  globalThis.setInterval = () => 1
+  globalThis.clearInterval = () => {}
+  try {
+    await import(`${CLIENT_BUNDLE.href}?chat=${Math.random()}`)
+    return mountPanel(captured)
+  } finally {
+    globalThis.setInterval = realSetInterval
+    globalThis.clearInterval = realClearInterval
+  }
+}
+
+test("模型就绪：输入一句后进入对话态，消息、过程与三页签都在", async () => {
+  const status = { ...STATUS, model: { current: { provider: "deepseek", model: "v4" } }, capabilities: ["entry", "status", "chat"] }
+  const { Panel } = await renderChat({ status })
+  await flush()
+  const welcome = Panel()
+  const input = collect(welcome, "dsd-input")[0]
+  input.props.onChange({ target: { value: TURN.prompt } })
+  const ready = Panel()
+  const send = collect(ready, "dsd-send")[0]
+  assert.equal(send.props.disabled, false)
+  send.props.onClick()
+  await flush()
+  await flush()
+  const chat = Panel()
+  assert.equal(collect(chat, "dsd-typing").length, 0)
+  assert.equal(collect(chat, "dsd-tab").length, 3, "对话态首页只保留对话/轨迹/统计")
+  assert.deepEqual(collect(chat, "dsd-tab").map(textOf), ["对话", "轨迹", "统计"])
+  const messages = collect(chat, "dsd-msg")
+  assert.equal(messages.length, 2, "一条用户、一条助手")
+  assert.equal(messages[0].props["data-role"], "user")
+  assert.match(textOf(messages[1]), /四段结构/)
+  assert.equal(collect(chat, "dsd-activity").length, 1)
+  assert.equal(collect(chat, "dsd-plan").length, 1)
+  assert.match(textOf(chat), /按此开工/)
+})
+
+test("轨迹与统计页签读同一份 turns，空态有说明", async () => {
+  const status = { ...STATUS, model: { current: { provider: "deepseek", model: "v4" } } }
+  const { Panel } = await renderChat({ status })
+  await flush()
+  collect(Panel(), "dsd-input")[0].props.onChange({ target: { value: TURN.prompt } })
+  collect(Panel(), "dsd-send")[0].props.onClick()
+  await flush()
+  await flush()
+
+  const tabs = collect(Panel(), "dsd-tab")
+  tabs.find(tab => textOf(tab) === "统计").props.onClick()
+  const stats = Panel()
+  assert.equal(collect(stats, "dsd-stat").length, 6)
+  assert.match(textOf(stats), /缓存命中/)
+
+  collect(Panel(), "dsd-tab").find(tab => textOf(tab) === "轨迹").props.onClick()
+  const trace = Panel()
+  assert.equal(collect(trace, "dsd-turn").length, 1)
+  assert.equal(collect(trace, "dsd-trail-row").length, 2)
+  assert.equal(collect(trace, "dsd-composer").length, 0, "轨迹页不重复输入器")
+})
+
+test("设置抽屉：顶部齿轮打开，展示模型/外观/版本并可清空对话", async () => {
+  const status = { ...STATUS, model: { current: { provider: "deepseek", model: "v4" } } }
+  const { Panel } = await renderChat({ status })
+  await flush()
+  const gear = collect(Panel(), "dsd-icon-btn").find(button => textOf(button) === "⚙")
+  gear.props.onClick()
+  const drawer = Panel()
+  assert.equal(collect(drawer, "dsd-set-overlay").length, 1)
+  assert.match(textOf(drawer), /deepseek · v4/)
+  assert.match(textOf(drawer), /淡暖白/)
+  assert.equal(collect(drawer, "dsd-set-action").length, 1)
+
+  collect(drawer, "dsd-set-action")[0].props.onClick()
+  assert.equal(collect(Panel(), "dsd-set-overlay").length, 0, "清空后关闭抽屉")
+})
+
+async function renderChatWith(fetchImpl, { status = STATUS } = {}) {
+  let captured
+  globalThis.window = { __ModuleLoader__: { load: spec => (captured = spec) } }
+  globalThis.document = createDocument()
+  globalThis.fetch = fetchImpl
+  const realSetInterval = globalThis.setInterval
+  const realClearInterval = globalThis.clearInterval
+  globalThis.setInterval = () => 1
+  globalThis.clearInterval = () => {}
+  try {
+    await import(`${CLIENT_BUNDLE.href}?chat2=${Math.random()}`)
+    return mountPanel(captured)
+  } finally {
+    globalThis.setInterval = realSetInterval
+    globalThis.clearInterval = realClearInterval
+  }
+}
+
+test("发送失败：信封错误码原样落到 dsd-error，输入不受影响", async () => {
+  const status = { ...STATUS, model: { current: { provider: "deepseek", model: "v4" } } }
+  const { Panel } = await renderChatWith(async url => {
+    if (url.includes("/chat/stream")) {
+      return { ok: false, status: 403, json: async () => ({ ok: false, error: { code: "MODEL_DENIED", message: "模型未授权" } }) }
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true, data: status }) }
+  }, { status })
+  await flush()
+  collect(Panel(), "dsd-input")[0].props.onChange({ target: { value: "做一份 PPT" } })
+  collect(Panel(), "dsd-send")[0].props.onClick()
+  await flush()
+  await flush()
+  const failed = Panel()
+  assert.equal(collect(failed, "dsd-error")[0].props["data-code"], "MODEL_DENIED")
+  assert.match(textOf(failed), /模型未授权/)
+  assert.equal(collect(failed, "dsd-typing").length, 0)
+  assert.equal(collect(failed, "dsd-input").length, 1, "失败后仍可继续输入")
+})
+
+test("技能菜单：加载 /skills，点选后把 /name 写回草稿", async () => {
+  const status = { ...STATUS, model: { current: { provider: "deepseek", model: "v4" } } }
+  const { Panel } = await renderChatWith(async url => {
+    if (url.includes("/skills")) return { ok: true, status: 200, json: async () => ({ ok: true, data: { items: [{ name: "deck", label: "演示文稿" }, { name: "page", label: "网页" }] } }) }
+    return { ok: true, status: 200, json: async () => ({ ok: true, data: status }) }
+  }, { status })
+  await flush()
+  const skillButton = collect(Panel(), "dsd-tool").find(button => textOf(button).includes("技能"))
+  skillButton.props.onClick()
+  const menu = Panel()
+  assert.equal(collect(menu, "dsd-menu").length, 1)
+  const items = collect(menu, "dsd-menu-item")
+  assert.deepEqual(items.map(textOf), ["/deck演示文稿", "/page网页"])
+  items[0].props.onClick()
+  const drafted = Panel()
+  assert.equal(collect(drafted, "dsd-input")[0].props.value, "/deck ")
+  assert.equal(collect(drafted, "dsd-menu").length, 0)
+})

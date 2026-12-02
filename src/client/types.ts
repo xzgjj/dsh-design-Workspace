@@ -19,10 +19,21 @@ export interface ReactApi {
   Fragment: unknown
 }
 
+/** 宿主 fetch 的响应面：对话流只用到 ok / json / body 三样。 */
+export interface FetchResponseLike {
+  ok: boolean
+  status: number
+  json(): Promise<unknown>
+  text?(): Promise<string>
+  body?: {
+    getReader(): { read(): Promise<{ done: boolean; value?: Uint8Array }> }
+  } | null
+}
+
 export type FetchLike = (
   input: string,
   init?: Record<string, unknown>,
-) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>
+) => Promise<FetchResponseLike>
 
 /** 翻译函数：键 + 插值参数。 */
 export type Translate = (key: string, params?: Record<string, string | number>) => string

@@ -6,6 +6,7 @@
  */
 
 import type { ProjectSummary, StatusView } from '../shared/contract.js'
+import { initialChat, type ChatState } from './chat/state.js'
 import { defaultTab, PAGE_IDS, type PageId } from './nav.js'
 import type { FetchLike, ProjectsPayload, StatusPayload } from './types.js'
 
@@ -19,6 +20,12 @@ export interface PanelSnapshot {
   draft: string
   page: PageId
   tab: Record<PageId, string>
+  /** 对话状态（首页与工位共用同一个 thread）。 */
+  chat: ChatState
+  /** 设置抽屉是否打开。 */
+  settingsOpen: boolean
+  /** 工位当前打开的工程 id；由对话计划或作品卡设置。 */
+  selectedProject: string | null
 }
 
 export interface PanelStore {
@@ -29,6 +36,9 @@ export interface PanelStore {
   setDraft(value: string): void
   setPage(page: PageId): void
   setTab(page: PageId, tab: string): void
+  setChat(next: ChatState): void
+  setSettings(open: boolean): void
+  setSelectedProject(id: string | null): void
   refresh(): Promise<void>
   loadStatus(): Promise<void>
   loadWorks(limit?: number): Promise<void>
@@ -67,6 +77,9 @@ export function createPanelStore(deps: { fetchImpl: FetchLike }): PanelStore {
   draft: '',
   page: 'home',
   tab: initialTabs(),
+  chat: initialChat(),
+  settingsOpen: false,
+  selectedProject: null,
  }
  const listeners = new Set<(value: PanelSnapshot) => void>()
 
@@ -118,6 +131,9 @@ export function createPanelStore(deps: { fetchImpl: FetchLike }): PanelStore {
   setDraft: value => emit({ draft: value }),
   setPage: page => emit({ page }),
   setTab: (page, tab) => emit({ tab: { ...snapshot.tab, [page]: tab } }),
+  setChat: next => emit({ chat: next }),
+  setSettings: open => emit({ settingsOpen: open }),
+  setSelectedProject: id => emit({ selectedProject: id }),
   async refresh() {
    await Promise.all([loadStatus(), loadWorks()])
   },

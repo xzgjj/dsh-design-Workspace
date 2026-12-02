@@ -13,14 +13,18 @@ import { createWorks } from './works.js'
 import { renderIcon } from './icons.js'
 import { installShortcuts } from './shortcuts.js'
 import { placePill, prefersReduced } from './motion.js'
-import type { PanelStore } from './store.js'
+import { forgetThread, type ChatClient } from './chat/controller.js'
+import { initialChat } from './chat/state.js'
+import type { PanelSnapshot, PanelStore } from './store.js'
 import type { ReactApi } from './types.js'
 import type { Translate } from './types.js'
+import type { ClientContext } from './types.js'
 
 export interface PanelDeps {
  React: ReactApi
  t: Translate
  store: PanelStore
+ chat: ChatClient
  document?: Document
 }
 
@@ -65,13 +69,31 @@ function renderNav(deps: PanelDeps): unknown {
 }
 
 function renderTabs(deps: PanelDeps, page: PageDef): unknown {
- if (page.tabs.length === 0) return null
- const active = deps.store.get().tab[page.id]
- const buttons = page.tabs.map(tab =>
+ const snapshot = deps.store.get()
+ const chatTabs = snapshot.page === 'home' && snapshot.chat.started
+  ? [
+    { id: 'chat', labelKey: 'home.tab.chat' },
+    { id: 'trace', labelKey: 'home.tab.trace' },
+    { id: 'stats', labelKey: 'home.tab.stats' },
+   ]
+  : []
+ const tabs = chatTabs.length > 0 ? chatTabs : page.tabs
+ if (tabs.length === 0) return null
+ const active = chatTabs.length > 0 ? snapshot.chat.view : snapshot.tab[page.id]
+ const buttons = tabs.map(tab =>
   el(
    deps,
    'button',
-   { key: tab.id, className: 'dsd-tab', type: 'button', 'data-active': String(tab.id === active), onClick: () => deps.store.setTab(page.id, tab.id) },
+   {
+    key: tab.id,
+    className: 'dsd-tab',
+    type: 'button',
+    'data-active': String(tab.id === active),
+    onClick: () => {
+     if (chatTabs.length > 0) deps.chat.setView(tab.id as 'chat' | 'trace' | 'stats')
+     else deps.store.setTab(page.id, tab.id)
+    },
+   },
    deps.t(tab.labelKey),
   ),
  )
@@ -100,7 +122,13 @@ function renderActions(deps: PanelDeps, page: PageDef): unknown {
   el(deps, 'span', { className: 'dsd-chip-dot' }),
   model === null ? deps.t('top.model.none') : `${model.provider} · ${model.model}`,
  )
- const settings = el(deps, 'button', { className: 'dsd-icon-btn', type: 'button', disabled: true, title: deps.t('top.settings.soon'), 'aria-label': deps.t('top.settings') }, '⚙')
+ const settings = el(deps, 'button', {
+  className: 'dsd-icon-btn',
+  type: 'button',
+  title: deps.t('top.settings'),
+  'aria-label': deps.t('top.settings'),
+  onClick: () => deps.store.setSettings(true),
+ }, '⚙')
  return el(deps, 'div', { className: 'dsd-top-actions' }, search, chip, settings)
 }
 
@@ -125,6 +153,83 @@ function renderOffline(deps: PanelDeps): unknown {
    retry,
   ),
  )
+}
+
+function settingRow(deps: PanelDeps, label: string, value: string): unknown {
+ return el(deps, 'div', { className: 'dsd-set-row' }, el(deps, 'span', null, label), el(deps, 'strong', null, value))
+}
+
+function settingsSection(deps: PanelDeps, title: string, rows: Array<[string, string]>): unknown {
+ return el(
+  deps,
+  'section',
+  { className: 'dsd-set-section' },
+  el(deps, 'h3', null, title),
+  ...rows.map(([label, value]) => settingRow(deps, label, value)),
+ )
+}
+
+function onOff(deps: PanelDeps, ok: boolean): string {
+ if (ok) return deps.t('settings.on')
+ return deps.t('settings.off')
+}
+
+function modelSummary(deps: PanelDeps, status: PanelSnapshot['status']): string {
+ const model = status?.model.current
+ if (model === null || model === undefined) return deps.t('settings.model.none')
+ return `${model.provider} · ${model.model}`
+}
+
+function versionRows(status: PanelSnapshot['status']): Array<[string, string]> {
+ return [
+  ['package', status?.packageVersion ?? '—'],
+  ['contract', String(status?.contractVersion ?? '—')],
+  ['adapter', String(status?.adapterVersion ?? '—')],
+ ]
+}
+
+function closeOnBackdrop(event: unknown, close: () => void): void {
+ const row = event as { target?: unknown; currentTarget?: unknown }
+ if (row.target === row.currentTarget) close()
+}
+
+function renderSettings(deps: PanelDeps): unknown {
+ const snapshot = deps.store.get()
+ if (!snapshot.settingsOpen) return null
+ const status = snapshot.status
+ const close = (): void => deps.store.setSettings(false)
+ const sections = [
+  settingsSection(deps, deps.t('settings.model.title'), [
+   [deps.t('settings.model.current'), modelSummary(deps, status)],
+   [deps.t('settings.model.engine'), onOff(deps, status?.engine.ok === true)],
+  ]),
+  settingsSection(deps, deps.t('settings.appearance.title'), [
+   [deps.t('settings.appearance.theme'), deps.t('settings.appearance.themeValue')],
+   [deps.t('settings.appearance.motion'), prefersReduced() ? deps.t('settings.appearance.reduced') : deps.t('settings.appearance.full')],
+  ]),
+  settingsSection(deps, deps.t('settings.workspace.title'), [
+   [deps.t('settings.workspace.chat'), onOff(deps, status?.capabilities.includes('chat') === true)],
+   [deps.t('settings.workspace.data'), deps.t('settings.workspace.dataValue')],
+  ]),
+  settingsSection(deps, deps.t('settings.version.title'), versionRows(status)),
+ ]
+ const clear = el(deps, 'button', {
+  className: 'dsd-set-action',
+  type: 'button',
+  onClick: () => {
+   deps.store.setChat(initialChat())
+   forgetThread()
+   close()
+  },
+ }, deps.t('settings.chat.clear'))
+ const panel = el(
+  deps,
+  'aside',
+  { className: 'dsd-settings', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dsd-settings-title' },
+  el(deps, 'header', { className: 'dsd-set-head' }, el(deps, 'h2', { id: 'dsd-settings-title' }, deps.t('top.settings')), el(deps, 'button', { className: 'dsd-icon-btn', type: 'button', onClick: close, 'aria-label': deps.t('settings.close') }, '×')),
+  el(deps, 'div', { className: 'dsd-set-body' }, ...sections, clear),
+ )
+ return el(deps, 'div', { className: 'dsd-set-overlay', onClick: (event: unknown) => closeOnBackdrop(event, close) }, panel)
 }
 
 function renderPage(deps: PanelDeps, page: PageDef, Home: unknown, Works: unknown, Stage: unknown): unknown {
@@ -154,6 +259,31 @@ function syncIndicators(doc: Document | undefined, ready: boolean): void {
   placePill(tabs?.querySelector('.dsd-tab-pill'), activeTab, ready)
 }
 
+interface ChromeState {
+ pillsReady: boolean
+ mounted: boolean
+}
+
+/** 切页后同步共享胶囊，并把焦点落到新页标题；首帧不抢焦点。 */
+function syncPanelChrome(doc: Document | undefined, state: ChromeState): void {
+ syncIndicators(doc, state.pillsReady)
+ state.pillsReady = true
+ if (state.mounted) (doc?.querySelector?.('[data-dsd-heading]') as HTMLElement | null | undefined)?.focus?.()
+ state.mounted = true
+}
+
+/** 记住并恢复每页滚动位置；返回解绑函数。 */
+function bindScrollMemory(doc: Document | undefined, pageId: string, memory: Map<string, number>): () => void {
+ const scroller = doc?.querySelector?.('.dsd-scroll') as (HTMLElement | null | undefined)
+ if (scroller === null || scroller === undefined) return () => {}
+ const save = (): void => {
+  memory.set(pageId, scroller.scrollTop)
+ }
+ scroller.addEventListener('scroll', save, { passive: true })
+ scroller.scrollTop = memory.get(pageId) ?? 0
+ return () => scroller.removeEventListener('scroll', save)
+}
+
 /**
  * 创建整页组件。
  *
@@ -164,8 +294,7 @@ export function createPanel(deps: PanelDeps): unknown {
  const Works = createWorks(deps)
  const Stage = createStage(deps)
  const scrollMemory = new Map<string, number>()
- let pillsReady = false
- let mounted = false
+ const chrome = { pillsReady: false, mounted: false }
  return function Panel(): unknown {
   const [, setTick] = deps.React.useState(0)
   deps.React.useEffect(() => deps.store.subscribe(() => setTick(value => value + 1)), [])
@@ -177,30 +306,16 @@ export function createPanel(deps: PanelDeps): unknown {
   const snapshot = deps.store.get()
   const page = findPage(snapshot.page)
   deps.React.useEffect(() => {
-   const doc = deps.document ?? globalThis.document
-   syncIndicators(doc, pillsReady)
-   pillsReady = true
-   if (mounted) (doc?.querySelector?.('[data-dsd-heading]') as HTMLElement | null | undefined)?.focus?.()
-   mounted = true
-  }, [snapshot.page, snapshot.tab[snapshot.page]])
-  deps.React.useEffect(() => {
-   const doc = deps.document ?? globalThis.document
-   const scroller = doc?.querySelector?.('.dsd-scroll')
-   if (scroller === undefined || scroller === null) return
-   const save = (): void => {
-    scrollMemory.set(page.id, scroller.scrollTop)
-   }
-   scroller.addEventListener('scroll', save, { passive: true })
-   scroller.scrollTop = scrollMemory.get(page.id) ?? 0
-   return () => scroller.removeEventListener('scroll', save)
-  }, [snapshot.page])
+   syncPanelChrome(deps.document ?? globalThis.document, chrome)
+  }, [snapshot.page, snapshot.tab[snapshot.page], snapshot.chat.started, snapshot.chat.view])
+  deps.React.useEffect(() => bindScrollMemory(deps.document ?? globalThis.document, page.id, scrollMemory), [snapshot.page])
 
   const content = renderPage(deps, page, Home, Works, Stage)
   const body = el(
    deps,
    'div',
    { className: 'dsd-scroll', 'data-page': page.id as PageId, 'data-reduced': String(prefersReduced()) },
-   el(deps, 'div', { className: 'dsd-page-enter', key: page.id }, content),
+   el(deps, 'div', { className: 'dsd-page-enter', key: page.id, 'data-chat': String(snapshot.page === 'home' && snapshot.chat.started) }, content),
   )
   return el(
    deps,
@@ -208,6 +323,7 @@ export function createPanel(deps: PanelDeps): unknown {
    { className: 'dsd-root', 'data-state': snapshot.online ? 'online' : 'offline' },
    el(deps, 'div', { className: 'dsd-layout' }, renderNav(deps), el(deps, 'section', { className: 'dsd-main' }, renderTopBar(deps, page), body)),
    snapshot.online ? null : renderOffline(deps),
+   renderSettings(deps),
   )
  }
 }
