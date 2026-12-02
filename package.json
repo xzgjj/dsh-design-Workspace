@@ -3,14 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "设计工作台 · DeepSeek Harness 插件：首页 + 演示文稿 / 网页 / 图文卡片 / 文字四个工位，对话驱动改稿。",
+  "description": "设计工作台 · DeepSeek Harness 插件：对话式首页 + 作品库，左侧切换演示文稿 / 网页 / 图文卡片 / 文字工位。",
   "license": "MIT",
   "main": "lib/host/index.js",
   "exports": {
     ".": "./lib/host/index.js",
     "./client": "./lib/client.js",
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg"
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
   },
   "files": [
     "lib",
@@ -23,8 +24,14 @@
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"tests/unit/*.test.mjs\" \"tests/integration/*.test.mjs\"",
-    "ci": "npm run typecheck && npm run build && npm run test",
+    "verify": "node scripts/verify.mjs",
+    "ci": "npm run typecheck && npm run build && npm run test && npm run verify",
+    "ci:fast": "npm run typecheck && node scripts/ci/run-all.mjs --profile fast",
     "ci:gate": "node scripts/ci/run-all.mjs",
+    "ci:typecheck": "npm run typecheck",
+    "ci:test": "node scripts/ci/run-all.mjs --gate unit",
+    "ci:build": "node scripts/build.mjs",
+    "ci:verify": "node scripts/verify.mjs",
     "ci:install-hooks": "node scripts/ci/install-hooks.mjs"
   },
   "dsh": {
@@ -47,5 +54,8 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "hono": "4.13.23"
   }
 }

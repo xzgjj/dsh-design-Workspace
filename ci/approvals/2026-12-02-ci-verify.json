@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-02-ci-verify",
+  "kinds": ["rules-change"],
+  "author": "agent",
+  "approvedBy": "user",
+  "approvedAt": "2026-12-02",
+  "expires": "2026-12-05",
+  "paths": [
+    ".github/workflows/ci.yml",
+    "scripts/ci/run-all.mjs",
+    "scripts/ci/check-numbers.mjs",
+    "scripts/verify.mjs",
+    "AGENTS.md"
+  ],
+  "reason": "P0 要求新增 verify 交付自检与数字告警关；用户本轮明确要求“CI 留的留下、其它覆盖”，并对不构成风险的改动默认批准。"
+}

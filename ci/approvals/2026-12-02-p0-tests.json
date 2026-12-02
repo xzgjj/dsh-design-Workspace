@@ -1,0 +1,10 @@
+{
+  "id": "2026-12-02-p0-tests",
+  "kinds": ["test-change"],
+  "author": "agent",
+  "approvedBy": "user",
+  "approvedAt": "2026-12-02",
+  "expires": "2026-12-05",
+  "paths": ["tests/integration/status.test.mjs"],
+  "reason": "P0 把 /status 契约扩到 P1 字段（engine/agent/model/skills/queue/disk/capabilities）并补 HEAD 覆盖；用户已确认本轮全部改动“不构成风险的一律默认批准”。"
+}

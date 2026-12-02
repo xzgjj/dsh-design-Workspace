@@ -25,6 +25,13 @@
 
 四者不一致会直接断链：HMR 按 id 匹配、boot graph 按包名建行、左栏点击按 id 找 `main` 面板。
 
+**入口链路已验证（2026-12-02，桌面版实机 200），只许增量修改，不许重构：**
+
+1. `package.json`：`dsh.bundle.patch` + `dsh.client { platform:'web', immediately:true }`；
+2. `cordis.patch.yml`：`- insert:` 一行，`id` / `name` 都是 `des-design`；
+3. `src/client/entry.ts`：`slots.register('main', {key})` + `slots.register('sidebar.panellist', {id, order, label})` + 3 秒心跳 `/des-design/api/status`；
+4. `locale/zh.json` 的 `meta.title/description`：插件管理页读取它做展示。
+
 ## 3. 分层与依赖方向
 
 ```

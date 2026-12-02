@@ -62,6 +62,7 @@ jobs:
       - run: node scripts/ci/check-complexity.mjs
       - run: node scripts/ci/check-duplication.mjs
       - run: node scripts/ci/check-unused.mjs
+      - run: node scripts/ci/check-numbers.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -147,6 +148,25 @@ jobs:
           path: reports/ci
           if-no-files-found: ignore
 
+  verify:
+    name: verify (plugin deliverable)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - run: npm run verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ci-verify
+          path: reports/ci
+          if-no-files-found: ignore
+
   scope:
     name: scope (whitelist / diff budget)
     runs-on: ubuntu-latest
@@ -170,7 +190,7 @@ jobs:
     name: ci-result
     runs-on: ubuntu-latest
     if: always()
-    needs: [contract, quality, unit, integration, e2e, sanitizers, scope]
+    needs: [contract, quality, unit, integration, e2e, sanitizers, verify, scope]
     steps:
       - name: fail if any dependency failed
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')

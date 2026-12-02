@@ -22,6 +22,7 @@ const GATES = [
   { name: 'e2e', script: 'run-tests.mjs', args: ['--level', 'e2e'], profiles: ['full'] },
   { name: 'sanitizers', script: 'check-sanitizers.mjs', profiles: ['full'] },
   { name: 'rules', script: 'check-rules.mjs', profiles: ['full'] },
+  { name: 'numbers', script: 'check-numbers.mjs', profiles: ['full'] },
   { name: 'scope', script: 'check-scope.mjs', profiles: ['full'] },
 ]
 
