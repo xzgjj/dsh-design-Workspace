@@ -14,7 +14,7 @@ import { createApp } from './app.js'
 import { resolveConfig, resolveDshHome } from './config.js'
 import { readStatusView } from './status.js'
 import { registerApi } from './transport.js'
-import type { FetchRegistration, WebRoute } from './transport.js'
+import type { WebRoute } from './transport.js'
 import { gcDataDir } from './storage/gc.js'
 import { migrateSources } from './services/migrate.js'
 import { ProjectService } from './services/projects.js'
@@ -48,15 +48,12 @@ export const inject = ['webServer']
 
 interface HostContext {
   webServer?: { register(route: WebRoute): () => void }
-  connection?: { fetch?: { register(spec: FetchRegistration): () => void } }
   get(name: string): unknown
   effect?(callback: () => () => void): () => void
 }
 
 /** 本阶段真正接通的能力；没接的不许先报（SPEC-P0 R-04）。 */
 const CAPABILITIES = ['entry', 'status', 'projects', 'library', 'assets', 'examples'] as const
-
-const METHODS = ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE']
 
 /**
  * 装配带数据路由的 app（Host 与测试共用，避免两套挂载）。
@@ -93,7 +90,6 @@ export function apply(ctx: HostContext, rawConfig?: Record<string, unknown>): vo
   }))
   const dispose = registerApi(ctx, {
     prefix: API_PREFIX,
-    methods: METHODS,
     handler: async request => app.fetch(request),
   })
 

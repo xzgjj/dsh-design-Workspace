@@ -1,12 +1,13 @@
 /**
- * 唯一传输层：`connection.fetch` 优先，`webServer` 兜底，两条通道共用同一个 app。
+ * 唯一传输层：只用宿主 `webServer` 的 prefix 路由。
  *
- * 为什么两条都注册：`connection.fetch` 的通道语义（尤其子路径匹配）尚未实机
- * 验证（`PLAN.md` 探针 S2），只挂一条一旦语义不同就是整块 API 不可达；
- * 两条同时存在互不冲突，任一条可用即可，卸载时逐个释放。
+ * `connection.fetch` 只接受 `/api/<endpoint>` 形式的 **exact** 路由，一条路由
+ * 对应一个完整路径，不能挂前缀，也不能匹配子路径；本插件 API 是
+ * `/des-design/api/*` 前缀路由，注册必然触发
+ * `connection: invalid exact Fetch route "/des-design/api"`。
+ * 因此这里不再尝试 `connection.fetch`，避免用错语义。
  *
- * 信任栅栏不在这里偷懒：`webServer` 通道必须校验回环 Host；`connection.fetch`
- * 已继承宿主鉴权，可能没有 Host 头，只校验跨站与 `Origin: null`。
+ * 信任栅栏不在这里偷懒：`webServer` 通道必须校验回环 Host。
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -29,23 +30,13 @@ export interface WebRoute {
   handler: (req: IncomingMessage, res: ServerResponse) => void | Promise<void>
 }
 
-export interface FetchRegistration {
-  path: string
-  methods: string[]
-  requestBody?: 'json' | 'streaming'
-  fetch: (request: Request) => Promise<Response>
-}
-
 export interface TransportHost {
-  connection?: { fetch?: { register(spec: FetchRegistration): () => void } }
   webServer?: { register(route: WebRoute): () => void }
-  get?(name: string): unknown
 }
 
 export interface RegisterOptions {
   /** 路由前缀，例如 `/des-design/api`。 */
   prefix: string
-  methods: string[]
   handler: (request: Request) => Promise<Response>
 }
 
@@ -137,39 +128,15 @@ function createNodeHandler(options: RegisterOptions) {
 }
 
 /**
- * 取 `connection` 服务。
+ * 在宿主上注册 API；返回释放函数。
  *
- * 生产环境的 ctx 是 Cordis 代理：未声明 inject 就直接读 `ctx.connection`
- * 会抛 `cannot get property "connection" without inject`。`ctx.get()` 明确
- * 允许无 inject 读取，因此有 get 时只走 get；没有 get 的测试替身才读属性。
- */
-function readConnection(host: TransportHost): TransportHost['connection'] {
-  if (typeof host.get === 'function') return host.get('connection') as TransportHost['connection']
-  return host.connection
-}
-
-/**
- * 在宿主上注册 API；返回合并后的释放函数。
+ * `webServer` 必须存在；Cordis 的 `inject = ['webServer']` 已保证激活前提。
  *
- * @param host - 至少提供 `webServer` 或 `connection.fetch` 之一。
+ * @param host - 提供 `webServer`。
  * @param options - 前缀、方法与统一 handler（`app.fetch`）。
  */
 export function registerApi(host: TransportHost, options: RegisterOptions): () => void {
   const disposers: Array<() => void> = []
-  const fetchChannel = readConnection(host)?.fetch
-  if (fetchChannel !== undefined) {
-    disposers.push(
-      fetchChannel.register({
-        path: options.prefix,
-        methods: options.methods,
-        requestBody: 'streaming',
-        fetch: async request =>
-          isTrustedWebRequest(request, { requireLoopbackHost: false })
-            ? options.handler(request)
-            : jsonFail('FORBIDDEN', '请求未通过同源校验'),
-      }),
-    )
-  }
   if (host.webServer !== undefined) {
     disposers.push(
       host.webServer.register({
@@ -180,7 +147,7 @@ export function registerApi(host: TransportHost, options: RegisterOptions): () =
     )
   }
   if (disposers.length === 0) {
-    throw new DesDesignError('INTERNAL', '宿主既没有 connection.fetch 也没有 webServer')
+    throw new DesDesignError('INTERNAL', '宿主没有提供 webServer，无法挂载 API')
   }
   return () => {
     for (const dispose of disposers) {
