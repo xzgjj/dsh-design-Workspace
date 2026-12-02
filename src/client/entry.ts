@@ -11,6 +11,8 @@
 
 import { createHeartbeat } from './heartbeat.js'
 import { createChatClient } from './chat/controller.js'
+import { createPptClient } from './ppt/client.js'
+import { createStationClient } from './station/client.js'
 import { EN, ZH } from './locale.js'
 import { createPanel } from './shell.js'
 import { createPanelStore } from './store.js'
@@ -82,7 +84,9 @@ function installOnContext(ctx: ClientContext, React: ReactApi, options: { fetchI
   const fetchImpl: FetchLike = options.fetchImpl ?? (globalThis.fetch as unknown as FetchLike)
   const store = createPanelStore({ fetchImpl })
   const chat = createChatClient({ fetchImpl, store })
-  const Panel = createPanel({ React, t, store, chat, document: documentRef })
+  const ppt = createPptClient({ fetchImpl })
+  const station = createStationClient({ fetchImpl })
+  const Panel = createPanel({ React, t, store, chat, ppt, station, document: documentRef })
   const SidebarIcon = createSidebarIcon(React)
 
   let disposers: Array<() => void> = []

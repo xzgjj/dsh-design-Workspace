@@ -1,0 +1,202 @@
+/**
+ * PPT 工位业务层：导出、候选画框与渲染降级。
+ *
+ * 引擎只经 `adapters/engine.ts` 调用；这里不 import 任何 `dsh-ppt` 文件。
+ * 导出产物固定落在 `<projectDir>/exports/`，不污染会话 cwd。
+ */
+
+import { randomUUID } from 'node:crypto'
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import type { Deck, Project, ProjectMeta, Slide } from '../../shared/contract.js'
+import { DesDesignError } from '../errors.js'
+import { applyProjectOps, projectDirectory, readProject } from '../repository/project-repo.js'
+import type { EngineAdapter } from '../adapters/engine.js'
+
+const FRAME_TTL_MS = 24 * 60 * 60 * 1000
+const FRAME_LIMIT = 4
+
+interface FrameRecord {
+  id: string
+  slideId: string
+  layout: string
+  variant: string
+  density: 'airy' | 'balanced' | 'compact'
+  createdAt: number
+  expiresAt: number
+}
+
+const LAYOUT_ALTERNATIVES: Array<{ layout: string; variant: string; density: FrameRecord['density'] }> = [
+  { layout: 'bullets', variant: 'balanced', density: 'balanced' },
+  { layout: 'kpi', variant: 'airy', density: 'airy' },
+  { layout: 'comparison', variant: 'compact', density: 'compact' },
+  { layout: 'cards', variant: 'balanced', density: 'balanced' },
+]
+
+/**
+ * 计算候选画框（纯函数，便于单测）。
+ *
+ * @param slide - 当前页。
+ * @param limit - 最多返回几个，2–4。
+ */
+export function buildFrames(slide: Slide, limit = 3): FrameRecord[] {
+  const cap = Math.min(FRAME_LIMIT, Math.max(2, limit))
+  const now = Date.now()
+  return LAYOUT_ALTERNATIVES.filter(item => item.layout !== slide.layout)
+    .slice(0, cap)
+    .map(item => ({
+      id: `frm-${randomUUID().replace(/-/g, '').slice(0, 12)}`,
+      slideId: slide.id,
+      layout: item.layout,
+      variant: item.variant,
+      density: item.density,
+      createdAt: now,
+      expiresAt: now + FRAME_TTL_MS,
+    }))
+}
+
+/** 导出结果里的单个文件。 */
+export interface ExportFile {
+  name: string
+  path: string
+  bytes: number
+}
+
+async function sizeOf(path: string): Promise<number> {
+ try {
+  return (await stat(path)).size
+ } catch {
+  return 0
+ }
+}
+
+function basename(path: string): string {
+ const parts = path.split(/[\\/]/)
+ return parts[parts.length - 1] ?? path
+}
+
+/** PPT 工位服务；引擎不可用时只降级，不影响作品库。 */
+export class PptService {
+ constructor(private readonly dataDir: string, private readonly engine: EngineAdapter) {}
+
+ /** 引擎探测结果；UI 用它决定导出按钮是否可用。 */
+ async engineStatus(): Promise<unknown> {
+  return this.engine.probe()
+ }
+
+ /**
+  * 生成 HTML/PPTX/工程 JSON。
+  *
+  * @param id - 工程 id。
+  * @param signal - 导出任务取消信号。
+  */
+ async exportDeck(id: string, signal?: AbortSignal): Promise<unknown> {
+  const project = (await readProject(this.dataDir, id, 'full')) as Project
+  if (project.meta.kind !== 'ppt') throw new DesDesignError('BAD_REQUEST', '只有演示文稿工程可以导出')
+  const outputDir = join(projectDirectory(this.dataDir, id), 'exports')
+  await mkdir(outputDir, { recursive: true })
+  try {
+   const result = await this.engine.build({ outputDir, deck: project.deck as Deck, signal })
+   if (!result.ok) throw new DesDesignError('EXPORT_FAILED', '引擎未能生成完整产物')
+   const files: ExportFile[] = []
+   for (const path of [result.files.html, result.files.pptx, result.files.json]) {
+    if (path === '') continue
+    files.push({ name: basename(path), path, bytes: await sizeOf(path) })
+   }
+   if (result.files.html !== '') {
+    await writeFile(join(outputDir, 'last.json'), JSON.stringify({ revision: project.meta.revision, html: result.files.html }), 'utf8')
+   }
+   return { revision: project.meta.revision, files, quality: result.quality }
+  } catch (error) {
+   if (error instanceof DesDesignError) throw error
+   throw new DesDesignError('EXPORT_FAILED', error instanceof Error ? error.message : String(error))
+  }
+ }
+
+ /** 渲染不装 LibreOffice 时必须降级，不抛 500。 */
+ async renderInfo(id: string): Promise<unknown> {
+  const project = (await readProject(this.dataDir, id, 'meta')) as { meta: ProjectMeta }
+  return { available: false, revision: project.meta.revision, reason: '缺少 LibreOffice 渲染组件，HTML/PPTX 仍可导出' }
+ }
+
+ /**
+  * 读最近一次导出的 HTML，供 iframe 沙箱预览。
+  *
+  * @returns 与当前 revision 对得上的 HTML；过期则 null，避免展示旧稿冒充新稿。
+  */
+ async previewHtml(id: string): Promise<string | null> {
+  const project = (await readProject(this.dataDir, id, 'meta')) as { meta: ProjectMeta }
+  const pointer = join(projectDirectory(this.dataDir, id), 'exports', 'last.json')
+  try {
+   const record = JSON.parse(await readFile(pointer, 'utf8')) as { revision?: number; html?: string }
+   if (record.revision !== project.meta.revision || typeof record.html !== 'string') return null
+   return await readFile(record.html, 'utf8')
+  } catch {
+   return null
+  }
+ }
+
+ private fileOf(id: string, frameId: string): string {
+  return join(projectDirectory(this.dataDir, id), 'frames', `${frameId}.json`)
+ }
+
+ /**
+  * 为某页生成候选；只写临时文件，采用才进工程。
+  *
+  * @param id - 工程 id。
+  * @param slideId - 页 id；缺省取第一页。
+  */
+ async createFrames(id: string, slideId?: string): Promise<FrameRecord[]> {
+  const project = (await readProject(this.dataDir, id, 'full')) as Project
+  if (project.meta.kind !== 'ppt') throw new DesDesignError('BAD_REQUEST', '只有演示文稿工程可以出候选')
+  const slide = project.deck.slides.find(item => item.id === slideId) ?? project.deck.slides[0]
+  if (slide === undefined) throw new DesDesignError('BAD_REQUEST', '工程没有可出候选的页')
+  const frames = buildFrames(slide, 3)
+  const dir = join(projectDirectory(this.dataDir, id), 'frames')
+  await mkdir(dir, { recursive: true })
+  await Promise.all(frames.map(frame => writeFile(this.fileOf(id, frame.id), JSON.stringify(frame), 'utf8')))
+  return frames
+ }
+
+ /**
+  * 采用候选：校验 TTL 与工程版本，再走统一 op 事务。
+  *
+  * @param id - 工程 id。
+  * @param frameId - 候选 id。
+  * @param baseRevision - 客户端读到的版本。
+  */
+ async adoptFrame(id: string, frameId: string, baseRevision: number): Promise<unknown> {
+  if (!Number.isInteger(baseRevision) || baseRevision < 1) throw new DesDesignError('BAD_REQUEST', 'baseRevision 必须是正整数')
+  const path = this.fileOf(id, frameId)
+  let frame: FrameRecord
+  try {
+   frame = JSON.parse(await readFile(path, 'utf8')) as FrameRecord
+  } catch {
+   throw new DesDesignError('NOT_FOUND', '候选已过期或不存在')
+  }
+  if (frame.expiresAt <= Date.now()) {
+   await rm(path, { force: true })
+   throw new DesDesignError('NOT_FOUND', '候选已过期，请重新生成')
+  }
+  let result: { revision: number; affected: string[] }
+  try {
+   result = await applyProjectOps(this.dataDir, id, baseRevision, [{ type: 'set-layout', slideId: frame.slideId, layout: frame.layout, variant: frame.variant }], 'chat')
+  } catch (error) {
+   const message = error instanceof Error ? error.message : String(error)
+   if (message.startsWith('REVISION_CONFLICT')) {
+    const current = message.split(':')[1]
+    throw new DesDesignError('REVISION_CONFLICT', current ? `工程已在别处更新（当前 R${current}）` : '版本冲突', { details: { current: Number(current) } })
+   }
+   if (message.startsWith('PROJECT_NOT_FOUND')) throw new DesDesignError('PROJECT_NOT_FOUND', '工程不存在或已删除')
+   throw error
+  }
+  await rm(path, { force: true })
+  return { ...result, frameId, layout: frame.layout, variant: frame.variant }
+ }
+
+ /** 删除候选；不存在也按成功处理（幂等）。 */
+ async deleteFrame(id: string, frameId: string): Promise<{ deleted: boolean }> {
+  await rm(this.fileOf(id, frameId), { force: true })
+  return { deleted: true }
+ }
+}

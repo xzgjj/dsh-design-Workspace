@@ -25,6 +25,21 @@ import { registerMiscRoutes } from './routes/misc.js'
 import { registerChatRoutes } from './routes/chat.js'
 import { ChatService } from './services/chat.js'
 import type { LlmLike } from './conversation/model-chat.js'
+import { createEngine, type EngineAdapter } from './adapters/engine.js'
+import { PptService } from './services/ppt.js'
+import { registerPptRoutes } from './routes/ppt.js'
+import { StationService } from './services/stations.js'
+import { registerStationRoutes } from './routes/stations.js'
+import { createMetrics, type Metrics } from './metrics.js'
+import { registerMaintenanceRoutes } from './routes/maintenance.js'
+import { DesDesignError } from './errors.js'
+import { recoverDataDir } from './storage/recovery.js'
+
+/** 未注入引擎时的占位实现：只服务状态探测，任何构建都按未接通报错。 */
+const OFFLINE_ENGINE = {
+ probe: async () => ({ ok: false, capabilities: {}, root: null, packageVersion: null, reason: '未注入 PPT 引擎' }),
+ build: async () => { throw new DesDesignError('ENGINE_UNAVAILABLE', 'PPT 引擎未接通') },
+} as unknown as EngineAdapter
 
 /** 供契约/集成测试直接引用，避免测试去碰内部文件布局。 */
 export { createApp } from './app.js'
@@ -40,9 +55,14 @@ export { ProjectService } from './services/projects.js'
 export { LibraryService } from './services/library.js'
 export { migrateSources } from './services/migrate.js'
 export { gcDataDir } from './storage/gc.js'
+export { recoverDataDir } from './storage/recovery.js'
 export { readAsset, listExamples } from './services/assets.js'
 export { MOTION_TABLE, resolveMotion, flipDelta, staggerDelay } from '../shared/motion.js'
 export { ChatService } from './services/chat.js'
+export { createEngine, findEngineRoot } from './adapters/engine.js'
+export { PptService, buildFrames } from './services/ppt.js'
+export { StationService, checkPayload } from './services/stations.js'
+export { validateStationPayload, emptyPayload } from '../shared/station-payload.js'
 export { runDesignChat, shouldPlan } from './conversation/model-chat.js'
 export { ensureThread, appendTurn, readHistory, newThreadId } from './conversation/thread-store.js'
 export { importFile, IMPORT_LIMIT_BYTES } from './services/imports.js'
@@ -84,6 +104,8 @@ export function createDataApp(
   dataDir: string,
   status: () => Promise<import('../shared/contract.js').StatusView>,
   host: { get(name: string): unknown } = { get: () => undefined },
+  engine: EngineAdapter = OFFLINE_ENGINE,
+  metrics: Metrics = createMetrics(),
 ) {
   const projects = new ProjectService(dataDir)
   const library = new LibraryService(dataDir)
@@ -100,15 +122,30 @@ export function createDataApp(
     },
   }
   const chat = new ChatService({ dataDir, model, host })
+  const ppt = new PptService(dataDir, engine)
+  const stations = new StationService(dataDir)
   return createApp({
     status,
+    onError: error => metrics.recordError(typeof (error as { code?: unknown }).code === 'string' ? String((error as { code?: unknown }).code) : 'INTERNAL'),
     attach: instance => {
       registerProjectRoutes(instance, projects)
       registerLibraryRoutes(instance, library)
       registerMiscRoutes(instance, dataDir)
       registerChatRoutes(instance, chat, dataDir)
+      registerPptRoutes(instance, ppt)
+      registerStationRoutes(instance, stations)
+      registerMaintenanceRoutes(instance, dataDir, metrics)
     },
   })
+}
+
+function hostSkillsAvailable(ctx: HostContext): boolean {
+  try {
+    const service = ctx.get('skills') as { list?: unknown } | undefined
+    return service !== undefined && typeof service.list === 'function'
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -120,12 +157,19 @@ export function createDataApp(
 export function apply(ctx: HostContext, rawConfig?: Record<string, unknown>): void {
   const config = resolveConfig(rawConfig)
   const host = { get: (name: string): unknown => ctx.get(name) }
-  const app = createDataApp(config.dataDir, () => readStatusView({
-    services: host,
-    dataDir: config.dataDir,
-    capabilities: capabilitiesOf(host),
-    packageVersion: pkg.version,
-  }), host)
+  const metrics = createMetrics()
+  const engine = hostSkillsAvailable(ctx) ? createEngine() : OFFLINE_ENGINE
+  const status = async (): Promise<import('../shared/contract.js').StatusView> => {
+    const probe = await engine.probe()
+    const view = await readStatusView({
+      services: host,
+      dataDir: config.dataDir,
+      capabilities: capabilitiesOf(host),
+      packageVersion: pkg.version,
+    })
+    return { ...view, engine: { ok: probe.ok, root: probe.root, packageVersion: probe.packageVersion, capabilities: probe.capabilities }, runtime: metrics.snapshot() }
+  }
+  const app = createDataApp(config.dataDir, status, host, engine, metrics)
   const dispose = registerApi(ctx, {
     prefix: API_PREFIX,
     handler: async request => app.fetch(request),
@@ -134,12 +178,17 @@ export function apply(ctx: HostContext, rawConfig?: Record<string, unknown>): vo
   ctx.effect?.(() => () => dispose())
 
   const dshHome = resolveDshHome()
+  void recoverDataDir(config.dataDir)
+    .then(report => metrics.recordRecovery(report.indexed))
+    .catch(error => console.error('[des-design] 启动恢复失败:', error))
   void migrateSources(config.dataDir, dshHome)
     .then(report => {
       if (report.entries.length > 0) console.info(`[des-design] 迁移 ${report.success}/${report.skipped}/${report.failed}`) // ci-allow
     })
     .catch(error => console.error('[des-design] 迁移失败:', error))
-  void gcDataDir(config.dataDir).catch(error => console.error('[des-design] GC 失败:', error))
+  void gcDataDir(config.dataDir)
+    .then(report => metrics.recordGc(report.bytesFreed))
+    .catch(error => console.error('[des-design] GC 失败:', error))
 
   console.info(`[des-design] 已激活，数据目录 ${config.dataDir}`) // ci-allow
 }

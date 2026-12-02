@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import type { Actor, Deck, HistoryEntry, Op, Project, ProjectKind, ProjectMeta, ProjectSource, ProjectSummary, Slide } from '../../shared/contract.js'
+import type { Actor, Aspect, Deck, HistoryEntry, Op, Project, ProjectKind, ProjectMeta, ProjectSource, ProjectSummary, Slide, StationPayload } from '../../shared/contract.js'
 import { applyOps } from '../../shared/ops-apply.js'
 import { appendJsonLine, readJsonFile, readJsonLines, writeFileAtomic, writeJsonAtomic } from '../storage/atomic.js'
 import { LOCKS } from '../storage/lock.js'
@@ -27,6 +27,7 @@ interface ProjectFile {
   deck: Deck
   assets?: string[]
   warnings?: string[]
+  payload?: StationPayload
 }
 
 interface LogRow {
@@ -63,6 +64,11 @@ function summarize(meta: ProjectMeta): ProjectSummary {
   return row
 }
 
+/** 工程目录（已做越界校验）；导出/缓存等子系统只经这里拿路径。 */
+export function projectDirectory(dataDir: string, id: string): string {
+  return projectPath(dataDir, id)
+}
+
 async function readProjectFile(dataDir: string, id: string): Promise<ProjectFile> {
   const path = resolveInside(projectPath(dataDir, id), 'project.json')
   try {
@@ -90,6 +96,15 @@ async function setIndex(dataDir: string, meta: ProjectMeta): Promise<void> {
   await upsertIndex(dataDir, summarize(meta))
 }
 
+function aspectOfProject(options: { deck?: Deck; payload?: StationPayload; kind: ProjectKind }): Aspect {
+ if (options.deck?.aspect !== undefined) return options.deck.aspect
+ if (options.payload?.kind === 'card') {
+  const aspect = options.payload.cards.aspect
+  return aspect === '1:1' ? '1:1' : aspect === '3:4' ? '4:5' : '16:9'
+ }
+ return DEFAULT_ASPECT[options.kind]
+}
+
 /** 新建空白工程；不跑生成，返回完整工程。 */
 export async function createProject(options: {
   dataDir: string
@@ -98,6 +113,7 @@ export async function createProject(options: {
   source?: ProjectSource
   originId?: string
   deck?: Deck
+  payload?: StationPayload
   now?: number
 }): Promise<Project> {
   let id = newId()
@@ -108,7 +124,7 @@ export async function createProject(options: {
     id,
     kind: options.kind,
     title,
-    aspect: options.deck?.aspect ?? DEFAULT_ASPECT[options.kind],
+    aspect: aspectOfProject(options),
     themeId: 'default',
     masterId: 'default',
     brandLocked: false,
@@ -119,9 +135,9 @@ export async function createProject(options: {
     source: options.source ?? 'blank',
   }
   if (options.originId !== undefined) meta.originId = options.originId
-  const deck = options.deck ?? blankDeck(options.kind, title)
+  const deck = { ...(options.deck ?? blankDeck(options.kind, title)), title }
   meta.slideCount = deck.slides.length
-  const value: ProjectFile = { schema: SCHEMA, meta, deck: { ...deck, revision: 1 }, assets: [], warnings: [] }
+  const value: ProjectFile = { schema: SCHEMA, meta, deck: { ...deck, revision: 1 }, assets: [], warnings: [], ...(options.payload === undefined ? {} : { payload: options.payload }) }
   await mkdir(projectPath(options.dataDir, id), { recursive: true })
   await writeFileAtomic(pathOf(options.dataDir, id, 'ops.jsonl'), '')
   await snapshot(options.dataDir, value)
@@ -130,14 +146,14 @@ export async function createProject(options: {
     at: now, actor: 'system', baseRevision: 0, revision: 1, ops: [], kind: 'create',
   } satisfies LogRow)
   await setIndex(options.dataDir, meta)
-  return { meta, deck: value.deck, assets: [], warnings: [] }
+  return { meta, deck: value.deck, assets: [], warnings: [], ...(value.payload === undefined ? {} : { payload: value.payload }) }
 }
 
 /** 读工程；`view=meta` 时不返回 deck。 */
 export async function readProject(dataDir: string, id: string, view: 'meta' | 'full' = 'full'): Promise<Project | { meta: ProjectMeta }> {
   const value = await readProjectFile(dataDir, id)
   if (view === 'meta') return { meta: value.meta }
-  return { meta: value.meta, deck: value.deck, assets: value.assets ?? [], warnings: value.warnings ?? [] }
+  return { meta: value.meta, deck: value.deck, assets: value.assets ?? [], warnings: value.warnings ?? [], ...(value.payload === undefined ? {} : { payload: value.payload }) }
 }
 
 /** 统一提交流程：快照 → 追加日志 → 原子写工程 → 更新索引，四步顺序固定。 */
@@ -178,6 +194,23 @@ export async function applyProjectOps(dataDir: string, id: string, baseRevision:
     const next = await commitRevision(dataDir, id, current, result.deck, { baseRevision, revision: current.meta.revision + 1, ops, kind: 'ops', actor }, Date.now())
     return { revision: next.revision, affected: result.affected }
   })
+}
+
+/** 整体替换三工位载荷；与 op 同一锁、同一快照/日志流程。 */
+export async function replaceProjectPayload(dataDir: string, id: string, baseRevision: number, payload: StationPayload, actor: Actor = 'user'): Promise<{ revision: number }> {
+ return LOCKS.run(id, async () => {
+  const current = await readProjectFile(dataDir, id)
+  if (current.meta.revision !== baseRevision) throw new Error(`REVISION_CONFLICT:${current.meta.revision}`)
+  if (current.meta.kind !== payload.kind) throw new Error(`OP_UNSUPPORTED:载荷类型与工程不一致`)
+  const next = current.meta.revision + 1
+  const at = Date.now()
+  await snapshot(dataDir, current)
+  await appendJsonLine(pathOf(dataDir, id, 'ops.jsonl'), { at, actor, baseRevision, revision: next, ops: [], kind: 'patch' } satisfies LogRow)
+  const meta: ProjectMeta = { ...current.meta, updatedAt: at, revision: next }
+  await writeProjectFile(dataDir, id, { ...current, meta, payload, deck: { ...current.deck, revision: next } })
+  await setIndex(dataDir, meta)
+  return { revision: next }
+ })
 }
 
 /** 撤销上一批：把 baseRevision 的快照写成新修订（revision 仍递增）。 */

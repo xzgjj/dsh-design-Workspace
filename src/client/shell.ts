@@ -9,6 +9,8 @@ import type { PageDef, PageId } from './nav.js'
 import { findPage, PAGES } from './nav.js'
 import { createHome } from './home.js'
 import { createStage } from './stage.js'
+import type { PptClient } from './ppt/client.js'
+import type { StationClient } from './station/client.js'
 import { createWorks } from './works.js'
 import { renderIcon } from './icons.js'
 import { installShortcuts } from './shortcuts.js'
@@ -25,6 +27,8 @@ export interface PanelDeps {
  t: Translate
  store: PanelStore
  chat: ChatClient
+ ppt: PptClient
+ station: StationClient
  document?: Document
 }
 

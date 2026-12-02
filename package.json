@@ -1,6 +1,6 @@
 {
   "name": "des-design",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "设计工作台 · DeepSeek Harness 插件：对话式首页 + 作品库，左侧切换演示文稿 / 网页 / 图文卡片 / 文字工位。",

@@ -1,0 +1,30 @@
+/**
+ * 三工位路由：检查、截图降级与导出。
+ *
+ * 写路径仍走 `/projects/:id/payload`；这里只做只读检查与产物生成。
+ */
+
+import type { Hono } from 'hono'
+
+import { API_PREFIX } from '../../shared/contract.js'
+import { jsonOk, methodNotAllowed } from '../http.js'
+import type { StationService } from '../services/stations.js'
+
+const BASE = `${API_PREFIX}/projects`
+
+/**
+ * 注册三工位路由。
+ *
+ * @param app - Hono 实例。
+ * @param service - 三工位业务层。
+ */
+export function registerStationRoutes(app: Hono, service: StationService): void {
+ app.post(`${BASE}/:id/check`, async context => jsonOk(await service.check(context.req.param('id'))))
+ app.all(`${BASE}/:id/check`, () => methodNotAllowed('POST'))
+
+ app.post(`${BASE}/:id/station/render`, async context => jsonOk(await service.renderInfo(context.req.param('id'))))
+ app.all(`${BASE}/:id/station/render`, () => methodNotAllowed('POST'))
+
+ app.post(`${BASE}/:id/station/export`, async context => jsonOk(await service.exportStation(context.req.param('id')), 201))
+ app.all(`${BASE}/:id/station/export`, () => methodNotAllowed('POST'))
+}

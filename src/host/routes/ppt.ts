@@ -1,0 +1,68 @@
+/**
+ * PPT 工位路由：导出、引擎状态、候选画框与渲染降级。
+ *
+ * 所有写操作都要求 `baseRevision`；导出使用请求自身的 AbortSignal，
+ * 客户端断开即中止引擎调用（R-08）。
+ */
+
+import type { Hono } from 'hono'
+
+import { API_PREFIX } from '../../shared/contract.js'
+import { isRecord } from '../../shared/guards.js'
+import { DesDesignError } from '../errors.js'
+import { jsonOk, methodNotAllowed, readJsonBody } from '../http.js'
+import type { PptService } from '../services/ppt.js'
+
+const BASE = `${API_PREFIX}/projects`
+
+function requireRevision(value: unknown): number {
+ if (!Number.isInteger(value) || (value as number) < 1) throw new DesDesignError('BAD_REQUEST', 'baseRevision 必须是正整数')
+ return value as number
+}
+
+/**
+ * 注册 PPT 工位路由。
+ *
+ * @param app - Hono 实例。
+ * @param service - PPT 业务层。
+ */
+export function registerPptRoutes(app: Hono, service: PptService): void {
+ app.get(`${API_PREFIX}/engine`, async () => jsonOk(await service.engineStatus()))
+ app.all(`${API_PREFIX}/engine`, () => methodNotAllowed('GET, HEAD'))
+
+ app.post(`${BASE}/:id/export`, async context => jsonOk(await service.exportDeck(context.req.param('id'), context.req.raw.signal), 201))
+ app.all(`${BASE}/:id/export`, () => methodNotAllowed('POST'))
+
+ app.get(`${BASE}/:id/render`, async context => jsonOk(await service.renderInfo(context.req.param('id'))))
+ app.all(`${BASE}/:id/render`, () => methodNotAllowed('GET, HEAD'))
+
+ app.get(`${BASE}/:id/preview`, async context => {
+  const html = await service.previewHtml(context.req.param('id'))
+  if (html === null) throw new DesDesignError('NOT_FOUND', '还没有与当前版本匹配的导出，请先导出')
+  return new Response(html, {
+   headers: {
+    'content-type': 'text/html; charset=utf-8',
+    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; font-src data:",
+    'cache-control': 'no-store',
+   },
+  })
+ })
+ app.all(`${BASE}/:id/preview`, () => methodNotAllowed('GET, HEAD'))
+
+ app.post(`${BASE}/:id/frames`, async context => {
+  const body = await readJsonBody(context.req.raw).catch(() => null)
+  const slideId = isRecord(body) && typeof body.slideId === 'string' ? body.slideId : undefined
+  return jsonOk({ items: await service.createFrames(context.req.param('id'), slideId) }, 201)
+ })
+ app.all(`${BASE}/:id/frames`, () => methodNotAllowed('POST'))
+
+ app.post(`${BASE}/:id/frames/:frameId/adopt`, async context => {
+  const body = await readJsonBody(context.req.raw)
+  if (!isRecord(body)) throw new DesDesignError('BAD_REQUEST', '请求体必须是对象')
+  return jsonOk(await service.adoptFrame(context.req.param('id'), context.req.param('frameId'), requireRevision(body.baseRevision)))
+ })
+ app.all(`${BASE}/:id/frames/:frameId/adopt`, () => methodNotAllowed('POST'))
+
+ app.delete(`${BASE}/:id/frames/:frameId`, async context => jsonOk(await service.deleteFrame(context.req.param('id'), context.req.param('frameId'))))
+ app.all(`${BASE}/:id/frames/:frameId`, () => methodNotAllowed('DELETE'))
+}

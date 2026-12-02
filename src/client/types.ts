@@ -38,6 +38,9 @@ export type FetchLike = (
 /** 翻译函数：键 + 插值参数。 */
 export type Translate = (key: string, params?: Record<string, string | number>) => string
 
+/** 状态设置器。 */
+export type Setter<T> = (next: T) => void
+
 export interface StatusPayload {
   ok: boolean
   data?: StatusView

@@ -42,7 +42,15 @@ function workCard(deps: WorksDeps, work: ProjectSummary): unknown {
  return el(
   deps,
   'button',
-  { className: 'dsd-work', type: 'button', onClick: () => deps.store.setPage(work.kind), id: `dsd-work-${work.id}` },
+  {
+   className: 'dsd-work',
+   type: 'button',
+   onClick: () => {
+    deps.store.setSelectedProject(work.id)
+    deps.store.setPage(work.kind)
+   },
+   id: `dsd-work-${work.id}`,
+  },
   cover,
   el(deps, 'div', { className: 'dsd-work-body' }, title, meta),
  )

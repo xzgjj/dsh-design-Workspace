@@ -2,7 +2,7 @@
 
 `D:\dsh\plugins\des-design` 是 **设计工作台** 的插件工作区：把 `dsh-ppt` 与 `dsh-guizang-design` 两个插件的长处合成一个工作台（PPT / 网页 / 图文卡片 / 文字），并补上它们各自的短板。
 
-代码已开工，按 `docs/PLAN.md` 的 P0–P5 推进；当前在 `stage-2`（P2 对话壳）收口，进度与偏差见 [docs/REVIEW-P2.md](docs/REVIEW-P2.md)。
+代码已开工，按 `docs/PLAN.md` 的 P0–P5 推进；P0–P5 已在本地完成并统一交付，进度与偏差见 `docs/REVIEW-P2.md` 至 `docs/REVIEW-P5.md`。
 
 ## 文档
 
@@ -20,6 +20,10 @@
 | [docs/COLOR.md](docs/COLOR.md) | **配色规范**：淡暖白三级底色、四级文字灰与实测对比度、禁用项、五套强调色推荐 |
 | [docs/ANIMATION-STUDY.md](docs/ANIMATION-STUDY.md) | **动画研读记录**：四处参考文件的逐行借鉴、方法提炼、P1 落地清单与验收 |
 | [docs/REVIEW-P2.md](docs/REVIEW-P2.md) | **P2 三轮评审记录**：契约/边界/视觉 C1–C12 结果、已知偏差与一致性核对 |
+| [docs/REVIEW-P3.md](docs/REVIEW-P3.md) | **P3 三轮评审**：引擎/候选/导出/降级/质量闸门 |
+| [docs/REVIEW-P4.md](docs/REVIEW-P4.md) | **P4 三轮评审**：三工位载荷/检查/导出/文字 diff |
+| [docs/REVIEW-P5.md](docs/REVIEW-P5.md) | **P5 三轮评审**：恢复/metrics/i18n/CLI/验收 |
+| [docs/ACCEPTANCE-v1.md](docs/ACCEPTANCE-v1.md) | **v1.0 总验收**：G1–G8 证据与已知偏差 |
 | [docs/API-DATA.md](docs/API-DATA.md) | **接口与数据**：路由表、DTO、Op 白名单、错误码、SSE、数据流、存储/“数据库”设计、安全 |
 | [docs/PLAN-RISK.md](docs/PLAN-RISK.md) | **落地**：6 个待定决策、4 个技术探针、P0–P5 排期、验收矩阵、最坏情况、风险矩阵、可行性复核 |
 | [docs/SOURCE-AUDIT.md](docs/SOURCE-AUDIT.md) | **源码审计**：两个插件的模块/工具/接口/数据/页面事实与交叉差异 |
@@ -44,8 +48,8 @@
 ## 当前状态
 
 - 包名：`des-design`（目录名 = 包名 = 模块 id = patch 行 id）
-- 功能：P0/P1 已并入 `main`；P2 对话壳（SSE、过程折叠、轨迹/统计、`/` 菜单、文件导入、设置抽屉）在 `stage-2` 完成，`npm run ci` 与 `npm run ci:gate` 全绿
-- 未实现：P3 PPT 工位、P4 三工位、P5 硬化；P2 的 `@` 目录选择器、拖拽浮层、1.2s 回执为已知偏差（见 `docs/REVIEW-P2.md`）
+- 功能：P0/P1 已并入 `main`；P2 对话壳在 `stage-2`；P3 PPT 工位、P4 三工位、P5 硬化与首发已在本地完成并统一交付，`npm run ci` 与 `npm run ci:gate` 全绿
+- 未实现/偏差：P2 的 `@` 目录选择器、拖拽浮层、1.2s 回执；P3 的打开旧稿入口、异步导出队列；P4 的 Playwright PNG、作品登记接 UI；P5 的停用时序因本插件无 jobs/agents 队列按“不适用”记录（见 `docs/REVIEW-P2.md`、`REVIEW-P3.md`、`REVIEW-P4.md`、`REVIEW-P5.md`）
 - 首版范围（已定）：**首页 + PPT / 网页 / 卡片 / 文字四个工位 + 作品库 + 官方示例 + 模型助手 + 对话控制面**
 - 方向修正：**复用为主的重构，不是只换外壳**；对话只接宿主 `llm` 服务，不走 `ctx.agents`
 - 参考实现：`D:\dsh\plugins\dsh-rea`（Host 路由、双 slot 工作台、对话 SSE、信任栅栏、启停心跳；只读参考）

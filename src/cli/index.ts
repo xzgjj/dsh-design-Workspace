@@ -14,6 +14,7 @@ import { resolveConfig, resolveDshHome } from '../host/config.js'
 import { countIndex, listIndex } from '../host/repository/index-repo.js'
 import { gcDataDir } from '../host/storage/gc.js'
 import { migrateSources } from '../host/services/migrate.js'
+import { createEngine } from '../host/adapters/engine.js'
 
 const COMMANDS = ['doctor', 'verify', 'migrate', 'gc', 'list'] as const
 type Command = (typeof COMMANDS)[number]
@@ -37,6 +38,7 @@ async function doctor(dataDir: string, dshHome: string): Promise<number> {
   const count = await countIndex(dataDir)
   const legacy = await exists(join(dshHome, 'plugins', 'dsh-ppt', 'projects.jsonl'))
   const library = await exists(join(dshHome, 'guizang-design', 'library.json'))
+  const probe = await createEngine().probe()
   print({
     ok: writable,
     dataDir,
@@ -44,7 +46,7 @@ async function doctor(dataDir: string, dshHome: string): Promise<number> {
     packageVersion: pkg.version,
     projects: count,
     sources: { dshPpt: legacy, guizangDesign: library },
-    engine: 'not-connected (P3)',
+    engine: probe.ok ? `ok ${probe.packageVersion ?? ''}`.trim() : `not-connected: ${probe.reason ?? ''}`.trim(),
     issues,
   })
   return writable ? 0 : 1
@@ -68,14 +70,19 @@ async function verify(dataDir: string): Promise<number> {
   return issues.length === 0 ? 0 : 1
 }
 
-async function main(argv: string[]): Promise<number> {
-  const command = (argv[0] ?? 'doctor') as Command
-  const dataDir = argv[1] ?? resolveConfig(undefined).dataDir
-  const dshHome = resolveDshHome()
-  if (!COMMANDS.includes(command)) {
-    console.error(`未知命令：${command}；可用：${COMMANDS.join(' / ')}`) // ci-allow: CLI 错误输出
-    return 2
-  }
+function usage(): void {
+  console.log([ // ci-allow: CLI 帮助输出
+    'des-design CLI',
+    '',
+    '用法：des-design <command> [dataDir]',
+    `命令：${COMMANDS.join(' / ')}`,
+    'dataDir 省略时使用 $DSH_HOME/des-design（DSH_HOME 缺省 ~/.dsh）。',
+    '示例：des-design doctor',
+    '     des-design migrate D:/tmp/des-design-data',
+  ].join('\n'))
+}
+
+async function runCommand(command: Command, dataDir: string, dshHome: string): Promise<number> {
   if (command === 'doctor') return doctor(dataDir, dshHome)
   if (command === 'verify') return verify(dataDir)
   if (command === 'migrate') {
@@ -90,6 +97,22 @@ async function main(argv: string[]): Promise<number> {
   const page = await listIndex({ dataDir, limit: 200 })
   print({ total: page.items.length, nextCursor: page.nextCursor, items: page.items })
   return 0
+}
+
+async function main(argv: string[]): Promise<number> {
+  const raw = argv[0] ?? 'doctor'
+  if (raw === '--help' || raw === '-h' || raw === 'help') {
+    usage()
+    return 0
+  }
+  const command = raw as Command
+  const dataDir = argv[1] ?? resolveConfig(undefined).dataDir
+  const dshHome = resolveDshHome()
+  if (!COMMANDS.includes(command)) {
+    console.error(`未知命令：${command}；可用：${COMMANDS.join(' / ')}`) // ci-allow: CLI 错误输出
+    return 2
+  }
+  return runCommand(command, dataDir, dshHome)
 }
 
 const argv = process.argv.slice(2)

@@ -5,6 +5,10 @@
  */
 
 import { findPage, type PageId } from './nav.js'
+import { createPptWorkbench } from './ppt/view.js'
+import type { PptClient } from './ppt/client.js'
+import { createStationWorkbench } from './station/view.js'
+import type { StationClient } from './station/client.js'
 import type { PanelStore } from './store.js'
 import type { ReactApi } from './types.js'
 import type { Translate } from './types.js'
@@ -13,6 +17,8 @@ export interface StageDeps {
  React: ReactApi
  t: Translate
  store: PanelStore
+ ppt: PptClient
+ station: StationClient
 }
 
 function el(deps: StageDeps, tag: string, props?: Record<string, unknown> | null, ...children: unknown[]): unknown {
@@ -31,10 +37,18 @@ function renderVisual(deps: StageDeps, page: PageId): unknown {
  * @param deps - React、翻译与状态仓。
  */
 export function createStage(deps: StageDeps): unknown {
+ const Ppt = createPptWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.ppt })
+ const Page = createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'page' })
+ const Card = createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'card' })
+ const Text = createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'text' })
  return function Stage(): unknown {
   const snapshot = deps.store.get()
   const page = findPage(snapshot.page)
   if (page.group !== 'station') return null
+  if (page.id === 'ppt' && snapshot.selectedProject !== null) return deps.React.createElement(Ppt, null)
+  if (page.id === 'page' && snapshot.selectedProject !== null) return deps.React.createElement(Page, null)
+  if (page.id === 'card' && snapshot.selectedProject !== null) return deps.React.createElement(Card, null)
+  if (page.id === 'text') return deps.React.createElement(Text, null)
   const tab = snapshot.tab[page.id]
   const tabDef = page.tabs.find(item => item.id === tab) ?? page.tabs[0]
   const head = el(

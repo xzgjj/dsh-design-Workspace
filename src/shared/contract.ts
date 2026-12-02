@@ -99,6 +99,8 @@ export interface StatusView {
   disk: DiskStatus
   /** 只列真正接通的能力；没接不许先报。 */
   capabilities: string[]
+  /** 运行态快照；测试桩可省略。 */
+  runtime?: RuntimeStatus
 }
 
 export type ProjectKind = 'ppt' | 'page' | 'card' | 'text'
@@ -176,6 +178,80 @@ export interface Project {
   deck: Deck
   assets: string[]
   warnings: string[]
+  payload?: StationPayload
+}
+
+/** 网页工位载荷：结构、风格、页面 HTML 与素材。 */
+export interface WebProject {
+ kind: 'landing' | 'doc' | 'portfolio' | 'campaign'
+ brief: { title: string; audience?: string; goal?: string }
+ outline: Array<{ pageId: string; title: string; path: string; sections: string[] }>
+ style: { directionId: string; tokens: Record<string, string>; components: Record<string, string> }
+ pages: Array<{ id: string; html: string; status: 'empty' | 'draft' | 'ready' | 'error'; revision: number }>
+ assets: Array<{ id: string; kind: 'image' | 'icon' | 'font'; path: string; alt?: string; usedBy: string[] }>
+}
+
+/** 卡片组载荷：组内画幅一致。 */
+export interface CardSet {
+ aspect: '3:4' | '1:1' | '21:9'
+ groupId: string
+ cards: Array<{ id: string; title: string; body: string; image?: string; status: 'draft' | 'ready' | 'failed'; render?: string }>
+}
+
+/** 文字工位载荷：原文 + 改写 + 逐段取舍。 */
+export interface TextDoc {
+ source: string
+ rewritten: string
+ segments: Array<{ id: string; kind: 'keep' | 'replace' | 'delete' | 'add'; before: string; after: string }>
+}
+
+export type StationPayload =
+ | { kind: 'page'; web: WebProject }
+ | { kind: 'card'; cards: CardSet }
+ | { kind: 'text'; text: TextDoc }
+
+/** 应用外壳向工位页传入的工程快照（客户端不直接读仓储）。 */
+export type WorkbenchProject = Pick<Project, 'meta' | 'deck'>
+
+/** PPT 工位候选：只存临时引用，采用后才进工程事务。 */
+export interface FrameCandidate {
+ id: string
+ slideId: string
+ layout: string
+ variant: string
+ density: 'airy' | 'balanced' | 'compact'
+ expiresAt: number
+}
+
+/** 导出产物（本机绝对路径，供用户直接打开目录）。 */
+export interface ExportArtifact {
+ name: string
+ path: string
+ bytes: number
+}
+
+export interface ExportView {
+ revision: number
+ files: ExportArtifact[]
+ quality: { ok: boolean; errorCount: number; warningCount: number } | null
+}
+
+/** 引擎探测：`ok=false` 时工位只降级，不报错页。 */
+export interface EngineStatusView {
+ ok: boolean
+ root: string | null
+ packageVersion: string | null
+ capabilities: Record<string, boolean>
+ reason: string | null
+}
+
+/** 运行态计数：只放计数与时间戳，不放正文。 */
+export interface RuntimeStatus {
+ queue: { running: number; queued: number }
+ jobs: { succeeded: number; failed: number; interrupted: number }
+ errors: Record<string, number>
+ recovery: { lastAt: number | null; recovered: number }
+ gc: { lastRunAt: number | null; freedBytes: number }
 }
 
 /** 作品库条目：只存路径引用，不复制文件。 */

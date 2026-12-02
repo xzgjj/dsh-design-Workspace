@@ -7,12 +7,13 @@
 
 import type { Aspect, Deck, Op, ProjectKind, ProjectSource, Slide } from '../../shared/contract.js'
 import { validateOps } from '../../shared/ops-validate.js'
+import { emptyPayload, validateStationPayload } from '../../shared/station-payload.js'
 import { isRecord } from '../../shared/guards.js'
 import { DesDesignError } from '../errors.js'
 import { listIndex } from '../repository/index-repo.js'
 import {
   applyProjectOps, createProject, deleteProject, duplicateProject, listHistory,
-  patchProject, readProject, restoreProject, undoProject,
+  patchProject, readProject, replaceProjectPayload, restoreProject, undoProject,
 } from '../repository/project-repo.js'
 
 const KINDS: readonly ProjectKind[] = ['ppt', 'page', 'card', 'text']
@@ -107,8 +108,13 @@ export class ProjectService {
       ? (body.source as ProjectSource)
       : 'blank'
     const deck = parseDeckInput(body.deck)
+    const payloadResult = body.payload === undefined
+      ? (kind === 'ppt' ? null : { ok: true as const, payload: emptyPayload(kind, title) })
+      : validateStationPayload(kind, body.payload)
+    if (payloadResult !== null && !payloadResult.ok) throw new DesDesignError(payloadResult.issue.code, payloadResult.issue.message)
+    const payload = payloadResult === null ? undefined : payloadResult.payload
     try {
-      return await createProject({ dataDir: this.dataDir, kind, title, source, ...(deck === undefined ? {} : { deck }) })
+      return await createProject({ dataDir: this.dataDir, kind, title, source, ...(deck === undefined ? {} : { deck }), ...(payload === undefined ? {} : { payload }) })
     } catch (error) {
       fail(error)
     }
@@ -163,6 +169,26 @@ export class ProjectService {
     const title = isRecord(body) && typeof body.title === 'string' ? requireString(body.title, '标题') : undefined
     try {
       return await duplicateProject(this.dataDir, id, title)
+    } catch (error) {
+      fail(error)
+    }
+  }
+
+  /** 整体保存三工位载荷（页面/卡片/文字）；校验在前，事务在后。 */
+  async savePayload(id: string, body: unknown): Promise<unknown> {
+    if (!isRecord(body)) throw new DesDesignError('BAD_REQUEST', '请求体必须是对象')
+    const baseRevision = requireRevision(body.baseRevision)
+    let meta: { meta: { kind: ProjectKind } }
+    try {
+      meta = await readProject(this.dataDir, id, 'meta') as { meta: { kind: ProjectKind } }
+    } catch (error) {
+      fail(error)
+    }
+    if (meta.meta.kind === 'ppt') throw new DesDesignError('OP_UNSUPPORTED', '演示文稿请走 ops 接口')
+    const result = validateStationPayload(meta.meta.kind, body.payload)
+    if (!result.ok) throw new DesDesignError(result.issue.code, result.issue.message)
+    try {
+      return await replaceProjectPayload(this.dataDir, id, baseRevision, result.payload, 'user')
     } catch (error) {
       fail(error)
     }

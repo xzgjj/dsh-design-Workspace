@@ -26,5 +26,12 @@
 | `src/host` | unit | node | `tests/unit/migrate.test.mjs` | fast, tmpdir |
 | `src/host` | unit | node | `tests/unit/gc.test.mjs` | fast, tmpdir |
 | `src/host` | integration | node | `tests/integration/projects-api.test.mjs` | fast, fake-ctx |
+| `src/host` | unit | node | `tests/unit/frames.test.mjs` | fast, isolated |
+| `src/host` | unit | node | `tests/unit/engine-adapter.test.mjs` | fast, tmpdir |
+| `src/host` | integration | node | `tests/integration/ppt-api.test.mjs` | fast, fake-ctx |
+| `src/shared` | unit | node | `tests/unit/station-payload.test.mjs` | fast, isolated |
+| `src/host` | integration | node | `tests/integration/stations-api.test.mjs` | fast, fake-ctx |
 | `src/cli` | integration | node | `tests/integration/cli.test.mjs` | slow, fake-ctx |
+| `locale` | unit | node | `tests/unit/locale-keys.test.mjs` | fast, isolated |
+| `src/host` | unit | node | `tests/unit/recovery.test.mjs` | fast, tmpdir |
 

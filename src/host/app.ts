@@ -14,6 +14,8 @@ export interface AppDeps {
   status: () => Promise<StatusView>
   /** 追加业务路由；P1 起由 `routes/index.ts` 注入。 */
   attach?: (app: Hono) => void
+  /** 错误计数钩子；只拿错误对象，不接触请求体。 */
+  onError?: (error: unknown) => void
 }
 
 /**
@@ -31,7 +33,10 @@ export function createApp(deps: AppDeps): Hono {
   deps.attach?.(app)
 
   app.notFound(context => jsonFail('NOT_FOUND', `没有这个接口：${context.req.path}`))
-  app.onError(error => jsonError(error))
+  app.onError(error => {
+    deps.onError?.(error)
+    return jsonError(error)
+  })
   return app
 }
 

@@ -24,6 +24,7 @@ export function registerProjectRoutes(app: Hono, service: ProjectService): void 
   app.post(`${BASE}/:id/duplicate`, async context =>
     jsonOk(await service.duplicate(context.req.param('id'), await readJsonBody(context.req.raw)), 201))
   app.post(`${BASE}/:id/ops`, async context => jsonOk(await service.applyOps(context.req.param('id'), await readJsonBody(context.req.raw))))
+  app.patch(`${BASE}/:id/payload`, async context => jsonOk(await service.savePayload(context.req.param('id'), await readJsonBody(context.req.raw))))
   app.post(`${BASE}/:id/undo`, async context => jsonOk(await service.undo(context.req.param('id'), await readJsonBody(context.req.raw))))
   app.get(`${BASE}/:id/history`, async context => jsonOk(await service.history(context.req.param('id'), context.req.query('limit'))))
   app.post(`${BASE}/:id/restore`, async context => jsonOk(await service.restore(context.req.param('id'), await readJsonBody(context.req.raw))))
