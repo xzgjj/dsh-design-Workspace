@@ -1,0 +1,38 @@
+{
+  "meta": {
+    "title": "设计工作台",
+    "description": "把演示文稿、网页、图文卡片与文字放进同一个工作台：一个入口、一个作品库、对话直接改稿。",
+    "detail": "docs/ARCHITECTURE.md"
+  },
+  "tab": {
+    "label": "设计工作台"
+  },
+  "home": {
+    "kicker": "设计工作台",
+    "title": "一个入口，四个工位",
+    "subtitle": "演示文稿、网页、图文卡片、文字。这一步先把入口、管理与状态打通。",
+    "status": {
+      "online": "Host 已连接",
+      "offline": "Host 未连接",
+      "contract": "契约 v{version}",
+      "model": "模型 {model}",
+      "noModel": "未配置模型"
+    },
+    "step": {
+      "title": "第一步已完成",
+      "body": "左栏入口、整页面板、状态接口与启停心跳已接通。四个工位将在后续步骤逐个落地。"
+    },
+    "station": {
+      "ppt": "演示文稿",
+      "pptNote": "43 项能力 · 16:9 灯箱",
+      "page": "网页",
+      "pageNote": "六步成站",
+      "card": "图文卡片",
+      "cardNote": "3:4 组图",
+      "text": "文字工坊",
+      "textNote": "去 AI 味 · 改写"
+    },
+    "soon": "即将开放",
+    "refresh": "刷新状态"
+  }
+}

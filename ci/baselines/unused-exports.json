@@ -1,0 +1,8 @@
+{
+  "generatedAt": "2026-12-02T11:26:57.626Z",
+  "allow": {
+    "src/shared/contract.ts": [
+      "ERROR_CODES"
+    ]
+  }
+}

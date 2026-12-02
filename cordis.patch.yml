@@ -1,0 +1,7 @@
+# des-design bundle patch。
+# 一行：设计工作台的 Host 半（/des-design/api/*）与其整页 Client 入口。
+# 启停由 Loader 行控制；插件管理页读取 locale/*.json 的 meta 字段做展示。
+- insert:
+    - id: des-design
+      name: 'des-design'
+      config: {}

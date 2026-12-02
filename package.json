@@ -1,0 +1,28 @@
+{
+  "name": "des-design",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "设计工作台：PPT / 网页 / 图文卡片 / 文字，一个会话一个交付物、一块画布。",
+  "license": "MIT",
+  "main": "lib/host/index.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/ci/run-tests.mjs",
+    "test:unit": "node scripts/ci/run-tests.mjs --level unit",
+    "ci": "node scripts/ci/run-all.mjs",
+    "ci:fast": "node scripts/ci/run-all.mjs --profile fast",
+    "ci:baseline": "node scripts/ci/init-baselines.mjs",
+    "ci:install-hooks": "node scripts/ci/install-hooks.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.2.7",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

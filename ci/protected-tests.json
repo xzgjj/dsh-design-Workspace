@@ -1,0 +1,9 @@
+{
+  "generatedAt": "2026-12-02T11:26:57.814Z",
+  "note": "修改或删除这里列出的测试需要 test-change 批准",
+  "files": {
+    "tests/ci/ci.test.mjs": "21c5b1d060128c07ad40295f8a74159a8f21efc64da9c08bf590818ee78cc109",
+    "tests/integration/status.test.mjs": "94587a9882957a3b3d7772de165206fa0ccb98a28b978e3c4dbb750b3aa7d197",
+    "tests/unit/request-trust.test.mjs": "2ffa398f3ca212c7e49b818a841119a4a6c6605f92dd86d9a4d8f2faaab689b6"
+  }
+}

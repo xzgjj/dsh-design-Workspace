@@ -1,0 +1,38 @@
+{
+  "meta": {
+    "title": "Design Studio",
+    "description": "Slides, web pages, social cards and copy in one workbench: one entry, one library, edit by conversation.",
+    "detail": "docs/ARCHITECTURE.md"
+  },
+  "tab": {
+    "label": "Design Studio"
+  },
+  "home": {
+    "kicker": "Design Studio",
+    "title": "One entry, four stations",
+    "subtitle": "Slides, web pages, social cards, copy. This step wires the entry, management and status.",
+    "status": {
+      "online": "Host connected",
+      "offline": "Host offline",
+      "contract": "Contract v{version}",
+      "model": "Model {model}",
+      "noModel": "No model configured"
+    },
+    "step": {
+      "title": "Step one is done",
+      "body": "Sidebar entry, full-page panel, status route and enable/disable heartbeat are wired. The four stations land in later steps."
+    },
+    "station": {
+      "ppt": "Slides",
+      "pptNote": "43 operations · 16:9 lightbox",
+      "page": "Web page",
+      "pageNote": "Six steps to a site",
+      "card": "Social card",
+      "cardNote": "3:4 set",
+      "text": "Copy studio",
+      "textNote": "De-AI · rewrite"
+    },
+    "soon": "Coming soon",
+    "refresh": "Refresh status"
+  }
+}

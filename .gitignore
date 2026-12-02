@@ -8,6 +8,7 @@ build/
 node_modules/
 coverage/
 .e2e/
+reports/
 *.log
 
 # 依赖与缓存

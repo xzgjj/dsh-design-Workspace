@@ -1,0 +1,29 @@
+{
+  "generatedAt": "2026-12-02T11:26:57.085Z",
+  "files": {
+    "src/client/entry.ts": {
+      "fileLines": 405,
+      "functionLines": 117,
+      "cyclomatic": 19,
+      "depth": 5
+    },
+    "src/host/index.ts": {
+      "fileLines": 173,
+      "functionLines": 34,
+      "cyclomatic": 10,
+      "depth": 3
+    },
+    "src/host/request-trust.ts": {
+      "fileLines": 64,
+      "functionLines": 18,
+      "cyclomatic": 11,
+      "depth": 1
+    },
+    "src/shared/contract.ts": {
+      "fileLines": 54,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    }
+  }
+}

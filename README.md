@@ -11,6 +11,8 @@
 | [docs/WORKBENCH-SHELL.md](docs/WORKBENCH-SHELL.md) | **外壳与对话控制面**：三级容器、左坞两态、工位四列像素账、对话阶段机/Op 预览/冲突合流、复用 `dsh-rea` 的模型与持久化、网页六步与六个二级页、首页线框与四态 |
 | [docs/REUSE-MAP.md](docs/REUSE-MAP.md) | **复用地图**：10 个功能 / 9 条端到端流程 / 代码资产（直接复用·参考重写·不碰）/ 页面设计来源 / 许可证边界 |
 | [docs/REUSE-INTERFACES.md](docs/REUSE-INTERFACES.md) | **复用接口清单**：三层接口（引擎函数·数据契约·技能正文）、解析与版本守卫、明确不复用的私有接口、探针实测结果 |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | **架构设计 v2**：四层结构、生命周期、对话 Agent（`ctx.agents` + `tools.restrict` + `skills.get`）、四个工位运行时、存储与安全、阶段与 ADR |
+| [docs/PAGE-LAYOUT.md](docs/PAGE-LAYOUT.md) | **页面布局 v2**：左上角入口、首页/作品/示例/助手、四工位线框与像素账、状态规范、组件清单、逐屏验收 |
 | [docs/PPT-WORKBENCH.md](docs/PPT-WORKBENCH.md) | **PPT 工位全清单**：两个一级视图、两套顶栏、五个页签逐项功能、检查器五面板、6 类对话框、14 项导出、状态位、UI→operation 映射、现状诊断与改造对照 |
 | [docs/DESIGN-v1.md](docs/DESIGN-v1.md) | **总设计**：定位、复用/改造矩阵、信息架构、页面布局（含像素账）、五个核心机制、DSH 契约 |
 | [docs/INTERACTION.md](docs/INTERACTION.md) | **交互设计**：20 条行为路径（触发→步骤→状态→反馈→异常）、状态机、反馈规范、键盘、性能预算 |
@@ -24,12 +26,12 @@
 
 ## 读文档的顺序
 
-1. 先看 `WORKBENCH-SHELL.md` §1–§5：壳、左坞、对话控制面、首页与网页工位，这是 v2 的主线。
-2. 再看 `REUSE-MAP.md` §1–§3：确认"复用为主"的边界和每个功能从哪来。
-3. 然后 `PPT-WORKBENCH.md` §1–§7：这是 PPT 工位的"现状说明书"，也是改造的对照表。
-4. 接着 `DESIGN-v1.md` §3 布局与 §4.3 对话驱动，判断新外壳对不对。
-5. 再看 `INTERACTION.md` 的 P2/P6/P7/P8 四条主路径，这是"能不能用"的关键。
-6. 最后 `PLAN-RISK.md` §9 的 6 个待确认项 —— 开工前必须回答。
+1. 先看 `ARCHITECTURE.md` §0–§5：一张总图、四层职责、对话 Agent 怎么接。
+2. 再看 `PAGE-LAYOUT.md` §1–§7：入口在左上角哪一行、首页与工位骨架的像素账。
+3. 然后 `REUSE-INTERFACES.md` §2–§4：引擎/数据/技能三条接口的边界与失败处理。
+4. 接着 `WORKBENCH-SHELL.md` §2–§4：对话阶段机、Op 预览、网页六步的细节来源。
+5. 再看 `PPT-WORKBENCH.md` §1–§7：PPT 工位的"现状说明书"，也是改造对照表。
+6. 最后 `INTERACTION.md` 的 P2/P6/P7/P8 与 `PLAN-RISK.md` §2 探针表。
 
 ## 参考资料
 
@@ -38,9 +40,10 @@
 ## 当前状态
 
 - 包名：`des-design`（目录名 = 包名 = 模块 id = patch 行 id）
-- 功能：已定义（v1 设计稿 + 复用地图 + PPT 全清单），**未开工**
-- 方向修正：**复用为主的重构，不是只换外壳**；对话要能驱动流程与产出（规划 → op 预览 → 应用 → 返工），不是一个聊天接口
-- 参考实现：`D:\dsh\plugins\dsh-rea`（Host 路由、双 slot 工作台、对话 SSE、信任栅栏、启停心跳）
+- 功能：已定义（v2 架构 + 页面布局 + 复用接口清单），**未开工**
+- 首版范围（已定）：**首页 + PPT / 网页 / 卡片 / 文字四个工位 + 作品库 + 官方示例 + 模型助手 + 对话控制面**
+- 方向修正：**复用为主的重构，不是只换外壳**；对话复用 Harness 的 Agent 循环，但工具面只留 `design_*`，技能按工位注入
+- 参考实现：`D:\dsh\plugins\dsh-rea`（Host 路由、Agent 桥、双 slot 工作台、对话 SSE、信任栅栏、启停心跳）
 - 审计对象：`dsh-ppt@1.1.4`（MIT）、`dsh-guizang-design@0.1.4`（AGPL-3.0）
 - DSH 源码参考：`D:\dsh\deepseek-harness`（只读；可能落后于安装版 `app.asar`，槽位名以实机为准）
 
