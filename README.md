@@ -1,0 +1,49 @@
+# des-design
+
+`D:\dsh\plugins\des-design` 是 **设计工作台** 的待建工作区：把 `dsh-ppt` 与 `dsh-guizang-design` 两个插件的长处合成一个工作台（PPT / 网页 / 图文卡片 / 文字），并补上它们各自的短板。
+
+当前目录**只有设计与约束文档，没有代码** —— 按"先对齐、出文档、确认后改代码"的顺序推进。
+
+## 文档
+
+| 文件 | 用途 |
+|---|---|
+| [docs/WORKBENCH-SHELL.md](docs/WORKBENCH-SHELL.md) | **外壳与对话控制面**：三级容器、左坞两态、工位四列像素账、对话阶段机/Op 预览/冲突合流、复用 `dsh-rea` 的模型与持久化、网页六步与六个二级页、首页线框与四态 |
+| [docs/REUSE-MAP.md](docs/REUSE-MAP.md) | **复用地图**：10 个功能 / 9 条端到端流程 / 代码资产（直接复用·参考重写·不碰）/ 页面设计来源 / 许可证边界 |
+| [docs/REUSE-INTERFACES.md](docs/REUSE-INTERFACES.md) | **复用接口清单**：三层接口（引擎函数·数据契约·技能正文）、解析与版本守卫、明确不复用的私有接口、探针实测结果 |
+| [docs/PPT-WORKBENCH.md](docs/PPT-WORKBENCH.md) | **PPT 工位全清单**：两个一级视图、两套顶栏、五个页签逐项功能、检查器五面板、6 类对话框、14 项导出、状态位、UI→operation 映射、现状诊断与改造对照 |
+| [docs/DESIGN-v1.md](docs/DESIGN-v1.md) | **总设计**：定位、复用/改造矩阵、信息架构、页面布局（含像素账）、五个核心机制、DSH 契约 |
+| [docs/INTERACTION.md](docs/INTERACTION.md) | **交互设计**：20 条行为路径（触发→步骤→状态→反馈→异常）、状态机、反馈规范、键盘、性能预算 |
+| [docs/API-DATA.md](docs/API-DATA.md) | **接口与数据**：路由表、DTO、Op 白名单、错误码、SSE、数据流、存储/“数据库”设计、安全 |
+| [docs/PLAN-RISK.md](docs/PLAN-RISK.md) | **落地**：6 个待定决策、4 个技术探针、P0–P5 排期、验收矩阵、最坏情况、风险矩阵、可行性复核 |
+| [docs/SOURCE-AUDIT.md](docs/SOURCE-AUDIT.md) | **源码审计**：两个插件的模块/工具/接口/数据/页面事实与交叉差异 |
+| [docs/PLUGIN-INTEGRATION.md](docs/PLUGIN-INTEGRATION.md) | **对接方法论**：DSH 如何发现、加载、激活插件；契约与验收（通用，不限本插件） |
+| [docs/CAPABILITY-MATRIX.md](docs/CAPABILITY-MATRIX.md) | 宿主能力边界：能做什么、不能做什么、三种插件形态 |
+| [docs/NEXT-PLUGIN-BRIEF.md](docs/NEXT-PLUGIN-BRIEF.md) | 需求对齐模板（本次需求已按它落成 DESIGN-v1） |
+| [AGENTS.md](AGENTS.md) | 给 agent 的硬约束（红线、命名、分层、测试、提交） |
+
+## 读文档的顺序
+
+1. 先看 `WORKBENCH-SHELL.md` §1–§5：壳、左坞、对话控制面、首页与网页工位，这是 v2 的主线。
+2. 再看 `REUSE-MAP.md` §1–§3：确认"复用为主"的边界和每个功能从哪来。
+3. 然后 `PPT-WORKBENCH.md` §1–§7：这是 PPT 工位的"现状说明书"，也是改造的对照表。
+4. 接着 `DESIGN-v1.md` §3 布局与 §4.3 对话驱动，判断新外壳对不对。
+5. 再看 `INTERACTION.md` 的 P2/P6/P7/P8 四条主路径，这是"能不能用"的关键。
+6. 最后 `PLAN-RISK.md` §9 的 6 个待确认项 —— 开工前必须回答。
+
+## 参考资料
+
+- `assert/`：四张界面截图（dsh-ppt 列表/编辑、歸藏概览、歸藏在对话里的用法），见 [assert/README.md](assert/README.md)。
+
+## 当前状态
+
+- 包名：`des-design`（目录名 = 包名 = 模块 id = patch 行 id）
+- 功能：已定义（v1 设计稿 + 复用地图 + PPT 全清单），**未开工**
+- 方向修正：**复用为主的重构，不是只换外壳**；对话要能驱动流程与产出（规划 → op 预览 → 应用 → 返工），不是一个聊天接口
+- 参考实现：`D:\dsh\plugins\dsh-rea`（Host 路由、双 slot 工作台、对话 SSE、信任栅栏、启停心跳）
+- 审计对象：`dsh-ppt@1.1.4`（MIT）、`dsh-guizang-design@0.1.4`（AGPL-3.0）
+- DSH 源码参考：`D:\dsh\deepseek-harness`（只读；可能落后于安装版 `app.asar`，槽位名以实机为准）
+
+## 下一步
+
+回答 `PLAN-RISK.md` §9 的 6 个问题（包名、许可证路径、首版范围、左栏排序、是否并存、首页语气）；同时确认 `PPT-WORKBENCH.md` §10 的改造取舍。确认后出 `docs/CONTRACT.md` 与目录骨架，再从 P0 壳开始。
