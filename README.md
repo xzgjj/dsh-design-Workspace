@@ -16,6 +16,8 @@
 | [docs/PPT-WORKBENCH.md](docs/PPT-WORKBENCH.md) | **PPT 工位全清单**：两个一级视图、两套顶栏、五个页签逐项功能、检查器五面板、6 类对话框、14 项导出、状态位、UI→operation 映射、现状诊断与改造对照 |
 | [docs/DESIGN-v1.md](docs/DESIGN-v1.md) | **总设计**：定位、复用/改造矩阵、信息架构、页面布局（含像素账）、五个核心机制、DSH 契约 |
 | [docs/INTERACTION.md](docs/INTERACTION.md) | **交互设计**：20 条行为路径（触发→步骤→状态→反馈→异常）、状态机、反馈规范、键盘、性能预算 |
+| [docs/ANIMATION-CONTINUITY.md](docs/ANIMATION-CONTINUITY.md) | **界面连续性动画**：方法提炼、现状盘点、10 项诊断清单、桌面时长 token、FLIP 落点与验收清单 |
+| [docs/COLOR.md](docs/COLOR.md) | **配色规范**：淡暖白三级底色、四级文字灰与实测对比度、禁用项、五套强调色推荐 |
 | [docs/API-DATA.md](docs/API-DATA.md) | **接口与数据**：路由表、DTO、Op 白名单、错误码、SSE、数据流、存储/“数据库”设计、安全 |
 | [docs/PLAN-RISK.md](docs/PLAN-RISK.md) | **落地**：6 个待定决策、4 个技术探针、P0–P5 排期、验收矩阵、最坏情况、风险矩阵、可行性复核 |
 | [docs/SOURCE-AUDIT.md](docs/SOURCE-AUDIT.md) | **源码审计**：两个插件的模块/工具/接口/数据/页面事实与交叉差异 |

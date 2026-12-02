@@ -93,7 +93,7 @@ export function createHome(deps: HomeDeps): unknown {
    pending,
    keys,
   )
-  return el(deps, 'div', { className: 'dsd-home', 'data-state': state }, el(deps, 'div', { className: 'dsd-home-aura', 'aria-hidden': true }), inner)
+  return el(deps, 'div', { className: 'dsd-home', 'data-state': state }, inner)
  }
 }
 
