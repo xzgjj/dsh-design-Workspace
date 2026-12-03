@@ -28,7 +28,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test \"tests/unit/*.test.mjs\" \"tests/integration/*.test.mjs\"",
     "verify": "node scripts/verify.mjs",
-    "ci": "npm run typecheck && npm run build && npm run test && npm run verify",
+    "ci": "npm run typecheck && npm run build && npm run test && node scripts/ci/run-all.mjs --profile fast && npm run verify",
     "ci:fast": "npm run typecheck && node scripts/ci/run-all.mjs --profile fast",
     "ci:gate": "node scripts/ci/run-all.mjs",
     "ci:typecheck": "npm run typecheck",

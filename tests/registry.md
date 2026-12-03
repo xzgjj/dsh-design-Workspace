@@ -43,12 +43,9 @@
 | `src/host` | unit | node | `tests/unit/style-catalog.test.mjs` | fast, isolated |
 | `src/host` | unit | node | `tests/unit/export-queue.test.mjs` | fast, isolated |
 | `src/host` | integration | node | `tests/integration/agent-chat.test.mjs` | fast, fake-ctx |
-
-
 | `src/host` | integration | node | `tests/integration/engine-routes.test.mjs` | fast, tmpdir |
-| `src/client` | unit | node | `tests/unit/client-panel.test.mjs` | fast, DOM stub |
-| `src/host/conversation/rea-mount.ts` | integration | node | `tests/integration/rea-routes.test.mjs` | fast, fake-ctx |
+| `src/host/conversation` | integration | node | `tests/integration/rea-routes.test.mjs` | fast, fake-ctx |
 | `src/client/conversation` | unit | node | `tests/unit/conversation-view.test.mjs` | fast, isolated |
-| `src/host/routes/annotations.ts` | integration | node | `tests/integration/annotations-api.test.mjs` | fast, tmpdir, fake-ctx |
-| `src/host/routes/page-assets.ts` | integration | node | `tests/integration/page-assets.test.mjs` | fast, tmpdir, fake-ctx |
+| `src/host/services` | integration | node | `tests/integration/annotations-api.test.mjs` | fast, tmpdir, fake-ctx |
+| `src/host/routes` | integration | node | `tests/integration/page-assets.test.mjs` | fast, tmpdir, fake-ctx |
 | `src/client/web` | unit | node | `tests/unit/web-preview.test.mjs` | fast, isolated |

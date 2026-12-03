@@ -13,6 +13,9 @@ const GATES = [
   { name: 'policy', script: 'check-policy.mjs', profiles: ['fast', 'full'] },
   { name: 'lint', script: 'check-lint.mjs', profiles: ['fast', 'full'] },
   { name: 'protected', script: 'check-protected.mjs', profiles: ['fast', 'full'] },
+  // 契约与 vendor 完整性是"改一行就可能漂移"的检查，fast 也要跑。
+  { name: 'contract', script: 'check-contract.mjs', profiles: ['fast', 'full'] },
+  { name: 'vendor', script: 'vendor-integrity.mjs', profiles: ['fast', 'full'] },
   { name: 'unit', script: 'run-tests.mjs', args: ['--level', 'unit'], profiles: ['fast', 'full'] },
   { name: 'types', script: 'check-types.mjs', profiles: ['full'] },
   { name: 'complexity', script: 'check-complexity.mjs', profiles: ['full'] },
@@ -24,6 +27,7 @@ const GATES = [
   { name: 'rules', script: 'check-rules.mjs', profiles: ['full'] },
   { name: 'numbers', script: 'check-numbers.mjs', profiles: ['full'] },
   { name: 'scope', script: 'check-scope.mjs', profiles: ['full'] },
+  { name: 'spec', script: 'spec-alignment.mjs', profiles: ['full'] },
 ]
 
 const selected = only ? GATES.filter((gate) => gate.name === only) : GATES.filter((gate) => gate.profiles.includes(profile))
