@@ -9,6 +9,7 @@
 import { findPage, type PageId } from './nav.js'
 import { emptyPayload } from '../shared/station-payload.js'
 import { createPptWorkbench } from './ppt/view.js'
+import { createCanvasWorkbench } from './canvas/view.js'
 import type { PptClient } from './ppt/client.js'
 import { createStationWorkbench } from './station/view.js'
 import type { StationClient } from './station/client.js'
@@ -220,10 +221,12 @@ export function createStage(deps: StageDeps): unknown {
  const Page = createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'page', ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }) })
  const Card = createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'card' })
  const Text = createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'text' })
+ const Canvas = createCanvasWorkbench({ React: deps.React, t: deps.t, store: deps.store })
  return function Stage(): unknown {
   const snapshot = deps.store.get()
   const page = findPage(snapshot.page)
   if (page.group !== 'station') return null
+  if (page.id === 'canvas') return deps.React.createElement(Canvas, null)
   if (page.id === 'ppt' && snapshot.selectedProject !== null) return deps.React.createElement(Ppt, null)
   if (page.id === 'page' && snapshot.selectedProject !== null) return deps.React.createElement(Page, null)
   if (page.id === 'card' && snapshot.selectedProject !== null) return deps.React.createElement(Card, null)

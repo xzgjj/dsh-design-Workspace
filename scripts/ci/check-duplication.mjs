@@ -4,7 +4,7 @@ import { finish, guardBaselineWrite, listFiles, loadPolicy, readJson, readText, 
 import { normalizeLines } from './lib/js-scan.mjs'
 
 const policy = loadPolicy()
-const files = listFiles({ include: policy.quality.duplicationScope })
+const files = listFiles({ include: policy.quality.duplicationScope, exclude: policy.quality.qualityExclude ?? [] })
 const block = policy.quality.duplicationMinBlockLines
 const baselinePath = join(ROOT, 'ci', 'baselines', 'code-duplication.json')
 const baseline = readJson(baselinePath, { hashes: [] })

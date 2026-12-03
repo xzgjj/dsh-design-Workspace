@@ -5,7 +5,7 @@ import { finish, guardBaselineWrite, listFiles, loadPolicy, readJson, readText, 
 import { extractFunctions } from './lib/js-scan.mjs'
 
 const policy = loadPolicy()
-const files = listFiles({ include: policy.quality.unusedScope })
+const files = listFiles({ include: policy.quality.unusedScope, exclude: policy.quality.qualityExclude ?? [] })
 const baselinePath = join(ROOT, 'ci', 'baselines', 'complexity.json')
 const baseline = readJson(baselinePath, { files: {} })
 const updating = Boolean(process.argv.includes('--update-baseline'))

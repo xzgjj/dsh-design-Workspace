@@ -19,12 +19,12 @@ import { DesDesignError } from '../errors.js'
 /** 预设 id：会话恢复、左栏挑选、测试断言都用这一个。 */
 export const PRESET_ID = 'des-design'
 
-export const PRESET_NAME = '设计助手'
+const PRESET_NAME = '设计助手'
 
-export const PRESET_DESCRIPTION = '设计工作台内嵌助手：文件 / 目标 / 计划 / 技能四类工具，不含 MCP 与终端。'
+const PRESET_DESCRIPTION = '设计工作台内嵌助手：文件 / 目标 / 计划 / 技能四类工具，不含 MCP 与终端。'
 
 /** 身份段（persona 行）。`{{cwd}}` 由宿主替换。 */
-export const PRESET_PERSONA = [
+const PRESET_PERSONA = [
   '你是 DeepSeek Harness「设计工作台」的助手，工作目录 {{cwd}}。',
   '只做设计相关的事：演示文稿、网页、图文卡片、文字改写、版式与视觉建议。',
   '可用工具恰好四类：str_replace_editor（读改写文件）、goal（盯目标与验收）、plan（出计划）、skill（加载设计技能）。',
@@ -59,7 +59,10 @@ export const PRESET_TOOLS: readonly PresetToolRow[] = [
 export const PRESET_FILE = join('.agent-presets', PRESET_ID, 'agent.cordis.yml')
 
 /** 声明行：persona 在前，工具行在后。 */
-export function presetDefinition(): {
+export const DEFAULT_PRESET_ORDER = 7
+
+/** 声明快照；`order` 由注册表规模算出，缺省回落 `DEFAULT_PRESET_ORDER`。 */
+export function presetDefinition(order: number = DEFAULT_PRESET_ORDER): {
   id: string
   name: string
   description: string
@@ -70,7 +73,7 @@ export function presetDefinition(): {
     id: PRESET_ID,
     name: PRESET_NAME,
     description: PRESET_DESCRIPTION,
-    order: 7,
+    order,
     plugins: [
       { id: 'persona', name: '@deepseek-ai/dsh-persona', config: { prefix: PRESET_PERSONA } },
       ...PRESET_TOOLS.map(row => ({
@@ -139,6 +142,25 @@ export interface PresetRegistryLike {
   register(definition: ReturnType<typeof presetDefinition>): Promise<() => Promise<void>>
   /** 把组合挂到某个 Agent 的 scope；缺了它就只能靠 `meta.agentPreset` 兜底。 */
   mount?(ctx: unknown, id?: string): Promise<unknown>
+  /** 现有花名册；有它才能把「设计模式」排在末位，缺了用固定兜底值。 */
+  list?(): Promise<{ presets: readonly unknown[] }>
+}
+
+/**
+ * 算出「设计模式」在花名册里的位置：排在现有条目之后。
+ *
+ * @param registry - 宿主 `agentPresets` 服务；没有 `list` 时用兜底值。
+ * @returns 大于现有条目数的序位，且不小于兜底值。
+ */
+export async function presetOrder(registry: PresetRegistryLike): Promise<number> {
+  if (registry.list === undefined) return DEFAULT_PRESET_ORDER
+  try {
+    const roster = await registry.list()
+    return roster.presets.length + 1
+  } catch {
+    // 读花名册只影响排序，失败就退回固定序位，不让整个预设登记失败。
+    return DEFAULT_PRESET_ORDER
+  }
 }
 
 /**
@@ -158,7 +180,7 @@ export async function ensurePreset(registry: PresetRegistryLike | undefined): Pr
     // 没有声明就是"待登记"，不是失败；下面登记失败才算失败。
   }
   try {
-    await registry.register(presetDefinition())
+    await registry.register(presetDefinition(await presetOrder(registry)))
     return PRESET_ID
   } catch (error) {
     throw new DesDesignError('AGENT_UNAVAILABLE', `预设登记失败：${error instanceof Error ? error.message : String(error)}`)

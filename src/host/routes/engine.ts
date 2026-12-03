@@ -37,6 +37,6 @@ export function registerEngineRoutes(app: Hono, deps: EngineRouteDeps): void {
 }
 
 /** 默认探测：设置页在没有注入时也能拿到一份真实结果。 */
-export function defaultWebSkills(): ReturnType<typeof inspectWebSkills> {
+function defaultWebSkills(): ReturnType<typeof inspectWebSkills> {
   return inspectWebSkills()
 }

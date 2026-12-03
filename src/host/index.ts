@@ -27,11 +27,16 @@ import { ChatService } from './services/chat.js'
 import type { LlmLike } from './conversation/model-chat.js'
 import { createAgentRuntime, type AgentFactoryLike } from './conversation/agent-bridge.js'
 import { createReaDeps, disposeRea, mountReaRoutes } from './conversation/rea-mount.js'
+import { readModelProviders, type LlmCatalogLike } from './conversation/model-catalog.js'
 import { AnnotationService } from './services/annotations.js'
 import { registerAnnotationRoutes } from './routes/annotations.js'
 import { registerPageAssetRoutes } from './routes/page-assets.js'
+import { CanvasStore } from './services/canvas-store.js'
+import { SettingsStore } from './services/settings-store.js'
+import { registerSettingsRoutes } from './routes/settings.js'
+import { registerCanvasRoutes } from './routes/canvas.js'
 import type { NativeDirectoryPicker } from '../vendor/rea/host/folder-picker.js'
-import { PRESET_ID, PRESET_TOOLS, PRESET_FILE, assertToolSurface, presetDefinition, readPresetRows, toolSurface, type PresetRegistryLike } from './conversation/preset.js'
+import { PRESET_ID, PRESET_TOOLS, PRESET_FILE, assertToolSurface, presetDefinition, presetOrder, readPresetRows, toolSurface, type PresetRegistryLike } from './conversation/preset.js'
 import { createEngine, type EngineAdapter } from './adapters/engine.js'
 import { emptyStyles } from './adapters/contract.js'
 import { createWebEngine, inspectWebSkills } from './adapters/web.js'
@@ -86,7 +91,10 @@ export { validateStationPayload, emptyPayload } from '../shared/station-payload.
 export { diffParagraphs, chooseSegment } from '../shared/station-diff.js'
 export { runDesignChat, shouldPlan } from './conversation/model-chat.js'
 export { createAgentRuntime } from './conversation/agent-bridge.js'
-export { PRESET_ID, PRESET_TOOLS, PRESET_FILE, presetDefinition, readPresetRows, toolSurface, assertToolSurface } from './conversation/preset.js'
+export { PRESET_ID, PRESET_TOOLS, PRESET_FILE, presetDefinition, presetOrder, readPresetRows, toolSurface, assertToolSurface, ensurePreset, DEFAULT_PRESET_ORDER } from './conversation/preset.js'
+export { readModelProviders } from './conversation/model-catalog.js'
+export { DEFAULT_SETTINGS, normalizeSettings, cloneSettings } from '../shared/settings.js'
+export type { PluginSettings } from '../shared/settings.js'
 export { extractPlanBlock } from '../shared/deck-plan.js'
 export { ensureThread, appendTurn, readHistory, newThreadId } from './conversation/thread-store.js'
 export { importFile, IMPORT_LIMIT_BYTES } from './services/imports.js'
@@ -167,6 +175,7 @@ export function createDataApp(
     agents: host.get('agents') as AgentFactoryLike | undefined,
     subagents: host.get('subagents'),
     directoryPicker: host.get('directoryPicker') as NativeDirectoryPicker | undefined,
+    providers: () => readModelProviders(host.get('llm') as LlmCatalogLike | undefined),
   })
   const ppt = new PptService(dataDir, engine)
   const pageEngine = createWebEngine()
@@ -174,6 +183,8 @@ export function createDataApp(
   const engines = createEngineRegistry(typeof (engine as { styles?: unknown }).styles === 'function' ? [createPptAdapter(engine as unknown as Parameters<typeof createPptAdapter>[0]), pageEngine] : [pageEngine])
   const stations = new StationService(dataDir, pageEngine)
   const annotations = new AnnotationService(dataDir)
+  const canvas = new CanvasStore(dataDir)
+  const settings = new SettingsStore(dataDir)
   return createApp({
     status,
     onError: error => metrics.recordError(typeof (error as { code?: unknown }).code === 'string' ? String((error as { code?: unknown }).code) : 'INTERNAL'),
@@ -186,6 +197,8 @@ export function createDataApp(
       registerStationRoutes(instance, stations)
       registerAnnotationRoutes(instance, annotations)
       registerPageAssetRoutes(instance, dataDir)
+      registerCanvasRoutes(instance, canvas)
+      registerSettingsRoutes(instance, settings)
       registerEngineRoutes(instance, { pptStyles: () => ppt.styles(), webSkills: () => inspectWebSkills() })
       registerMaintenanceRoutes(instance, dataDir, metrics)
       mountReaRoutes(instance, reaDeps)

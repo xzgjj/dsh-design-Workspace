@@ -26,6 +26,7 @@ import {
   type DriveListView,
   type McpInfo,
   type ModelCatalogView,
+  type ModelProviderView,
   type RuntimeInfo,
   type TargetInfo,
 } from '../../vendor/rea/shared/contract.js'
@@ -62,6 +63,8 @@ export interface ReaHostDeps {
   agents?: unknown
   subagents?: unknown
   directoryPicker?: NativeDirectoryPicker | undefined
+  /** 模型目录；缺省时模型选择器只显示当前选择，不假装有提供方。 */
+  providers?: (() => Promise<ModelProviderView[]>) | undefined
 }
 
 /** 会话存储目录：复用 rea 的布局（`<dataDir>/conversations`）。 */
@@ -81,7 +84,10 @@ export function createReaDeps(deps: ReaHostDeps): RouteDeps {
       throw new ReaError(ERROR_CODES.REA_NOT_INSTALLED, 'restart is not supported by des-design')
     },
     catalog: (): CatalogView => ({ generatedFor: 'des-design', families: [] }),
-    models: async (): Promise<ModelCatalogView> => ({ current: selection(), providers: [] }),
+    models: async (): Promise<ModelCatalogView> => ({
+      current: selection(),
+      providers: deps.providers === undefined ? [] : await deps.providers(),
+    }),
     targetInfo: async (path: string): Promise<TargetInfo> => {
       throw new ReaError(ERROR_CODES.INVALID_TARGET, `not a design target: ${path}`)
     },
@@ -335,4 +341,4 @@ function dirnameOf(path: string): string {
 }
 
 /** 预留给后续 `/jobs` 真实现的启动器（当前未使用，保持适配层完整）。 */
-export const reaExec = { runFile }
+

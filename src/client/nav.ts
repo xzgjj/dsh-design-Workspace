@@ -6,7 +6,7 @@
 
 import type { IconName } from './icons.js'
 
-export const PAGE_IDS = ['home', 'works', 'ppt', 'page', 'card', 'text'] as const
+export const PAGE_IDS = ['home', 'works', 'ppt', 'page', 'card', 'text', 'canvas'] as const
 
 export type PageId = (typeof PAGE_IDS)[number]
 
@@ -42,6 +42,7 @@ const ROWS: readonly PageRow[] = [
   ['page', 'nav.page', 'page', SIMPLE_STAGE_TABS],
   ['card', 'nav.card', 'card', SIMPLE_STAGE_TABS],
   ['text', 'nav.text', 'text', TEXT_TABS],
+  ['canvas', 'nav.canvas', 'page', SIMPLE_STAGE_TABS],
 ]
 
 export const PAGES: readonly PageDef[] = ROWS.map(([id, labelKey, icon, tabs]) => ({

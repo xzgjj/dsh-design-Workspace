@@ -14,6 +14,14 @@ export const CONTRACT_VERSION = 1 as const
 /** 引擎适配层版本（P0/P1 尚未接引擎，固定 0）。 */
 export const ADAPTER_VERSION = 0 as const
 
+/**
+ * 工程 id 形状：`des-` + 6..32 位小写字母数字。
+ *
+ * 全项目只此一份：目录、画布、批注、页面直出都拿它做白名单，
+ * 分散成多份正则迟早会有一处被放宽。
+ */
+export const PROJECT_ID_PATTERN = /^des-[a-z0-9]{6,32}$/
+
 /** 路由前缀，Client 与 CLI 只认这一处。 */
 export const API_PREFIX = '/des-design/api' as const
 

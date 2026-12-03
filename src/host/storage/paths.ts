@@ -10,6 +10,7 @@ import { existsSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import { DesDesignError } from '../errors.js'
+import { PROJECT_ID_PATTERN } from '../../shared/contract.js'
 
 const WIN_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i
 
@@ -80,7 +81,7 @@ export function safeFileName(name: string, fallback = 'untitled'): string {
 
 /** 把 id 拼成工程目录；id 只允许小写字母、数字与连字符。 */
 export function projectPath(root: string, id: string): string {
-  if (!/^des-[a-z0-9]{6,32}$/.test(id)) throw new DesDesignError('BAD_REQUEST', `工程 id 不合法：${id}`)
+  if (!PROJECT_ID_PATTERN.test(id)) throw new DesDesignError('BAD_REQUEST', `工程 id 不合法：${id}`)
   return join(root, 'projects', id)
 }
 

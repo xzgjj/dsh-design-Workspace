@@ -1,0 +1,15 @@
+{
+  "id": "2026-12-03-quality-exclude-vendor",
+  "kinds": ["rules-change"],
+  "author": "agent",
+  "approvedBy": "user",
+  "approvedAt": "2026-12-03",
+  "expires": "2026-12-10",
+  "paths": [
+    "ci/policy.json",
+    "scripts/ci/check-complexity.mjs",
+    "scripts/ci/check-duplication.mjs",
+    "scripts/ci/check-unused.mjs"
+  ],
+  "reason": "vendor 进来的 rea 源码按上游形态保留（完整性由 vendor 门禁按 sha256 守），不应再用本项目的行数/复杂度/重复/未使用规则要求它；新增 quality.qualityExclude 只排除 src/vendor/rea/**，自有源码规则不变。用户本轮对不构成风险的改动默认批准。"
+}

@@ -94,7 +94,7 @@ test('心跳周期 1.5 s，连续 1 次失败不卸载，2 次失败才卸载', 
   try {
     assert.equal(app.ticks.length, 1)
     assert.equal(app.ticks[0].ms, 1500)
-    assert.deepEqual(app.registrations, ['main', 'sidebar.panellist'])
+    assert.deepEqual(app.registrations, ['settings.plugins.tab', 'main', 'sidebar.panellist'])
 
     app.ticks[0].callback()
     await flush()
@@ -121,11 +121,12 @@ test('连续两次成功后重新挂回入口', async () => {
     app.setOnline(true)
     app.ticks[0].callback()
     await flush()
-    assert.equal(app.registrations.length, 2, '一次成功还不够')
+    assert.equal(app.registrations.length, 3, '一次成功还不够')
+    assert.deepEqual(app.registrations, ['settings.plugins.tab', 'main', 'sidebar.panellist'])
 
     app.ticks[0].callback()
     await flush()
-    assert.deepEqual(app.registrations.slice(2), ['main', 'sidebar.panellist'])
+    assert.deepEqual(app.registrations.slice(3), ['main', 'sidebar.panellist'], '设置页签常驻，不随心跳重注册')
   } finally {
     app.restore()
   }

@@ -47,7 +47,7 @@ export const PAGE_STYLES: readonly PageStyle[] = [
 ]
 
 /** 画幅：单页固定 1440 宽，长图按内容高度裁。 */
-export const PAGE_WIDTH = 1440
+
 
 export interface PageBrief {
   title: string

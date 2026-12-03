@@ -240,6 +240,22 @@ export const CSS = `
 .dsd-stage-body { margin: 18px 0 0; font-size: 14px; color: var(--dsd-text-2); }
 .dsd-stage-note { margin: 6px 0 0; font-size: 12.5px; color: var(--dsd-text-4); }
 .dsd-page-stage { max-width: 880px; }
+.dsd-canvas-stage { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; height: calc(100vh - 168px); min-height: 520px; }
+.dsd-canvas-bar { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--dsd-line); }
+.dsd-canvas-title { font-size: 13px; color: var(--dsd-text-2); }
+.dsd-canvas-bar .dsd-btn-quiet { margin-left: auto; }
+.dsd-canvas-frame { flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; border: 1px solid var(--dsd-line); border-radius: 12px; background: var(--dsd-surface); }
+.dsd-settings-tab { display: grid; gap: 20px; max-width: 560px; padding: 4px 2px 32px; }
+.dsd-settings-title { margin: 0; font-size: 15px; font-weight: 600; }
+.dsd-settings-group { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--dsd-line); }
+.dsd-settings-group h4 { margin: 0; font-size: 12.5px; font-weight: 600; letter-spacing: .02em; color: var(--dsd-text-3); }
+.dsd-settings-row { display: grid; gap: 6px; }
+.dsd-settings-label { font-size: 12.5px; color: var(--dsd-text-2); }
+.dsd-settings-input, .dsd-settings-select { height: 30px; padding: 0 10px; border: 1px solid var(--dsd-line); border-radius: 8px;
+  background: var(--dsd-surface); color: var(--dsd-text); font: inherit; font-size: 13px; }
+.dsd-settings-hint { font-size: 11.5px; color: var(--dsd-text-4); }
+.dsd-settings-note { font-size: 12px; color: var(--dsd-text-3); }
+.dsd-settings-actions { display: flex; align-items: center; gap: 12px; }
 .dsd-overlay { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; background: var(--dsd-overlay); }
 .dsd-dialog { width: 360px; padding: 24px; border-radius: 14px; background: var(--dsd-surface);
   box-shadow: var(--dsd-shadow-lg); text-align: center; }

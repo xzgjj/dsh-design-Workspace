@@ -6,6 +6,7 @@
  */
 import { build } from 'esbuild'
 import { mkdir } from 'node:fs/promises'
+import { resolve } from 'node:path'
 
 const shared = {
   bundle: true,
@@ -71,4 +72,31 @@ await build({
   platform: 'node',
   format: 'esm',
   target: 'node22',
+})
+
+await build({
+  ...shared,
+  entryPoints: ['src/client/canvas/view.ts'],
+  outfile: 'lib/canvas-view.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})
+
+// 画布工位：Excalidraw 自带 React，单独成包交给 iframe 独占，不混进主 bundle。
+// 包的 `./index.css` 带 development/production 条件，esbuild 只认 default，必须显式重定向。
+await build({
+  ...shared,
+  entryPoints: ['src/canvas/index.ts'],
+  outfile: 'lib/canvas.js',
+  platform: 'browser',
+  format: 'iife',
+  target: 'es2022',
+  minify: true,
+  sourcemap: false,
+  alias: {
+    '@excalidraw/excalidraw/index.css': resolve('node_modules/@excalidraw/excalidraw/dist/prod/index.css'),
+  },
+  // 字体内联成 data URI：桌面端离线可用，也不再需要单独的字体路由。
+  loader: { '.woff2': 'dataurl', '.woff': 'dataurl', '.ttf': 'dataurl' },
 })

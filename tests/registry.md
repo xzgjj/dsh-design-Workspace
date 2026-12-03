@@ -49,3 +49,8 @@
 | `src/host/services` | integration | node | `tests/integration/annotations-api.test.mjs` | fast, tmpdir, fake-ctx |
 | `src/host/routes` | integration | node | `tests/integration/page-assets.test.mjs` | fast, tmpdir, fake-ctx |
 | `src/client/web` | unit | node | `tests/unit/web-preview.test.mjs` | fast, isolated |
+| `src/host/routes` | integration | node | `tests/integration/canvas-api.test.mjs` | fast, tmpdir, fake-ctx |
+| `src/client/canvas` | unit | node | `tests/unit/canvas-view.test.mjs` | fast, isolated |
+| `src/shared` | unit | node | `tests/unit/settings.test.mjs` | fast, isolated |
+| `src/host/routes` | integration | node | `tests/integration/settings-api.test.mjs` | fast, tmpdir, fake-ctx |
+| `src/host/conversation` | unit | node | `tests/unit/model-catalog.test.mjs` | fast, isolated |

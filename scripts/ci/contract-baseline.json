@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T04:28:51.790Z",
+  "generatedAt": "2026-12-03T04:46:19.745Z",
   "routes": [
     "DELETE /des-design/api/annotations",
     "DELETE /des-design/api/library/:param",
@@ -9,6 +9,10 @@
     "GET /des-design/api/agent/info",
     "GET /des-design/api/annotations",
     "GET /des-design/api/assets/:param",
+    "GET /des-design/api/canvas/bundle.css",
+    "GET /des-design/api/canvas/bundle.js",
+    "GET /des-design/api/canvas/doc/:param",
+    "GET /des-design/api/canvas/page",
     "GET /des-design/api/catalog",
     "GET /des-design/api/chat/history",
     "GET /des-design/api/engine",
@@ -26,10 +30,12 @@
     "GET /des-design/api/projects/:param/preview",
     "GET /des-design/api/projects/:param/render",
     "GET /des-design/api/projects/:param/station/preview",
+    "GET /des-design/api/settings",
     "GET /des-design/api/skills",
     "PATCH /des-design/api/annotations",
     "PATCH /des-design/api/projects/:param",
     "PATCH /des-design/api/projects/:param/payload",
+    "PATCH /des-design/api/settings",
     "POST /des-design/api/annotations",
     "POST /des-design/api/chat/cancel",
     "POST /des-design/api/chat/stream",
@@ -50,7 +56,8 @@
     "POST /des-design/api/projects/:param/station/generate",
     "POST /des-design/api/projects/:param/station/render",
     "POST /des-design/api/projects/:param/undo",
-    "POST /des-design/api/projects/import"
+    "POST /des-design/api/projects/import",
+    "PUT /des-design/api/canvas/doc/:param"
   ],
   "reaRoutes": [
     "/des-design/api/rea/api/catalog",

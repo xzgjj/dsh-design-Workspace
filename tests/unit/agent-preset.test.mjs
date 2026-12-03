@@ -7,7 +7,34 @@ import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { PRESET_FILE, PRESET_TOOLS, assertToolSurface, presetDefinition, readPresetRows } from '../../lib/host/index.js'
+import { PRESET_FILE, PRESET_TOOLS, assertToolSurface, presetDefinition, presetOrder, readPresetRows, ensurePreset } from '../../lib/host/index.js'
+
+test('有花名册时「设计模式」排在已有条目之后', async () => {
+  const registry = {
+    resolve: async () => ({ id: 'x' }),
+    register: async () => async () => undefined,
+    list: async () => ({ presets: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] }),
+  }
+  assert.equal(await presetOrder(registry), 4)
+})
+
+test('没有 list 或 list 失败时退回固定序位 7', async () => {
+  const bare = { resolve: async () => ({ id: 'x' }), register: async () => async () => undefined }
+  assert.equal(await presetOrder(bare), 7)
+  const failing = { ...bare, list: async () => { throw new Error('roster down') } }
+  assert.equal(await presetOrder(failing), 7)
+})
+
+test('登记时把算出的序位带进声明快照', async () => {
+  const registered = []
+  const registry = {
+    resolve: async () => { throw new Error('absent') },
+    register: async definition => { registered.push(definition); return async () => undefined },
+    list: async () => ({ presets: [{ id: 'a' }, { id: 'b' }] }),
+  }
+  assert.equal(await ensurePreset(registry), 'des-design')
+  assert.equal(registered[0].order, 3)
+})
 
 test('四类工具：file / goal / plan / skill，且包名不带 mcp', () => {
   assert.equal(PRESET_TOOLS.length, 4)

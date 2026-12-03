@@ -4,7 +4,7 @@ import { finish, guardBaselineWrite, listFiles, loadPolicy, readJson, readText, 
 import { extractExports, stripCommentsAndStrings } from './lib/js-scan.mjs'
 
 const policy = loadPolicy()
-const files = listFiles({ include: policy.quality.unusedScope })
+const files = listFiles({ include: policy.quality.unusedScope, exclude: policy.quality.qualityExclude ?? [] })
 const baselinePath = join(ROOT, 'ci', 'baselines', 'unused-exports.json')
 const baseline = readJson(baselinePath, { allow: {} })
 const updating = Boolean(process.argv.includes('--update-baseline'))
@@ -16,7 +16,7 @@ const entryFiles = new Set(
     .map((value) => value.replace(/^\.\//, '')),
 )
 
-const allCode = listFiles({ include: ['src/**/*.ts', 'scripts/**/*.mjs', 'tests/**/*.mjs'] })
+const allCode = listFiles({ include: ['src/**/*.ts', 'scripts/**/*.mjs', 'tests/**/*.mjs'], exclude: policy.quality.qualityExclude ?? [] })
 const corpus = new Map(allCode.map((file) => [file, stripCommentsAndStrings(readText(join(ROOT, file)))]))
 const allow = baseline.allow || {}
 const nextAllow = {}

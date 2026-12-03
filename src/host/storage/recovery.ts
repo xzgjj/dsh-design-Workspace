@@ -6,6 +6,7 @@
  */
 
 import { readdir } from 'node:fs/promises'
+import { PROJECT_ID_PATTERN } from '../../shared/contract.js'
 import { join } from 'node:path'
 
 import { readProject } from '../repository/project-repo.js'
@@ -21,7 +22,7 @@ export interface RecoverReport {
 async function projectIds(dataDir: string): Promise<string[]> {
  try {
   const rows = await readdir(join(dataDir, 'projects'), { withFileTypes: true })
-  return rows.filter(row => row.isDirectory() && /^des-[a-z0-9]{6,32}$/.test(row.name)).map(row => row.name)
+  return rows.filter(row => row.isDirectory() && PROJECT_ID_PATTERN.test(row.name)).map(row => row.name)
  } catch {
   return []
  }

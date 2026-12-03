@@ -17,6 +17,7 @@ import { createPanel } from './shell.js'
 import { CONVERSATION_CSS } from './conversation/view.js'
 import { WEB_PREVIEW_CSS } from './web/style.js'
 import { registerWebPreview, openWebPreview } from './web/register.js'
+import { registerSettingsTab } from './settings/tab.js'
 import { createPanelStore } from './store.js'
 import { CSS } from './theme.js'
 import type { ClientContext, ClientLoader, ReactApi, FetchLike } from './types.js'
@@ -93,7 +94,11 @@ function installOnContext(ctx: ClientContext, React: ReactApi, options: { fetchI
 
   // 右侧栏页签：宿主没有 better-sidebar 时 registerWebPreview 返回空解绑，面板照常工作。
   const disposePreview = registerWebPreview(ctx, { React, t, fetchImpl })
-  effect(() => () => disposePreview())
+  const disposeSettings = registerSettingsTab(ctx, { React, t, fetchImpl })
+  effect(() => () => {
+    disposePreview()
+    disposeSettings()
+  })
 
   let disposers: Array<() => void> = []
   const mount = (): void => {

@@ -53,6 +53,8 @@ if (icon) {
 
 const host = requireFile('lib/host/index.js', 'Host 构建产物')
 const client = requireFile('lib/client.js', 'Client 构建产物')
+requireFile('lib/canvas.js', '画布引擎产物（P8）')
+requireFile('lib/canvas.css', '画布样式产物（P8）')
 if (host && !host.includes('/des-design/api')) issues.push('Host 产物缺少 API 前缀')
 if (client && !client.includes('sidebar.panellist')) issues.push('Client 产物缺少左栏槽位')
 if (client && !client.includes('dsd-root')) issues.push('Client 产物缺少页面根节点样式')

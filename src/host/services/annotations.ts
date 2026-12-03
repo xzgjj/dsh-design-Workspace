@@ -22,10 +22,11 @@ import {
   type AnnotationMode,
 } from '../../shared/annotations.js'
 import { DesDesignError } from '../errors.js'
+import { PROJECT_ID_PATTERN } from '../../shared/contract.js'
 import { readJsonFile, writeJsonAtomic } from '../storage/atomic.js'
 
 /** 工程 id 与 `projectPath` 的规则一致：`des-` + 6..32 位小写字母数字。 */
-const PROJECT_ID = /^des-[a-z0-9]{6,32}$/
+
 /** 页面名必须是单个 `.html` 文件名（`page.html` / `p1.html`）。 */
 const PAGE_NAME = /^[A-Za-z0-9_-]{1,64}\.html$/
 
@@ -101,7 +102,7 @@ export class AnnotationService {
   }
 
   private assertIds(projectId: unknown, page: unknown): { projectId: string; page: string } {
-    if (typeof projectId !== 'string' || !PROJECT_ID.test(projectId)) fail('BAD_REQUEST', 'invalid projectId')
+    if (typeof projectId !== 'string' || !PROJECT_ID_PATTERN.test(projectId)) fail('BAD_REQUEST', 'invalid projectId')
     if (typeof page !== 'string' || !PAGE_NAME.test(page)) fail('BAD_REQUEST', 'invalid page (expect <name>.html)')
     return { projectId, page }
   }

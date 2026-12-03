@@ -14,6 +14,9 @@
     ],
     "unusedScope": [
       "src/**/*.ts"
+    ],
+    "qualityExclude": [
+      "src/vendor/rea/**"
     ]
   },
   "registry": {

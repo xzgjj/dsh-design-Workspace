@@ -13,7 +13,7 @@ import { join } from 'node:path'
 
 import type { Hono } from 'hono'
 
-import { API_PREFIX } from '../../shared/contract.js'
+import { API_PREFIX, PROJECT_ID_PATTERN } from '../../shared/contract.js'
 import { DesDesignError } from '../errors.js'
 import { methodNotAllowed } from '../http.js'
 import { projectPath } from '../storage/paths.js'
@@ -31,7 +31,7 @@ export function registerPageAssetRoutes(app: Hono, dataDir: string): void {
  app.get(`${BASE}/:id/page/:file`, async context => {
   const id = context.req.param('id')
   const file = context.req.param('file')
-  if (!/^des-[a-z0-9]{6,32}$/.test(id)) throw new DesDesignError('BAD_REQUEST', 'invalid project id')
+  if (!PROJECT_ID_PATTERN.test(id)) throw new DesDesignError('BAD_REQUEST', 'invalid project id')
   if (!FILE_NAME.test(file)) throw new DesDesignError('BAD_REQUEST', 'invalid page file (expect <name>.html)')
 
   const path = join(projectPath(dataDir, id), 'exports', file)
