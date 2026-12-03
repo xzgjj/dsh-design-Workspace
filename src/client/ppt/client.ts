@@ -7,6 +7,9 @@
 
 import type { Deck, EngineStatusView, ExportView, FrameCandidate, Slide, WorkbenchProject } from '../../shared/contract.js'
 import type { FetchLike } from '../types.js'
+import type { ExportJobView } from '../../shared/jobs.js'
+
+export type { ExportJobView, ExportJobState } from '../../shared/jobs.js'
 
 const API = '/des-design/api'
 
@@ -28,17 +31,6 @@ export interface StyleCatalogView {
  reason: string | null
 }
 
-/** 异步导出任务（S5）。 */
-export interface ExportJobView {
- id: string
- projectId: string
- state: 'queued' | 'running' | 'done' | 'failed' | 'canceled'
- enqueuedAt: number
- startedAt: number | null
- endedAt: number | null
- result: unknown
- error: string | null
-}
 
 /** 工位客户端。 */
 export function createPptClient(deps: { fetchImpl: FetchLike }) {

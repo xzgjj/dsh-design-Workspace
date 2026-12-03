@@ -23,27 +23,12 @@ export interface PageStyle {
 }
 
 export const PAGE_STYLES: readonly PageStyle[] = [
-  {
-    id: 'editorial',
-    label: '编辑部 · 黑白纸感',
-    tokens: { bg: '#fbfaf7', fg: '#141414', muted: '#5c5a55', accent: '#c2410c', line: '#e6e2da' },
-    fonts: { display: '"Source Han Serif SC", "Songti SC", Georgia, serif', body: '"Source Han Sans SC", "PingFang SC", system-ui, sans-serif' },
-    measure: 1180,
-  },
-  {
-    id: 'swiss',
-    label: '瑞士 · 网格克制',
-    tokens: { bg: '#ffffff', fg: '#0b0b0c', muted: '#6b6b70', accent: '#1d4ed8', line: '#e8e8ea' },
-    fonts: { display: '"Helvetica Neue", "Inter", system-ui, sans-serif', body: '"Helvetica Neue", "Inter", system-ui, sans-serif' },
-    measure: 1240,
-  },
-  {
-    id: 'soft',
-    label: '暖白 · 产品叙事',
-    tokens: { bg: '#fdfcf9', fg: '#1b1a17', muted: '#6f6a61', accent: '#0f766e', line: '#ece7dd' },
-    fonts: { display: '"PingFang SC", "Inter", system-ui, sans-serif', body: '"PingFang SC", "Inter", system-ui, sans-serif' },
-    measure: 1120,
-  },
+  /** 编辑部：黑白纸感，衬线标题 + 无衬线正文，版心 1180。 */
+  { id: 'editorial', label: '编辑部 · 黑白纸感', measure: 1180, tokens: { bg: '#fbfaf7', fg: '#141414', muted: '#5c5a55', accent: '#c2410c', line: '#e6e2da' }, fonts: { display: '"Source Han Serif SC", "Songti SC", Georgia, serif', body: '"Source Han Sans SC", "PingFang SC", system-ui, sans-serif' } },
+  /** 瑞士：网格克制，单一强调蓝，版心 1240。 */
+  { id: 'swiss', label: '瑞士 · 网格克制', measure: 1240, tokens: { bg: '#ffffff', fg: '#0b0b0c', muted: '#6b6b70', accent: '#1d4ed8', line: '#e8e8ea' }, fonts: { display: '"Helvetica Neue", "Inter", system-ui, sans-serif', body: '"Helvetica Neue", "Inter", system-ui, sans-serif' } },
+  /** 柔光：暖白底 + 墨绿强调，版心 1120。 */
+  { id: 'soft', label: '暖白 · 产品叙事', measure: 1120, tokens: { bg: '#fdfcf9', fg: '#1b1a17', muted: '#6f6a61', accent: '#0f766e', line: '#ece7dd' }, fonts: { display: '"PingFang SC", "Inter", system-ui, sans-serif', body: '"PingFang SC", "Inter", system-ui, sans-serif' } },
 ]
 
 /** 画幅：单页固定 1440 宽，长图按内容高度裁。 */

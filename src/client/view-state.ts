@@ -5,26 +5,7 @@
  * 作品页的筛选（类型 + 搜索）也在这里算，渲染层不做判断。
  */
 
-import type { ProjectKind, ProjectSummary, StatusView } from '../shared/contract.js'
-
-export type HomeState = 'offline' | 'no-model' | 'loading' | 'ready'
-
-export interface HomeInput {
-  online: boolean
-  status: StatusView | null
-}
-
-/**
- * 解析首页状态：离线优先，其次无模型，其次加载。
- *
- * @param input - 心跳与状态视图。
- */
-export function resolveHomeState(input: HomeInput): HomeState {
-  if (!input.online) return 'offline'
-  if (input.status === null) return 'loading'
-  if (input.status.model.current === null) return 'no-model'
-  return 'ready'
-}
+import type { ProjectKind, ProjectSummary } from '../shared/contract.js'
 
 /** 作品页顶部标签到工程类型（`all` 表示不过滤）。 */
 export function tabToKind(tab: string): 'all' | ProjectKind {

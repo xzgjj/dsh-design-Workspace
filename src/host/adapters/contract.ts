@@ -122,16 +122,6 @@ export interface EngineAdapter {
   styles(): Promise<StyleCatalog>
 }
 
-/** 空能力表：未接通的实现用它，避免到处写六行 false。 */
-export const NO_CAPABILITIES: EngineCapabilities = {
-  generate: false,
-  preview: false,
-  export: false,
-  check: false,
-  undo: false,
-  styles: false,
-}
-
 /** 空目录：`available=false` 且给出原因。 */
 export function emptyStyles(reason: string): StyleCatalog {
   return { available: false, themes: [], blueprints: [], templates: [], reason }

@@ -18,7 +18,6 @@ import type { ProjectKind } from '../../shared/contract.js'
 import { isRecord } from '../../shared/guards.js'
 import { DesDesignError } from '../errors.js'
 import { runDesignChat, type ModelDeps, type ChatOutcome } from '../conversation/model-chat.js'
-import type { AgentRuntime } from '../conversation/agent-bridge.js'
 import { listDesignSkills } from '../conversation/skills.js'
 import { appendTurn, ensureThread, readHistory } from '../conversation/thread-store.js'
 
@@ -29,8 +28,6 @@ export interface ChatServiceDeps {
   dataDir: string
   model: ModelDeps
   host: { get(name: string): unknown }
-  /** 宿主提供 `agents` 时才注入；缺省走裸模型，保持旧行为可回归。 */
-  agent?: AgentRuntime
 }
 
 export type EventSink = (event: ChatStreamEvent) => void
@@ -79,8 +76,8 @@ export class ChatService {
   /**
    * 跑一轮并逐条推事件。
    *
-   * 有 `agent` 时走 Agent 回合（`turn/end` 收口）；没有时退回裸模型，
-   * 保证未注入 Agent 的宿主（测试桩、旧 profile）行为不变。
+   * 只走裸模型：Agent 回合由 rea 的 `runAgentTurn` 承担（SPEC-P6 F6），
+   * 这个端点不再各自实现事件投影与看门狗。
    *
    * @param body - `POST /chat/stream` 请求体。
    * @param signal - 客户端断开时中止。
@@ -88,14 +85,13 @@ export class ChatService {
    */
   async stream(body: unknown, signal: AbortSignal, emit: EventSink): Promise<void> {
     const request = validateRequest(body)
-    const agent = this.deps.agent
-    // 先判能力再建线程：没有模型也没有 Agent 时不留空线程，刷新列表里就不会出现"点进去什么都没有"。
-    if (agent === undefined && (this.deps.model.llm === undefined || this.deps.model.selection() === null)) {
+    // 先判能力再建线程：没有模型时不留空线程，刷新列表里就不会出现"点进去什么都没有"。
+    if (this.deps.model.llm === undefined || this.deps.model.selection() === null) {
       throw new DesDesignError('NO_MODEL', '宿主没有可用的默认模型，请先在设置里选择模型')
     }
     const thread = await ensureThread(this.deps.dataDir, request.threadId, request.message)
     const items: ActivityItem[] = []
-    // 所有出口都过这一层：Agent 桥推来的活动行也要进落库的 activity。
+    // 所有出口都过这一层：活动行与 SSE 事件同源，落库与界面不会两套叙事。
     const send: EventSink = event => {
       if (event.type === 'run') items.push(event.item)
       emit(event)
@@ -107,16 +103,11 @@ export class ChatService {
     }
 
     push('context', '读取对话上下文', request.mentions !== undefined && request.mentions.length > 0 ? `引用 ${request.mentions.length} 个文件` : undefined)
-    push('status', agent === undefined ? '模型生成中' : 'Agent 回合', agent === undefined ? this.deps.model.selection()?.model : agent.presetId)
+    push('status', '模型生成中', this.deps.model.selection()?.model)
 
     let outcome: Pick<ChatOutcome, 'reply' | 'plan' | 'stats' | 'canceled'>
     try {
-      outcome = agent === undefined
-        ? await runDesignChat(this.deps.model, request, { signal, onDelta: text => send({ type: 'delta', text }) })
-        : await agent.run(
-          { threadId: thread.id, message: request.message, priorTurns: await this.priorTurns(thread.id), signal },
-          send,
-        )
+      outcome = await runDesignChat(this.deps.model, request, { signal, onDelta: text => send({ type: 'delta', text }) })
     } catch (error) {
       const code = error instanceof DesDesignError ? error.code : 'INTERNAL'
       const message = error instanceof Error ? error.message : String(error)
@@ -145,33 +136,29 @@ export class ChatService {
     emit({ type: 'done', threadId: thread.id, turn })
   }
 
-  /** 停当前回合；返回是否真的停到了东西。 */
-  cancel(threadId: string): boolean {
-    if (this.deps.agent === undefined || typeof threadId !== 'string' || threadId === '') return false
-    return this.deps.agent.cancel(threadId)
+  /**
+   * 裸模型回合不可取消（请求由客户端 abort 收口）；保留签名让路由无需分支。
+   *
+   * @param threadId - 线程 id；这里只校验形状。
+   * @returns 恒为 false，表示没有可停的 Agent 回合。
+   */
+  cancel(_threadId: string): boolean {
+    return false
   }
 
-  /** 模型助手页要展示的"我到底挂了什么"。 */
+  /**
+   * 模型助手页要展示的"我到底挂了什么"。
+   *
+   * Agent 能力改由 rea 的 `/rea/api/*` 提供（SPEC-P6 F6），这里只报裸模型那半边。
+   *
+   * @returns `available=false` + 当前模型名；工具面不再由本端点拥有。
+   */
   agentInfo(): { available: boolean; preset: string | null; tools: Array<{ family: string; id: string; name: string }>; model: string | null } {
-    const agent = this.deps.agent
     return {
-      available: agent !== undefined,
-      preset: agent === undefined ? null : agent.presetId,
-      tools: agent === undefined ? [] : agent.tools.map(row => ({ family: row.family, id: row.id, name: row.name })),
+      available: false,
+      preset: null,
+      tools: [],
       model: this.deps.model.selection()?.model ?? null,
-    }
-  }
-
-  /** 需要回放的最近几轮；读失败就当没有历史，不阻断本轮。 */
-  private async priorTurns(threadId: string): Promise<Array<{ role: 'user' | 'assistant'; text: string }>> {
-    try {
-      const history = await readHistory(this.deps.dataDir, threadId, 8)
-      return history.turns.flatMap(turn => [
-        { role: 'user' as const, text: turn.prompt },
-        { role: 'assistant' as const, text: turn.reply },
-      ])
-    } catch {
-      return []
     }
   }
 

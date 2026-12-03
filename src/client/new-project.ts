@@ -16,7 +16,17 @@ import type { ReactApi, Translate } from './types.js'
 
 export type NewSource = 'blueprint' | 'import' | 'pptx'
 
-export interface NewProjectFields {
+/** 设计相关字段：弹窗草稿与提交后的请求共用同一组名字。 */
+interface NewProjectDesignFields {
+  themeId: string
+  blueprintId: string
+  templateId: string
+  styleId: string
+  aspect: string
+  words: number
+}
+
+export interface NewProjectFields extends NewProjectDesignFields {
   kind: ProjectKind
   source: NewSource
   title: string
@@ -24,36 +34,26 @@ export interface NewProjectFields {
   brief: string
   /** Markdown 大纲或要点。 */
   outline: string
-  themeId: string
-  blueprintId: string
-  templateId: string
-  styleId: string
-  aspect: string
-  words: number
   /** 参考文件路径（导入 Excel/Word/PDF 或 pptx）。 */
   file: string
 }
 
-export interface NewProjectRequest {
+export interface NewProjectRequest extends NewProjectDesignFields {
   kind: ProjectKind
   title: string
   source: NewSource
   brief: string
   outline: string[]
-  themeId: string
-  blueprintId: string
-  templateId: string
-  styleId: string
-  aspect: string
-  words: number
   file: string | null
 }
+
+type StyleList = { themes: Array<{ id: string; name: string }>; blueprints: Array<{ id: string; name: string }>; templates: Array<{ id: string; name: string }>; available: boolean }
 
 const ASPECTS: Record<ProjectKind, string> = { ppt: '16:9', page: '16:9', card: '3:4', text: '16:9' }
 const WORDS: Record<ProjectKind, number> = { ppt: 0, page: 0, card: 120, text: 600 }
 
 /** 按 kind 与偏好给出一份合理默认；用户改过的字段不会被这里覆盖（弹窗内保留本地状态）。 */
-export function defaultFields(kind: ProjectKind, prefs: DesignPrefs, density: string = prefs.density): NewProjectFields {
+function defaultFields(kind: ProjectKind, prefs: DesignPrefs, density: string = prefs.density): NewProjectFields {
   return {
     kind,
     source: 'blueprint',
@@ -75,7 +75,7 @@ export function defaultFields(kind: ProjectKind, prefs: DesignPrefs, density: st
  *
  * @param markdown - 用户粘贴的 Markdown / 要点。
  */
-export function parseOutline(markdown: string): string[] {
+function parseOutline(markdown: string): string[] {
   const lines = markdown.split(/\r?\n/)
   const sections = lines.map(line => /^\s*##\s+(.+)$/.exec(line)?.[1]?.trim() ?? '').filter(text => text !== '')
   if (sections.length > 0) return sections.slice(0, 20)
@@ -90,7 +90,7 @@ export function parseOutline(markdown: string): string[] {
  * @param fields - 弹窗当前值。
  * @returns `ok=true` 时带归一化请求；否则带一句可直接展示的原因。
  */
-export function buildNewProjectRequest(fields: NewProjectFields): { ok: true; value: NewProjectRequest } | { ok: false; error: string } {
+function buildNewProjectRequest(fields: NewProjectFields): { ok: true; value: NewProjectRequest } | { ok: false; error: string } {
   const title = fields.title.trim()
   if (title === '') return { ok: false, error: '先起一个标题，作品库里才好找' }
   if (fields.kind === 'ppt' && fields.source !== 'blueprint' && fields.file.trim() === '') {
@@ -122,7 +122,7 @@ export function buildNewProjectRequest(fields: NewProjectFields): { ok: true; va
 }
 
 /** 示例：新建弹窗的"填入示例大纲"用，避免用户面对空框发呆。 */
-export const SAMPLE_OUTLINE = ['## 核心结论句（自动识别指标升级 KPI 卡片）', '- **关键指标**：达成 118%', '', '## 痛点与对策对比', '- 原流程耗时高：上线自动化门禁缩短 50%'].join('\n')
+const SAMPLE_OUTLINE = ['## 核心结论句（自动识别指标升级 KPI 卡片）', '- **关键指标**：达成 118%', '', '## 痛点与对策对比', '- 原流程耗时高：上线自动化门禁缩短 50%'].join('\n')
 
 export interface NewProjectDialogDeps {
   React: ReactApi
@@ -130,9 +130,105 @@ export interface NewProjectDialogDeps {
   kind: ProjectKind
   prefs: DesignPrefs
   /** 主题/蓝图/范本清单；未接通时只给"自动"。 */
-  styles?: { themes: Array<{ id: string; name: string }>; blueprints: Array<{ id: string; name: string }>; templates: Array<{ id: string; name: string }>; available: boolean }
+  styles?: StyleList
   onCreate: (request: NewProjectRequest) => void
   onClose: () => void
+}
+
+type El = ReactApi['createElement']
+
+function select(el: El, value: string, options: Array<{ id: string; name: string }>, onChange: (value: string) => void): unknown {
+  return el('select', {
+    className: 'dsd-new-input',
+    value,
+    onChange: (event: Record<string, unknown>) => onChange(String((event.target as { value?: string } | undefined)?.value ?? '')),
+  }, ...options.map(option => el('option', { key: option.id, value: option.id }, option.name)))
+}
+
+function fieldOf(el: El, label: string, control: unknown): unknown {
+  return el('label', { className: 'dsd-new-field' }, el('span', { className: 'dsd-new-label' }, label), control)
+}
+
+/** 取输入框的当前字符串；事件形状不确定时退化为空串。 */
+function valueOf(event: Record<string, unknown>): string {
+  return String((event.target as { value?: string } | undefined)?.value ?? '')
+}
+
+function inputOf(el: El, value: string, placeholder: string, onChange: (value: string) => void, extra: Record<string, unknown> = {}): unknown {
+  return el('input', { className: 'dsd-new-input', value, placeholder, onChange: (event: Record<string, unknown>) => onChange(valueOf(event)), ...extra })
+}
+
+function areaOf(el: El, value: string, placeholder: string, rows: number, onChange: (value: string) => void): unknown {
+  return el('textarea', {
+    className: 'dsd-new-input dsd-new-area',
+    rows,
+    value,
+    placeholder,
+    onChange: (event: Record<string, unknown>) => onChange(valueOf(event)),
+  })
+}
+
+function titleField(el: El, t: Translate, fields: NewProjectFields, isPpt: boolean, patch: (value: Partial<NewProjectFields>) => void): unknown {
+  return fieldOf(
+    el,
+    t(isPpt ? 'new.title.ppt' : 'new.title'),
+    inputOf(el, fields.title, isPpt ? '例：2026 Q4 研发效能复盘与规划' : '例：新品落地页', value => patch({ title: value })),
+  )
+}
+
+/** PPT 四个字段：蓝图/范本、主题、大纲（带示例）、参考 pptx。 */
+function pptFieldsOf(el: El, t: Translate, fields: NewProjectFields, patch: (value: Partial<NewProjectFields>) => void, styles: StyleList | undefined): unknown[] {
+  const blueprints = [{ id: 'auto', name: t('new.blueprint.auto') }, ...(styles?.blueprints ?? []).map(item => ({ id: item.id, name: item.name }))]
+  const themes = [{ id: 'default', name: t('new.theme.auto') }, ...(styles?.themes ?? []).map(item => ({ id: item.id, name: item.name }))]
+  return [
+    el('div', { className: 'dsd-new-row', key: 'blueprint' },
+      fieldOf(el, t('new.blueprint'), select(el, fields.blueprintId, blueprints, value => patch({ blueprintId: value }))),
+      fieldOf(el, t('new.template'), select(el, fields.templateId, Object.entries(DENSITY_LABELS).map(([id, name]) => ({ id, name })), value => patch({ templateId: value }))),
+    ),
+    fieldOf(el, t('new.theme'), select(el, fields.themeId, themes, value => patch({ themeId: value }))),
+    el('label', { className: 'dsd-new-field', key: 'outline' },
+      el('span', { className: 'dsd-new-label' }, t('new.outline')),
+      areaOf(el, fields.outline, '## 分页标题\n- 要点', 6, value => patch({ outline: value })),
+      el('button', { type: 'button', className: 'dsd-new-link', onClick: () => patch({ outline: SAMPLE_OUTLINE }) }, t('new.outline.sample')),
+    ),
+    fieldOf(el, t('new.file'), inputOf(el, fields.file, t('new.file.placeholder'), value => patch({ file: value }))),
+  ]
+}
+
+/** 工位三字段：brief、风格 + 画幅/字数、参考素材。 */
+function stationFieldsOf(el: El, t: Translate, fields: NewProjectFields, patch: (value: Partial<NewProjectFields>) => void): unknown[] {
+  const isText = fields.kind === 'text'
+  const measure = isText
+    ? el('input', {
+        className: 'dsd-new-input',
+        type: 'number',
+        value: String(fields.words),
+        onChange: (event: Record<string, unknown>) => patch({ words: Number(valueOf(event)) }),
+      })
+    : select(el, fields.aspect, [{ id: '16:9', name: '16:9' }, { id: '4:5', name: '4:5' }, { id: '1:1', name: '1:1' }, { id: '3:4', name: '3:4' }], value => patch({ aspect: value }))
+  return [
+    fieldOf(el, t('new.brief'), areaOf(el, fields.brief, t('new.brief.placeholder'), 3, value => patch({ brief: value }))),
+    el('div', { className: 'dsd-new-row', key: 'style' },
+      fieldOf(el, t('new.style'), select(el, fields.styleId, PAGE_STYLES.map(style => ({ id: style.id, name: style.label })), value => patch({ styleId: value }))),
+      fieldOf(el, isText ? t('new.words') : t('new.aspect'), measure),
+    ),
+    fieldOf(el, t('new.ref'), inputOf(el, fields.file, t('new.ref.placeholder'), value => patch({ file: value }))),
+  ]
+}
+
+function tabsOf(el: El, t: Translate, fields: NewProjectFields, patch: (value: Partial<NewProjectFields>) => void): unknown {
+  const tab = (id: NewSource, label: string): unknown => el('button', {
+    key: id,
+    type: 'button',
+    className: 'dsd-new-tab',
+    'data-active': String(fields.source === id),
+    onClick: () => patch({ source: id }),
+  }, label)
+  return el('div', { className: 'dsd-new-tabs', role: 'tablist' },
+    tab('blueprint', t('new.tab.blueprint')),
+    tab('import', t('new.tab.import')),
+    tab('pptx', t('new.tab.pptx')),
+  )
 }
 
 /**
@@ -147,6 +243,8 @@ export function createNewProjectDialog(deps: NewProjectDialogDeps) {
     const [error, setError] = React.useState('')
     const patch = (value: Partial<NewProjectFields>): void => setFields(current => ({ ...current, ...value }))
     const isPpt = fields.kind === 'ppt'
+    const el = React.createElement
+
     const submit = (): void => {
       const checked = buildNewProjectRequest(fields)
       if (checked.ok !== true) {
@@ -155,116 +253,17 @@ export function createNewProjectDialog(deps: NewProjectDialogDeps) {
       }
       deps.onCreate(checked.value)
     }
-    const el = React.createElement
-    const tab = (id: NewSource, label: string): unknown => el('button', {
-      key: id,
-      type: 'button',
-      className: 'dsd-new-tab',
-      'data-active': String(fields.source === id),
-      onClick: () => patch({ source: id }),
-    }, label)
 
-    const title = el('label', { className: 'dsd-new-field' },
-      el('span', { className: 'dsd-new-label' }, t(isPpt ? 'new.title.ppt' : 'new.title')),
-      el('input', {
-        className: 'dsd-new-input',
-        value: fields.title,
-        placeholder: isPpt ? '例：2026 Q4 研发效能复盘与规划' : '例：新品落地页',
-        onChange: (event: Record<string, unknown>) => patch({ title: String((event.target as { value?: string } | undefined)?.value ?? '') }),
-      }),
-    )
-
-    const pptFields = [
-      el('div', { className: 'dsd-new-row', key: 'blueprint' },
-        el('label', { className: 'dsd-new-field' },
-          el('span', { className: 'dsd-new-label' }, t('new.blueprint')),
-          select(el, fields.blueprintId, [{ id: 'auto', name: t('new.blueprint.auto') }, ...(deps.styles?.blueprints ?? []).map(item => ({ id: item.id, name: item.name }))], value => patch({ blueprintId: value })),
-        ),
-        el('label', { className: 'dsd-new-field' },
-          el('span', { className: 'dsd-new-label' }, t('new.template')),
-          select(el, fields.templateId, Object.entries(DENSITY_LABELS).map(([id, name]) => ({ id, name })), value => patch({ templateId: value })),
-        ),
-      ),
-      el('label', { className: 'dsd-new-field', key: 'theme' },
-        el('span', { className: 'dsd-new-label' }, t('new.theme')),
-        select(el, fields.themeId, [{ id: 'default', name: t('new.theme.auto') }, ...(deps.styles?.themes ?? []).map(item => ({ id: item.id, name: item.name }))], value => patch({ themeId: value })),
-      ),
-      el('label', { className: 'dsd-new-field', key: 'outline' },
-        el('span', { className: 'dsd-new-label' }, t('new.outline')),
-        el('textarea', {
-          className: 'dsd-new-input dsd-new-area',
-          rows: 6,
-          value: fields.outline,
-          placeholder: '## 分页标题\n- 要点',
-          onChange: (event: Record<string, unknown>) => patch({ outline: String((event.target as { value?: string } | undefined)?.value ?? '') }),
-        }),
-        el('button', { type: 'button', className: 'dsd-new-link', onClick: () => patch({ outline: SAMPLE_OUTLINE }) }, t('new.outline.sample')),
-      ),
-      el('label', { className: 'dsd-new-field', key: 'file' },
-        el('span', { className: 'dsd-new-label' }, t('new.file')),
-        el('input', {
-          className: 'dsd-new-input',
-          value: fields.file,
-          placeholder: t('new.file.placeholder'),
-          onChange: (event: Record<string, unknown>) => patch({ file: String((event.target as { value?: string } | undefined)?.value ?? '') }),
-        }),
-      ),
-    ]
-
-    const stationFields = [
-      el('label', { className: 'dsd-new-field', key: 'brief' },
-        el('span', { className: 'dsd-new-label' }, t('new.brief')),
-        el('textarea', {
-          className: 'dsd-new-input dsd-new-area',
-          rows: 3,
-          value: fields.brief,
-          placeholder: t('new.brief.placeholder'),
-          onChange: (event: Record<string, unknown>) => patch({ brief: String((event.target as { value?: string } | undefined)?.value ?? '') }),
-        }),
-      ),
-      el('div', { className: 'dsd-new-row', key: 'style' },
-        el('label', { className: 'dsd-new-field' },
-          el('span', { className: 'dsd-new-label' }, t('new.style')),
-          select(el, fields.styleId, PAGE_STYLES.map(style => ({ id: style.id, name: style.label })), value => patch({ styleId: value })),
-        ),
-        el('label', { className: 'dsd-new-field' },
-          el('span', { className: 'dsd-new-label' }, fields.kind === 'text' ? t('new.words') : t('new.aspect')),
-          fields.kind === 'text'
-            ? el('input', {
-                className: 'dsd-new-input',
-                type: 'number',
-                value: String(fields.words),
-                onChange: (event: Record<string, unknown>) => patch({ words: Number((event.target as { value?: string } | undefined)?.value ?? 0) }),
-              })
-            : select(el, fields.aspect, [{ id: '16:9', name: '16:9' }, { id: '4:5', name: '4:5' }, { id: '1:1', name: '1:1' }, { id: '3:4', name: '3:4' }], value => patch({ aspect: value })),
-        ),
-      ),
-      el('label', { className: 'dsd-new-field', key: 'ref' },
-        el('span', { className: 'dsd-new-label' }, t('new.ref')),
-        el('input', {
-          className: 'dsd-new-input',
-          value: fields.file,
-          placeholder: t('new.ref.placeholder'),
-          onChange: (event: Record<string, unknown>) => patch({ file: String((event.target as { value?: string } | undefined)?.value ?? '') }),
-        }),
-      ),
-    ]
-
+    const body = isPpt ? pptFieldsOf(el, t, fields, patch, deps.styles) : stationFieldsOf(el, t, fields, patch)
     return el('div', { className: 'dsd-new-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dsd-new-title' },
       el('div', { className: 'dsd-new-card' },
         el('header', { className: 'dsd-new-head' },
           el('h2', { id: 'dsd-new-title' }, t(isPpt ? 'new.head.ppt' : 'new.head.station')),
           el('button', { type: 'button', className: 'dsd-icon-btn', onClick: deps.onClose, 'aria-label': t('new.close') }, '×'),
         ),
-        isPpt
-          ? el('div', { className: 'dsd-new-tabs', role: 'tablist' },
-              tab('blueprint', t('new.tab.blueprint')),
-              tab('import', t('new.tab.import')),
-              tab('pptx', t('new.tab.pptx')),
-            )
-          : null,
+        isPpt ? tabsOf(el, t, fields, patch) : null,
         el('p', { className: 'dsd-new-hint' }, t(isPpt ? 'new.hint.ppt' : 'new.hint.station')),
-        el('div', { className: 'dsd-new-body' }, title, ...(isPpt ? pptFields : stationFields)),
+        el('div', { className: 'dsd-new-body' }, titleField(el, t, fields, isPpt, patch), ...body),
         error === '' ? null : el('p', { className: 'dsd-error', role: 'alert' }, error),
         el('footer', { className: 'dsd-new-foot' },
           el('button', { type: 'button', className: 'dsd-btn dsd-btn-primary', onClick: submit }, t(isPpt ? 'new.submit.ppt' : 'new.submit')),
@@ -273,17 +272,4 @@ export function createNewProjectDialog(deps: NewProjectDialogDeps) {
       ),
     )
   }
-}
-
-function select(
-  el: (tag: unknown, props?: Record<string, unknown> | null, ...children: unknown[]) => unknown,
-  value: string,
-  options: Array<{ id: string; name: string }>,
-  onChange: (value: string) => void,
-): unknown {
-  return el('select', {
-    className: 'dsd-new-input',
-    value,
-    onChange: (event: Record<string, unknown>) => onChange(String((event.target as { value?: string } | undefined)?.value ?? '')),
-  }, ...options.map(option => el('option', { key: option.id, value: option.id }, option.name)))
 }

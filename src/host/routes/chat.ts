@@ -7,7 +7,8 @@
 import type { Hono } from 'hono'
 
 import { API_PREFIX } from '../../shared/contract.js'
-import { jsonOk, methodNotAllowed, readJsonBody } from '../http.js'
+import { jsonOk,  readJsonBody } from '../http.js'
+import { guardMethod } from './guard.js'
 import { registerChatStream } from './chat-stream.js'
 import { importFile } from '../services/imports.js'
 import type { ChatService } from '../services/chat.js'
@@ -23,29 +24,29 @@ const BASE = `${API_PREFIX}/chat`
  */
 export function registerChatRoutes(app: Hono, service: ChatService, dataDir: string): void {
   app.post(`${BASE}/stream`, context => registerChatStream(context, service))
-  app.all(`${BASE}/stream`, () => methodNotAllowed('POST'))
+  guardMethod(app, `${BASE}/stream`, 'POST')
 
   app.post(`${BASE}/cancel`, async context => {
     const body = await readJsonBody(context.req.raw).catch(() => null)
     const threadId = typeof (body as { threadId?: unknown } | null)?.threadId === 'string' ? String((body as { threadId: string }).threadId) : ''
     return jsonOk({ canceled: service.cancel(threadId) })
   })
-  app.all(`${BASE}/cancel`, () => methodNotAllowed('POST'))
+  guardMethod(app, `${BASE}/cancel`, 'POST')
 
   // 模型助手页读这一条：预设 id + 恰好四类工具 + 当前模型。
   app.get(`${API_PREFIX}/agent/info`, async () => jsonOk(service.agentInfo()))
-  app.all(`${API_PREFIX}/agent/info`, () => methodNotAllowed('GET, HEAD'))
+  guardMethod(app, `${API_PREFIX}/agent/info`, 'GET, HEAD')
 
   app.get(`${BASE}/history`, async context => {
     const threadId = context.req.query('threadId') ?? ''
     return jsonOk(await service.history(threadId, context.req.query('limit')))
   })
-  app.all(`${BASE}/history`, () => methodNotAllowed('GET, HEAD'))
+  guardMethod(app, `${BASE}/history`, 'GET, HEAD')
 
   app.get(`${API_PREFIX}/skills`, async context => jsonOk({ items: await service.skills() }))
-  app.all(`${API_PREFIX}/skills`, () => methodNotAllowed('GET, HEAD'))
+  guardMethod(app, `${API_PREFIX}/skills`, 'GET, HEAD')
 
   app.post(`${API_PREFIX}/files/import`, async context => jsonOk(await importFile(dataDir, await readJsonBody(context.req.raw)), 201))
-  app.all(`${API_PREFIX}/files/import`, () => methodNotAllowed('POST'))
+  guardMethod(app, `${API_PREFIX}/files/import`, 'POST')
 }
 

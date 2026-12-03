@@ -19,7 +19,9 @@ import { WEB_PREVIEW_CSS } from './web/style.js'
 import { registerWebPreview, openWebPreview } from './web/register.js'
 import { registerSettingsTab } from './settings/tab.js'
 import { createPanelStore } from './store.js'
+import { createChatClient } from './conversation/chat-client.js'
 import { CSS } from './theme.js'
+import { runDisposers } from '../shared/dispose.js'
 import type { ClientContext, ClientLoader, ReactApi, FetchLike } from './types.js'
 
 const NAMESPACE = 'des-design'
@@ -75,21 +77,17 @@ function installOnContext(ctx: ClientContext, React: ReactApi, options: { fetchI
   const effect: (callback: () => () => void) => () => void = ctx.effect ?? (callback => callback())
   effect(() => () => {
     style.remove()
-    for (const dispose of localeDisposers) {
-      try {
-        dispose()
-      } catch {
-        // 旧 fiber 已释放该命名空间，重复释放无害。
-      }
-    }
+    runDisposers(localeDisposers)
   })
 
   const fetchImpl: FetchLike = options.fetchImpl ?? (globalThis.fetch as unknown as FetchLike)
   const store = createPanelStore({ fetchImpl })
+ // 对话与工位共用同一个会话客户端，避免两处各自新建会话。
+ const chat = createChatClient({ fetchImpl })
   const ppt = createPptClient({ fetchImpl })
   const station = createStationClient({ fetchImpl })
   const openPreview = (request: { projectId: string; page?: string; title?: string }): boolean => openWebPreview(ctx, request)
-  const Panel = createPanel({ React, t, store, ppt, station, fetchImpl, document: documentRef, openPreview })
+  const Panel = createPanel({ React, t, store, ppt, station, chat, fetchImpl, document: documentRef, openPreview })
   const SidebarIcon = createSidebarIcon(React)
 
   // 右侧栏页签：宿主没有 better-sidebar 时 registerWebPreview 返回空解绑，面板照常工作。
@@ -112,13 +110,7 @@ function installOnContext(ctx: ClientContext, React: ReactApi, options: { fetchI
   }
   const unmount = (): void => {
     if (disposers.length === 0) return
-    for (const dispose of disposers) {
-      try {
-        dispose()
-      } catch {
-        // 槽已经随宿主重建消失，重复释放无害。
-      }
-    }
+    runDisposers(disposers)
     disposers = []
   }
 

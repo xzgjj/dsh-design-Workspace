@@ -1,6 +1,8 @@
 {
-  "generatedAt": "2026-12-03T04:29:48.714Z",
+  "generatedAt": "2026-12-03T05:56:49.920Z",
   "upstream": "../dsh-rea/src",
+  "upstreamCommit": "fd67b4ecb6aad88b600b422d32f11cf2c9aec6e7",
+  "upstreamDirty": true,
   "files": {
     "client/activity.ts": "90e0e1ad651eaafbbe93851dde7f11f420b1a28365636c070ce3bd238d494ea7",
     "client/api.ts": "3b1af18ad7f57c2f28874fb61ea5dc5cb4f1c78effa03d1b7c794e9d762e6984",

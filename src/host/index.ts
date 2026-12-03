@@ -25,7 +25,7 @@ import { registerMiscRoutes } from './routes/misc.js'
 import { registerChatRoutes } from './routes/chat.js'
 import { ChatService } from './services/chat.js'
 import type { LlmLike } from './conversation/model-chat.js'
-import { createAgentRuntime, type AgentFactoryLike } from './conversation/agent-bridge.js'
+import type { AgentFactoryLike } from './host-seam.js'
 import { createReaDeps, disposeRea, mountReaRoutes } from './conversation/rea-mount.js'
 import { readModelProviders, type LlmCatalogLike } from './conversation/model-catalog.js'
 import { AnnotationService } from './services/annotations.js'
@@ -34,8 +34,10 @@ import { registerPageAssetRoutes } from './routes/page-assets.js'
 import { CanvasStore } from './services/canvas-store.js'
 import { SettingsStore } from './services/settings-store.js'
 import { registerSettingsRoutes } from './routes/settings.js'
+import { MediaService } from './services/media.js'
+import { registerMediaRoutes } from './routes/media.js'
 import { registerCanvasRoutes } from './routes/canvas.js'
-import type { NativeDirectoryPicker } from '../vendor/rea/host/folder-picker.js'
+import type { NativeDirectoryPicker } from './host-seam.js'
 import { PRESET_ID, PRESET_TOOLS, PRESET_FILE, assertToolSurface, presetDefinition, presetOrder, readPresetRows, toolSurface, type PresetRegistryLike } from './conversation/preset.js'
 import { createEngine, type EngineAdapter } from './adapters/engine.js'
 import { emptyStyles } from './adapters/contract.js'
@@ -90,7 +92,6 @@ export { StationService, checkPayload } from './services/stations.js'
 export { validateStationPayload, emptyPayload } from '../shared/station-payload.js'
 export { diffParagraphs, chooseSegment } from '../shared/station-diff.js'
 export { runDesignChat, shouldPlan } from './conversation/model-chat.js'
-export { createAgentRuntime } from './conversation/agent-bridge.js'
 export { PRESET_ID, PRESET_TOOLS, PRESET_FILE, presetDefinition, presetOrder, readPresetRows, toolSurface, assertToolSurface, ensurePreset, DEFAULT_PRESET_ORDER } from './conversation/preset.js'
 export { readModelProviders } from './conversation/model-catalog.js'
 export { DEFAULT_SETTINGS, normalizeSettings, cloneSettings } from '../shared/settings.js'
@@ -160,13 +161,7 @@ export function createDataApp(
     },
   }
   // Agent 桥：宿主没有 `agents` 时返回 undefined，对话层自动退回裸模型（旧行为不变）。
-  const agent = createAgentRuntime({
-    agents: host.get('agents') as AgentFactoryLike | undefined,
-    presets: host.get('agentPresets') as PresetRegistryLike | undefined,
-    cwd: dataDir,
-    model: model.selection,
-  })
-  const chat = new ChatService({ dataDir, model, host, ...(agent === undefined ? {} : { agent }) })
+  const chat = new ChatService({ dataDir, model, host })
   // 对话工作台的宿主依赖：失败/缺席都在 rea-mount 里降级，不阻断设计域路由。
   const reaDeps = createReaDeps({
     dataDir,
@@ -185,6 +180,7 @@ export function createDataApp(
   const annotations = new AnnotationService(dataDir)
   const canvas = new CanvasStore(dataDir)
   const settings = new SettingsStore(dataDir)
+ const media = new MediaService(settings, dataDir)
   return createApp({
     status,
     onError: error => metrics.recordError(typeof (error as { code?: unknown }).code === 'string' ? String((error as { code?: unknown }).code) : 'INTERNAL'),
@@ -199,6 +195,7 @@ export function createDataApp(
       registerPageAssetRoutes(instance, dataDir)
       registerCanvasRoutes(instance, canvas)
       registerSettingsRoutes(instance, settings)
+  registerMediaRoutes(instance, media)
       registerEngineRoutes(instance, { pptStyles: () => ppt.styles(), webSkills: () => inspectWebSkills() })
       registerMaintenanceRoutes(instance, dataDir, metrics)
       mountReaRoutes(instance, reaDeps)

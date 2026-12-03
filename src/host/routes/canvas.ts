@@ -13,6 +13,7 @@ import type { Hono } from 'hono'
 
 import { API_PREFIX, PROJECT_ID_PATTERN } from '../../shared/contract.js'
 import { jsonError, jsonOk, methodNotAllowed } from '../http.js'
+import { guardMethod } from './guard.js'
 import type { CanvasStore } from '../services/canvas-store.js'
 
 const BASE = `${API_PREFIX}/canvas`
@@ -86,5 +87,5 @@ export function registerCanvasRoutes(app: Hono, store: CanvasStore): void {
     return jsonOk(await store.save(context.req.param('id'), body))
   })
 
-  app.all(`${BASE}/*`, () => methodNotAllowed('GET, PUT'))
+  guardMethod(app, `${BASE}/*`, 'GET, PUT')
 }

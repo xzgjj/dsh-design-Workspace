@@ -5,16 +5,20 @@
  * 全屏页给三栏各自的空间，也方便后续加"技能/样式/导出队列"这些长列表。
  *
  * 三个分栏从左到右：
- * 1. 设置：模型、引擎、外观、工作区、版本、清空对话；
+ * 1. 设置：模型、队列、外观、版本（引擎/MCP 行已删除，不再暴露无关能力）；
  * 2. 设计：网页默认风格、PPT 默认主题、密度、动效偏好，以及两层 skill 的中文说明；
- * 3. 模型助手：preset id、恰好四类工具、当前模型、取消策略、无 MCP 的硬结论。
+ * 3. 模型助手：preset id、四类工具、当前模型、取消策略，以及生图接入面板。
+ *
+ * 结构：数据加载在 `useSettingsData`，三个分栏各有一个纯渲染函数，
+ * SettingsPage 只负责装配——避免一个组件同时管请求、状态和排版。
  */
 
-import type { StatusView } from '../../shared/contract.js'
 import { DENSITY_LABELS, readPrefs, writePrefs, type DesignPrefs } from '../design-prefs.js'
 import type { PanelStore, PanelSnapshot } from '../store.js'
 import type { FetchLike, ReactApi, Translate } from '../types.js'
 import { prefersReduced } from '../motion.js'
+import type { SkillView } from '../../shared/skill.js'
+import { createImagePanel } from './image-panel.js'
 
 export type SettingsTab = 'general' | 'design' | 'agent'
 
@@ -31,13 +35,7 @@ interface AgentInfoView {
   model: string | null
 }
 
-interface SkillView {
-  name: string
-  layer: 'knowledge' | 'render'
-  label: string
-  purpose: string
-  detected: boolean
-}
+
 
 const API = '/des-design/api'
 
@@ -62,10 +60,150 @@ function section(React: ReactApi, title: string, children: unknown[]): unknown {
   )
 }
 
+function modelText(t: Translate, snapshot: PanelSnapshot): string {
+  const model = snapshot.status?.model.current
+  return model === null || model === undefined ? t('settings.model.none') : `${model.provider} · ${model.model}`
+}
+
+/** 只取 JSON 的 data；`ok !== true` 时给 null，由调用方按"未接通"渲染。 */
+async function fetchData<T>(fetchImpl: FetchLike, path: string): Promise<T | null> {
+  const response = await fetchImpl(`${API}${path}`, { cache: 'no-store' })
+  if (!response.ok) return null
+  const body = (await response.json()) as { ok?: boolean; data?: T } | null
+  return body?.ok === true && body.data !== undefined ? body.data : null
+}
+
+function renderNav(React: ReactApi, t: Translate, tab: SettingsTab, store: PanelStore): unknown {
+  return React.createElement('nav', { className: 'dsd-set2-tabs', role: 'tablist' },
+    ...TABS.map(item => React.createElement('button', {
+      key: item.id,
+      type: 'button',
+      role: 'tab',
+      className: 'dsd-set2-tab',
+      'data-active': String(tab === item.id),
+      'aria-selected': String(tab === item.id),
+      onClick: () => store.setSettingsTab(item.id),
+    }, t(item.labelKey))),
+  )
+}
+
+function renderGeneral(React: ReactApi, t: Translate, snapshot: PanelSnapshot): unknown[] {
+  const queue = snapshot.status?.queue
+  const versions = snapshot.status
+  return [
+    section(React, t('set2.general.model'), [
+      row(React, t('settings.model.current'), modelText(t, snapshot)),
+      row(React, t('set2.general.queue'), `${queue?.running ?? 0} / ${queue?.queued ?? 0}`),
+    ]),
+    section(React, t('settings.appearance.title'), [
+      row(React, t('settings.appearance.theme'), t('settings.appearance.themeValue')),
+      row(React, t('settings.appearance.motion'), prefersReduced() ? t('settings.appearance.reduced') : t('settings.appearance.full')),
+    ]),
+    section(React, t('settings.version.title'), [
+      row(React, 'package', versions?.packageVersion ?? '—'),
+      row(React, 'contract', String(versions?.contractVersion ?? '—')),
+      row(React, 'adapter', String(versions?.adapterVersion ?? '—')),
+    ]),
+  ]
+}
+
+/** 取事件里的字符串；形状不确定时退回给定默认。 */
+function pick(event: Record<string, unknown>, fallback: string): string {
+  return String((event.target as { value?: string } | undefined)?.value ?? fallback)
+}
+
+function fieldOf(React: ReactApi, label: string, control: unknown, key: string): unknown {
+  return React.createElement('label', { className: 'dsd-set2-field', key }, React.createElement('span', null, label), control)
+}
+
+function optionSelect(React: ReactApi, value: string, onChange: (value: string) => void, options: Array<[string, string]>, key?: string): unknown {
+  return React.createElement('select', {
+    className: 'dsd-new-input',
+    key,
+    value,
+    onChange: (event: Record<string, unknown>) => onChange(pick(event, value)),
+  }, ...options.map(([id, label]) => React.createElement('option', { key: id, value: id }, label)))
+}
+
+function renderDesign(React: ReactApi, t: Translate, prefs: DesignPrefs, saved: boolean, skills: SkillView[], patch: (value: Partial<DesignPrefs>) => void): unknown[] {
+  const skillRows = skills.length === 0
+    ? [React.createElement('p', { className: 'dsd-set2-note' }, t('set2.design.skills.empty'))]
+    : skills.map(item => React.createElement('div', { className: 'dsd-set2-skill', key: item.name, 'data-on': String(item.detected) },
+        React.createElement('span', { className: 'dsd-set2-skill-name' }, item.name),
+        React.createElement('span', { className: 'dsd-set2-skill-label' }, `${item.label} · ${item.layer === 'knowledge' ? t('set2.design.knowledge') : t('set2.design.render')}`),
+        React.createElement('span', { className: 'dsd-set2-skill-purpose' }, item.purpose),
+        React.createElement('span', { className: 'dsd-set2-skill-state' }, item.detected ? t('set2.detected') : t('set2.missing')),
+      ))
+  return [
+    section(React, t('set2.design.defaults'), [
+      fieldOf(React, t('set2.design.pageStyle'), optionSelect(React, prefs.pageStyle, value => patch({ pageStyle: value }), [['editorial', '编辑部 · 黑白纸感'], ['swiss', '瑞士 · 网格克制'], ['soft', '暖白 · 产品叙事']]), 'pageStyle'),
+      fieldOf(React, t('set2.design.pptTheme'), React.createElement('input', {
+        className: 'dsd-new-input',
+        value: prefs.pptTheme,
+        onChange: (event: Record<string, unknown>) => patch({ pptTheme: pick(event, '') }),
+      }), 'pptTheme'),
+      fieldOf(React, t('set2.design.density'), optionSelect(React, prefs.density, value => patch({ density: value as DesignPrefs['density'] }), [['airy', DENSITY_LABELS.airy], ['balanced', DENSITY_LABELS.balanced], ['compact', DENSITY_LABELS.compact]]), 'density'),
+      fieldOf(React, t('set2.design.motion'), optionSelect(React, prefs.motion, value => patch({ motion: value as DesignPrefs['motion'] }), [['full', t('settings.appearance.full')], ['reduced', t('settings.appearance.reduced')]]), 'motion'),
+      row(React, t('set2.design.saved'), saved ? t('set2.design.saved.ok') : t('set2.design.saved.local'), saved ? 'ok' : 'warn'),
+    ]),
+    section(React, t('set2.design.skills'), skillRows),
+  ]
+}
+
+function toolRows(React: ReactApi, t: Translate, info: AgentInfoView | null): unknown[] {
+  if (info === null) return [React.createElement('p', { className: 'dsd-set2-note' }, t('set2.agent.tools.empty'))]
+  const tools = info.tools ?? []
+  if (tools.length === 0) return [React.createElement('p', { className: 'dsd-set2-note' }, t('set2.agent.tools.empty'))]
+  return tools.map(tool => React.createElement('div', { className: 'dsd-set2-tool', key: tool.id },
+    React.createElement('span', { className: 'dsd-set2-tool-family' }, FAMILY_LABEL[tool.family] ?? tool.family),
+    React.createElement('span', { className: 'dsd-set2-tool-pkg' }, tool.name),
+  ))
+}
+
+function renderAgent(React: ReactApi, t: Translate, info: AgentInfoView | null, snapshot: PanelSnapshot, ImagePanel: unknown): unknown[] {
+  const count = info === null ? '—' : String(info.tools?.length ?? 0)
+  const countTone = info !== null && info.tools?.length === 4 ? 'ok' : 'warn'
+  return [
+    section(React, t('set2.agent.preset'), [
+      row(React, t('set2.agent.preset'), info?.preset ?? 'des-design'),
+      row(React, t('set2.agent.model'), info?.model ?? modelText(t, snapshot)),
+      row(React, t('set2.agent.toolcount'), count, countTone),
+    ]),
+    section(React, t('set2.agent.tools'), toolRows(React, t, info)),
+    section(React, t('set2.agent.cancel'), [
+      row(React, t('set2.agent.cancel.rule'), t('set2.agent.cancel.value')),
+      row(React, t('set2.agent.cancel.watchdog'), t('set2.agent.cancel.watchdog.value')),
+    ]),
+    section(React, t('set2.image.title'), [
+      React.createElement('p', { className: 'dsd-set2-note' }, t('set2.image.lede')),
+      React.createElement(ImagePanel, null),
+    ]),
+  ]
+}
+
+/** 打开设置页时并行探测 agent 信息与技能清单；失败静默，按"未接通"展示。 */
+function useSettingsProbe(React: ReactApi, fetchImpl: FetchLike, open: boolean, apply: (info: AgentInfoView | null, skills: SkillView[] | null) => void): void {
+  React.useEffect(() => {
+    if (!open) return undefined
+    let alive = true
+    void fetchData<AgentInfoView>(fetchImpl, '/agent/info')
+      .then(data => { if (alive) apply(data, null) })
+      .catch(() => { /* 探测失败按"未接通"展示，不伪造能力清单 */ })
+    void fetchData<{ web?: SkillView[] }>(fetchImpl, '/engine/skills')
+      .then(data => { if (alive) apply(null, data?.web ?? null) })
+      .catch(() => { /* 同上 */ })
+    return () => { alive = false }
+  }, [open])
+}
+
+function tabOf(snapshot: PanelSnapshot): SettingsTab {
+  return snapshot.settingsTab ?? 'general'
+}
+
 /**
  * 创建设置页组件。
  *
- * @param deps - React、翻译、状态仓、对话客户端与可注入 fetch。
+ * @param deps - React、翻译、状态仓与可注入 fetch。
  */
 export function createSettingsPage(deps: { React: ReactApi; t: Translate; store: PanelStore; fetchImpl?: FetchLike }) {
   return function SettingsPage(): unknown {
@@ -77,159 +215,33 @@ export function createSettingsPage(deps: { React: ReactApi; t: Translate; store:
     const [saved, setSaved] = React.useState(true)
     const fetchImpl = deps.fetchImpl ?? (globalThis.fetch as unknown as FetchLike)
 
-    React.useEffect(() => {
-      if (!snapshot.settingsOpen) return undefined
-      let alive = true
-      void fetchImpl(`${API}/agent/info`, { cache: 'no-store' })
-        .then(response => (response.ok ? response.json() : null))
-        .then((raw: unknown) => {
-          const body = raw as { ok?: boolean; data?: AgentInfoView } | null
-          if (alive && body?.ok === true && body.data !== undefined) setInfo(body.data)
-        })
-        .catch(() => {
-          // 读取失败就显示"未接通"，不假装有四类工具。
-        })
-      void fetchImpl(`${API}/engine/skills`, { cache: 'no-store' })
-        .then(response => (response.ok ? response.json() : null))
-        .then((raw: unknown) => {
-          const body = raw as { ok?: boolean; data?: { web?: SkillView[] } } | null
-          if (alive && body?.ok === true && body.data?.web !== undefined) setSkills(body.data.web)
-        })
-        .catch(() => {
-          // 同上：探测失败按"未接线"展示。
-        })
-      return () => { alive = false }
-    }, [snapshot.settingsOpen])
+    useSettingsProbe(React, fetchImpl, snapshot.settingsOpen, (next, nextSkills) => {
+      if (next !== null) setInfo(next)
+      if (nextSkills !== null) setSkills(nextSkills)
+    })
 
-    const close = (): void => store.setSettings(false)
     const patchPrefs = (value: Partial<DesignPrefs>): void => {
       const next = { ...prefs, ...value }
       setPrefs(next)
       setSaved(writePrefs(next))
     }
-    const tab = snapshot.settingsTab ?? 'general'
+    const tab = tabOf(snapshot)
     const el = React.createElement
-
-    const nav = el('nav', { className: 'dsd-set2-tabs', role: 'tablist' },
-      ...TABS.map(item => el('button', {
-        key: item.id,
-        type: 'button',
-        role: 'tab',
-        className: 'dsd-set2-tab',
-        'data-active': String(tab === item.id),
-        'aria-selected': String(tab === item.id),
-        onClick: () => store.setSettingsTab(item.id),
-      }, t(item.labelKey))),
-    )
-
-    const general = [
-      section(React, t('set2.general.model'), [
-        row(React, t('settings.model.current'), modelText(deps.t, snapshot)),
-        row(React, t('settings.model.engine'), snapshot.status?.engine.ok === true ? t('settings.on') : t('settings.off'), snapshot.status?.engine.ok === true ? 'ok' : 'warn'),
-        row(React, t('set2.general.queue'), `${snapshot.status?.queue.running ?? 0} / ${snapshot.status?.queue.queued ?? 0}`),
-      ]),
-      section(React, t('settings.appearance.title'), [
-        row(React, t('settings.appearance.theme'), t('settings.appearance.themeValue')),
-        row(React, t('settings.appearance.motion'), prefersReduced() ? t('settings.appearance.reduced') : t('settings.appearance.full')),
-      ]),
-      section(React, t('settings.version.title'), [
-        row(React, 'package', snapshot.status?.packageVersion ?? '—'),
-        row(React, 'contract', String(snapshot.status?.contractVersion ?? '—')),
-        row(React, 'adapter', String(snapshot.status?.adapterVersion ?? '—')),
-      ]),
-    ]
-
-    const design = [
-      section(React, t('set2.design.defaults'), [
-        el('label', { className: 'dsd-set2-field', key: 'pageStyle' },
-          el('span', null, t('set2.design.pageStyle')),
-          el('select', {
-            className: 'dsd-new-input',
-            value: prefs.pageStyle,
-            onChange: (event: Record<string, unknown>) => patchPrefs({ pageStyle: String((event.target as { value?: string } | undefined)?.value ?? prefs.pageStyle) }),
-          },
-          el('option', { value: 'editorial' }, '编辑部 · 黑白纸感'),
-          el('option', { value: 'swiss' }, '瑞士 · 网格克制'),
-          el('option', { value: 'soft' }, '暖白 · 产品叙事'),
-          ),
-        ),
-        el('label', { className: 'dsd-set2-field', key: 'pptTheme' },
-          el('span', null, t('set2.design.pptTheme')),
-          el('input', {
-            className: 'dsd-new-input',
-            value: prefs.pptTheme,
-            onChange: (event: Record<string, unknown>) => patchPrefs({ pptTheme: String((event.target as { value?: string } | undefined)?.value ?? '') }),
-          }),
-        ),
-        el('label', { className: 'dsd-set2-field', key: 'density' },
-          el('span', null, t('set2.design.density')),
-          el('select', {
-            className: 'dsd-new-input',
-            value: prefs.density,
-            onChange: (event: Record<string, unknown>) => patchPrefs({ density: String((event.target as { value?: string } | undefined)?.value ?? 'balanced') as DesignPrefs['density'] }),
-          },
-          el('option', { value: 'airy' }, DENSITY_LABELS.airy),
-          el('option', { value: 'balanced' }, DENSITY_LABELS.balanced),
-          el('option', { value: 'compact' }, DENSITY_LABELS.compact),
-          ),
-        ),
-        el('label', { className: 'dsd-set2-field', key: 'motion' },
-          el('span', null, t('set2.design.motion')),
-          el('select', {
-            className: 'dsd-new-input',
-            value: prefs.motion,
-            onChange: (event: Record<string, unknown>) => patchPrefs({ motion: String((event.target as { value?: string } | undefined)?.value ?? 'full') as DesignPrefs['motion'] }),
-          },
-          el('option', { value: 'full' }, t('settings.appearance.full')),
-          el('option', { value: 'reduced' }, t('settings.appearance.reduced')),
-          ),
-        ),
-        row(React, t('set2.design.saved'), saved ? t('set2.design.saved.ok') : t('set2.design.saved.local'), saved ? 'ok' : 'warn'),
-      ]),
-      section(React, t('set2.design.skills'), skills.length === 0
-        ? [el('p', { className: 'dsd-set2-note' }, t('set2.design.skills.empty'))]
-        : skills.map(item => el('div', { className: 'dsd-set2-skill', key: item.name, 'data-on': String(item.detected) },
-            el('span', { className: 'dsd-set2-skill-name' }, item.name),
-            el('span', { className: 'dsd-set2-skill-label' }, `${item.label} · ${item.layer === 'knowledge' ? t('set2.design.knowledge') : t('set2.design.render')}`),
-            el('span', { className: 'dsd-set2-skill-purpose' }, item.purpose),
-            el('span', { className: 'dsd-set2-skill-state' }, item.detected ? t('set2.detected') : t('set2.missing')),
-          ))),
-    ]
-
-    const agent = [
-      section(React, t('set2.agent.preset'), [
-        row(React, t('set2.agent.preset'), info?.preset ?? 'des-design'),
-        row(React, t('set2.agent.model'), info?.model ?? modelText(deps.t, snapshot)),
-        row(React, t('set2.agent.toolcount'), info === null ? '—' : String(info.tools?.length ?? 0), info?.tools?.length === 4 ? 'ok' : 'warn'),
-        row(React, t('set2.agent.mcp'), t('set2.agent.mcp.none'), 'ok'),
-      ]),
-      section(React, t('set2.agent.tools'), info === null || (info.tools?.length ?? 0) === 0
-        ? [el('p', { className: 'dsd-set2-note' }, t('set2.agent.tools.empty'))]
-        : (info.tools ?? []).map(tool => el('div', { className: 'dsd-set2-tool', key: tool.id },
-            el('span', { className: 'dsd-set2-tool-family' }, FAMILY_LABEL[tool.family] ?? tool.family),
-            el('span', { className: 'dsd-set2-tool-pkg' }, tool.name),
-          ))),
-      section(React, t('set2.agent.cancel'), [
-        row(React, t('set2.agent.cancel.rule'), t('set2.agent.cancel.value')),
-        row(React, t('set2.agent.cancel.watchdog'), t('set2.agent.cancel.watchdog.value')),
-      ]),
-    ]
-
-    const body = tab === 'general' ? general : tab === 'design' ? design : agent
+    const ImagePanel = createImagePanel({ React, t, fetchImpl })
+    const body = tab === 'general'
+      ? renderGeneral(React, t, snapshot)
+      : tab === 'design'
+        ? renderDesign(React, t, prefs, saved, skills, patchPrefs)
+        : renderAgent(React, t, info, snapshot, ImagePanel)
 
     return el('div', { className: 'dsd-set2', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dsd-set2-title' },
       el('header', { className: 'dsd-set2-head' },
-        el('button', { type: 'button', className: 'dsd-icon-btn', onClick: close, 'aria-label': t('settings.close') }, '←'),
+        el('button', { type: 'button', className: 'dsd-icon-btn', onClick: () => store.setSettings(false), 'aria-label': t('settings.close') }, '←'),
         el('h2', { id: 'dsd-set2-title' }, t('top.settings')),
-        el('span', { className: 'dsd-set2-model' }, modelText(deps.t, snapshot)),
+        el('span', { className: 'dsd-set2-model' }, modelText(t, snapshot)),
       ),
-      nav,
+      renderNav(React, t, tab, store),
       el('div', { className: 'dsd-set2-body', 'data-tab': tab }, ...body),
     )
   }
-}
-
-function modelText(t: Translate, snapshot: PanelSnapshot): string {
-  const model = snapshot.status?.model.current
-  return model === null || model === undefined ? t('settings.model.none') : `${model.provider} · ${model.model}`
 }

@@ -49,8 +49,18 @@ await build({
 // 客户端里可单测的纯逻辑单独出 Node ESM，测试不必启动 IIFE bundle。
 await build({
   ...shared,
-  entryPoints: ['src/client/conversation/prefix.ts'],
-  outfile: 'lib/conversation-prefix.js',
+  entryPoints: ['src/client/conversation/sse.ts'],
+  outfile: 'lib/conversation-sse.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})
+
+// 视图契约同样是纯逻辑：宿主字段怎么归一，值得单独锁测试。
+await build({
+  ...shared,
+  entryPoints: ['src/shared/chat-view.ts'],
+  outfile: 'lib/conversation-view-contract.js',
   platform: 'node',
   format: 'esm',
   target: 'node22',
@@ -60,6 +70,16 @@ await build({
   ...shared,
   entryPoints: ['src/client/web/register.ts'],
   outfile: 'lib/web-preview.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})
+
+// 生图面板的载荷语义（密钥空串不改）是纯函数，单独出 Node ESM 便于单测。
+await build({
+  ...shared,
+  entryPoints: ['src/client/settings/image-panel.ts'],
+  outfile: 'lib/settings-image-panel.js',
   platform: 'node',
   format: 'esm',
   target: 'node22',

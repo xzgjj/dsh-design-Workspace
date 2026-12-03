@@ -9,19 +9,9 @@
  */
 
 import { randomUUID } from 'node:crypto'
+import type { ExportJobState, ExportJobView } from '../../shared/jobs.js'
 
-export type ExportJobState = 'queued' | 'running' | 'done' | 'failed' | 'canceled'
-
-export interface ExportJobView {
-  id: string
-  projectId: string
-  state: ExportJobState
-  enqueuedAt: number
-  startedAt: number | null
-  endedAt: number | null
-  result: unknown
-  error: string | null
-}
+export type { ExportJobState, ExportJobView } from '../../shared/jobs.js'
 
 interface ExportJob extends ExportJobView {
   controller?: AbortController
@@ -49,13 +39,46 @@ function viewOf(job: ExportJob): ExportJobView {
   }
 }
 
+/** 真正执行导出的函数；抛错即任务 failed。 */
+type RunExport = (projectId: string, signal: AbortSignal) => Promise<unknown>
+
+/** 把一个排队任务推进到 running 并跑完；`done` 负责归还并发额度。 */
+function runJob(job: ExportJob, run: RunExport, done: () => void): void {
+  const controller = new AbortController()
+  job.controller = controller
+  job.state = 'running'
+  job.startedAt = Date.now()
+  void (async () => {
+    try {
+      job.result = await run(job.projectId, controller.signal)
+      job.state = controller.signal.aborted ? 'canceled' : 'done'
+      job.error = controller.signal.aborted ? '已取消' : null
+    } catch (error) {
+      job.state = controller.signal.aborted ? 'canceled' : 'failed'
+      job.error = error instanceof Error ? error.message : String(error)
+    } finally {
+      job.endedAt = Date.now()
+      done()
+    }
+  })()
+}
+
+/** 取消排队中的任务：移出等待队列并给终态。 */
+function dropQueued(job: ExportJob, waiting: string[]): void {
+  job.state = 'canceled'
+  job.endedAt = Date.now()
+  job.error = '排队中已取消'
+  const index = waiting.indexOf(job.id)
+  if (index >= 0) waiting.splice(index, 1)
+}
+
 /**
  * 建队列。
  *
  * @param run - 真正执行导出的函数；抛错即任务 failed。
  * @param concurrency - 并发上限，默认 1。
  */
-export function createExportQueue(run: (projectId: string, signal: AbortSignal) => Promise<unknown>, concurrency = 1): ExportQueue {
+export function createExportQueue(run: RunExport, concurrency = 1): ExportQueue {
   const jobs = new Map<string, ExportJob>()
   const waiting: string[] = []
   let active = 0
@@ -65,25 +88,11 @@ export function createExportQueue(run: (projectId: string, signal: AbortSignal) 
       const id = waiting.shift() as string
       const job = jobs.get(id)
       if (job === undefined || job.state !== 'queued') continue
-      const controller = new AbortController()
-      job.controller = controller
-      job.state = 'running'
-      job.startedAt = Date.now()
       active += 1
-      void (async () => {
-        try {
-          job.result = await run(job.projectId, controller.signal)
-          job.state = controller.signal.aborted ? 'canceled' : 'done'
-          job.error = controller.signal.aborted ? '已取消' : null
-        } catch (error) {
-          job.state = controller.signal.aborted ? 'canceled' : 'failed'
-          job.error = error instanceof Error ? error.message : String(error)
-        } finally {
-          job.endedAt = Date.now()
-          active -= 1
-          pump()
-        }
-      })()
+      runJob(job, run, () => {
+        active -= 1
+        pump()
+      })
     }
   }
 
@@ -115,18 +124,12 @@ export function createExportQueue(run: (projectId: string, signal: AbortSignal) 
       const job = jobs.get(id)
       if (job === undefined) return false
       if (job.state === 'queued') {
-        job.state = 'canceled'
-        job.endedAt = Date.now()
-        job.error = '排队中已取消'
-        const index = waiting.indexOf(id)
-        if (index >= 0) waiting.splice(index, 1)
+        dropQueued(job, waiting)
         return true
       }
-      if (job.state === 'running') {
-        job.controller?.abort()
-        return true
-      }
-      return false
+      if (job.state !== 'running') return false
+      job.controller?.abort()
+      return true
     },
     async idle() {
       while (active > 0 || waiting.length > 0) await new Promise(done => setTimeout(done, 10))

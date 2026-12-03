@@ -17,29 +17,12 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import { buildPageHtml, auditPage, PAGE_STYLES, resolvePageStyle } from '../../shared/web-page.js'
-import type {
-  CheckOutcome,
-  EngineAdapter,
-  EngineCapabilities,
-  EngineProbeView,
-  ExportOutcome,
-  GenerateInput,
-  GenerateOutcome,
-  PreviewInput,
-  PreviewOutcome,
-  StyleCatalog,
-} from './contract.js'
+import { buildPageHtml, auditPage, PAGE_STYLES } from '../../shared/web-page.js'
+import type { SkillView } from '../../shared/skill.js'
+import type { CheckOutcome, EngineAdapter, EngineCapabilities, EngineProbeView, ExportOutcome, GenerateInput, GenerateOutcome, PreviewInput, PreviewOutcome, StyleCatalog } from './contract.js'
 
-/** 一层 skill 的说明书：设置页"设计"分栏按这张表渲染中文说明。 */
-export interface WebSkillRow {
-  name: string
-  layer: 'knowledge' | 'render'
-  label: string
-  purpose: string
-  /** 运行时探测结果；false 时界面标灰并给出替代路径。 */
-  detected: boolean
-}
+/** 一层 skill 的说明书：与设置页共用 `SkillView`，这里只是本适配器的别名。 */
+export type WebSkillRow = SkillView
 
 /** 知识层与渲染层的固定清单（顺序即编排顺序）。 */
 const WEB_SKILLS: ReadonlyArray<Omit<WebSkillRow, 'detected'>> = [
@@ -277,10 +260,3 @@ export function createWebEngine(options: WebEngineOptions = {}): EngineAdapter {
     styles,
   }
 }
-
-/** 供设置页展示的一套 token（按当前风格）。 */
-export function pageStyleTokens(styleId: string): Record<string, string> {
-  return { ...resolvePageStyle(styleId).tokens, measure: String(resolvePageStyle(styleId).measure) }
-}
-
-export { WEB_SKILLS }

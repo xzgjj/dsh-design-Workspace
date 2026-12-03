@@ -5,7 +5,7 @@
  * 问不到就只显示 provider 本身，**不**让整个模型选择器报废。
  */
 
-import type { ModelProviderView } from '../../vendor/rea/shared/contract.js'
+import type { ModelProviderView } from '../host-seam.js'
 
 /** 宿主 `llm` 服务里本插件用到的两面；缺一个就降级。 */
 export interface LlmCatalogLike {

@@ -12,6 +12,7 @@ import type { Hono } from 'hono'
 
 import { API_PREFIX } from '../../shared/contract.js'
 import { jsonOk, methodNotAllowed } from '../http.js'
+import { guardMethod } from './guard.js'
 import type { AnnotationService } from '../services/annotations.js'
 
 const BASE = `${API_PREFIX}/annotations`
@@ -55,5 +56,5 @@ export function registerAnnotationRoutes(app: Hono, service: AnnotationService):
   )
  })
 
- app.all(BASE, () => methodNotAllowed('GET, POST, PATCH, DELETE'))
+ guardMethod(app, BASE, 'GET, POST, PATCH, DELETE')
 }

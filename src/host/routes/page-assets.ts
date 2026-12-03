@@ -15,7 +15,7 @@ import type { Hono } from 'hono'
 
 import { API_PREFIX, PROJECT_ID_PATTERN } from '../../shared/contract.js'
 import { DesDesignError } from '../errors.js'
-import { methodNotAllowed } from '../http.js'
+import { guardMethod } from './guard.js'
 import { projectPath } from '../storage/paths.js'
 
 const BASE = `${API_PREFIX}/projects`
@@ -49,5 +49,5 @@ export function registerPageAssetRoutes(app: Hono, dataDir: string): void {
   })
  })
 
- app.all(`${BASE}/:id/page/:file`, () => methodNotAllowed('GET, HEAD'))
+ guardMethod(app, `${BASE}/:id/page/:file`, 'GET, HEAD')
 }

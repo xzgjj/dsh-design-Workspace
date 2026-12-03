@@ -10,6 +10,7 @@ import { findPage, PAGES } from './nav.js'
 import { createStage } from './stage.js'
 import type { PptClient } from './ppt/client.js'
 import type { StationClient } from './station/client.js'
+import type { ChatClient } from './conversation/chat-client.js'
 import { createWorks } from './works.js'
 import { renderIcon } from './icons.js'
 import { installShortcuts } from './shortcuts.js'
@@ -20,16 +21,11 @@ import type { PanelSnapshot, PanelStore } from './store.js'
 import type { ReactApi } from './types.js'
 import type { Translate } from './types.js'
 import type { ClientContext, FetchLike } from './types.js'
+import type { WorkbenchDeps } from './deps.js'
 
-export interface PanelDeps {
- React: ReactApi
- t: Translate
- store: PanelStore
- ppt: PptClient
- station: StationClient
+export interface PanelDeps extends WorkbenchDeps {
  fetchImpl?: FetchLike
  document?: Document
- openPreview?: (request: { projectId: string; page?: string; title?: string }) => boolean
 }
 
 function el(deps: PanelDeps, tag: unknown, props?: Record<string, unknown> | null, ...children: unknown[]): unknown {
@@ -218,44 +214,70 @@ function bindScrollMemory(doc: Document | undefined, pageId: string, memory: Map
  *
  * @param deps - React、翻译、状态仓与可选 document。
  */
+/** 订阅 store 并用 tick 触发重渲染；这是面板唯一的"脏标记"。 */
+function usePanelTick(deps: PanelDeps): void {
+ const [, setTick] = deps.React.useState(0)
+ deps.React.useEffect(() => deps.store.subscribe(() => setTick(value => value + 1)), [])
+}
+
+/** 快捷键、chrome 同步、滚动记忆与宽度同步；四者互不依赖，一起在挂载期注册。 */
+function usePanelEffects(deps: PanelDeps, chrome: { pillsReady: boolean; mounted: boolean }, scrollMemory: Map<string, number>): void {
+ const snapshot = deps.store.get()
+ const page = findPage(snapshot.page)
+ deps.React.useEffect(() => {
+   const doc = deps.document ?? globalThis.document
+   return installShortcuts(deps.store, doc)
+ }, [])
+ deps.React.useEffect(() => {
+   syncPanelChrome(deps.document ?? globalThis.document, chrome)
+ }, [snapshot.page, snapshot.tab[snapshot.page]])
+ deps.React.useEffect(() => bindScrollMemory(deps.document ?? globalThis.document, page.id, scrollMemory), [snapshot.page])
+ deps.React.useEffect(() => bindResizeSync(deps.document ?? globalThis.document), [])
+}
+
+/** 外壳骨架：导航 + 顶栏 + 滚动区；离线提示与设置浮层按状态挂载。 */
+function renderPanelFrame(deps: PanelDeps, snapshot: ReturnType<PanelStore['get']>, page: ReturnType<typeof findPage>, content: unknown, Settings: unknown): unknown {
+ return el(
+  deps,
+  'div',
+  { className: 'dsd-root', 'data-state': snapshot.online ? 'online' : 'offline' },
+  el(
+   deps,
+   'div',
+   { className: 'dsd-layout' },
+   renderNav(deps),
+   el(
+    deps,
+    'section',
+    { className: 'dsd-main' },
+    renderTopBar(deps, page),
+    el(
+     deps,
+     'div',
+     { className: 'dsd-scroll', 'data-page': page.id as PageId, 'data-reduced': String(prefersReduced()) },
+     el(deps, 'div', { className: 'dsd-page-enter', key: page.id, 'data-chat': String(page.id === 'home') }, content),
+    ),
+   ),
+  ),
+  snapshot.online ? null : renderOffline(deps),
+  snapshot.settingsOpen ? deps.React.createElement(Settings, null) : null,
+ )
+}
+
 export function createPanel(deps: PanelDeps): unknown {
- const Conversation = createConversationPage({ React: deps.React, t: deps.t, fetchImpl: deps.fetchImpl })
+ const Conversation = createConversationPage({ React: deps.React, t: deps.t, fetchImpl: deps.fetchImpl, ...(deps.chat === undefined ? {} : { chat: deps.chat }) })
  const Works = createWorks(deps)
- const Stage = createStage({ React: deps.React, t: deps.t, store: deps.store, ppt: deps.ppt, station: deps.station, ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }) })
+ const Stage = createStage({ React: deps.React, t: deps.t, store: deps.store, ppt: deps.ppt, station: deps.station, ...(deps.chat === undefined ? {} : { chat: deps.chat }), ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }) })
  const Settings = createSettingsPage({ React: deps.React, t: deps.t, store: deps.store, ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }) })
  const scrollMemory = new Map<string, number>()
  const chrome = { pillsReady: false, mounted: false }
  return function Panel(): unknown {
-  const [, setTick] = deps.React.useState(0)
-  deps.React.useEffect(() => deps.store.subscribe(() => setTick(value => value + 1)), [])
-  deps.React.useEffect(() => {
-   const doc = deps.document ?? globalThis.document
-   return installShortcuts(deps.store, doc)
-  }, [])
-
+  usePanelTick(deps)
+  usePanelEffects(deps, chrome, scrollMemory)
   const snapshot = deps.store.get()
   const page = findPage(snapshot.page)
-  deps.React.useEffect(() => {
-   syncPanelChrome(deps.document ?? globalThis.document, chrome)
-  }, [snapshot.page, snapshot.tab[snapshot.page]])
-  deps.React.useEffect(() => bindScrollMemory(deps.document ?? globalThis.document, page.id, scrollMemory), [snapshot.page])
-  deps.React.useEffect(() => bindResizeSync(deps.document ?? globalThis.document), [])
-
   const content = renderPage(deps, page, Conversation, Works, Stage)
-  const body = el(
-   deps,
-   'div',
-   { className: 'dsd-scroll', 'data-page': page.id as PageId, 'data-reduced': String(prefersReduced()) },
-   el(deps, 'div', { className: 'dsd-page-enter', key: page.id, 'data-chat': String(page.id === 'home') }, content),
-  )
-  return el(
-   deps,
-   'div',
-   { className: 'dsd-root', 'data-state': snapshot.online ? 'online' : 'offline' },
-   el(deps, 'div', { className: 'dsd-layout' }, renderNav(deps), el(deps, 'section', { className: 'dsd-main' }, renderTopBar(deps, page), body)),
-   snapshot.online ? null : renderOffline(deps),
-   deps.store.get().settingsOpen ? deps.React.createElement(Settings, null) : null,
-  )
+  return renderPanelFrame(deps, snapshot, page, content, Settings)
  }
 }
 

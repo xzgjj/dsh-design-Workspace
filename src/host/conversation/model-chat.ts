@@ -8,8 +8,9 @@
  */
 
 import type { ChatRequest, PlanView, TurnStats } from '../../shared/chat-contract.js'
-import type { Op, ProjectKind } from '../../shared/contract.js'
+import type { Op } from '../../shared/contract.js'
 import { validateOps } from '../../shared/ops-validate.js'
+import { clipText as clip, kindOfPlan as planKind, outlineOfPlan as planOutline } from '../../shared/plan-fields.js'
 import { DesDesignError } from '../errors.js'
 
 export interface LlmChunk {
@@ -77,9 +78,6 @@ export function shouldPlan(message: string): boolean {
   return PLAN_VERB.test(message) && PLAN_OBJECT.test(message)
 }
 
-function clip(value: string, max: number): string {
-  return value.length <= max ? value : `${value.slice(0, max - 1)}…`
-}
 
 function textOr(value: unknown, fallback: string): string {
  return typeof value === 'string' && value.trim() !== '' ? value.trim() : fallback
@@ -141,20 +139,6 @@ function extractJson(text: string): unknown {
   const end = body.lastIndexOf('}')
   if (start < 0 || end <= start) throw new Error('no json')
   return JSON.parse(body.slice(start, end + 1))
-}
-
-const KINDS: readonly ProjectKind[] = ['ppt', 'page', 'card', 'text']
-
-function planKind(value: unknown): ProjectKind {
-  return typeof value === 'string' && KINDS.includes(value as ProjectKind) ? (value as ProjectKind) : 'ppt'
-}
-
-function planOutline(value: unknown): string[] {
-  if (!Array.isArray(value)) return []
-  return value
-    .filter((item): item is string => typeof item === 'string' && item.trim() !== '')
-    .slice(0, 10)
-    .map(item => clip(item.trim(), 24))
 }
 
 function planOps(value: unknown): Op[] {

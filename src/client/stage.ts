@@ -10,53 +10,36 @@ import { findPage, type PageId } from './nav.js'
 import { emptyPayload } from '../shared/station-payload.js'
 import { createPptWorkbench } from './ppt/view.js'
 import { createCanvasWorkbench } from './canvas/view.js'
-import type { PptClient } from './ppt/client.js'
+import type { PptClient, StyleCatalogView } from './ppt/client.js'
 import { createStationWorkbench } from './station/view.js'
 import type { StationClient } from './station/client.js'
 import { readPrefs } from './design-prefs.js'
 import { createNewProjectDialog, type NewProjectRequest } from './new-project.js'
 import { createWorksDrawer } from './works-drawer.js'
+import { ensureInlineComponent } from './conversation/inline-host.js'
+import type { ChatClient } from './conversation/chat-client.js'
 import { screenState } from './states.js'
 import type { PanelStore } from './store.js'
+import type { WorkbenchDeps } from './deps.js'
 import type { ReactApi } from './types.js'
 import type { Translate } from './types.js'
 
-export interface StageDeps {
- React: ReactApi
- t: Translate
- store: PanelStore
- ppt: PptClient
- station: StationClient
- openPreview?: (request: { projectId: string; page?: string; title?: string }) => boolean
-}
+export interface StageDeps extends WorkbenchDeps {}
+
+/** 四个内容工位的统一标识；开始页、模板页与文件页都按它分流。 */
+type WorkKind = 'ppt' | 'page' | 'card' | 'text'
 
 function el(deps: StageDeps, tag: string, props?: Record<string, unknown> | null, ...children: unknown[]): unknown {
  return deps.React.createElement(tag, props ?? null, ...children)
 }
 
-const STATION_TITLE: Record<string, string> = { ppt: '演示文稿', page: '网页', card: '图文卡片', text: '文字工坊' }
-
 /**
- * 把工位里的草稿交给对话页。
+ * 工位里的对话就在工位里完成：不复制草稿、不切回首页。
  *
- * 对话 composer 由 vendor 工作台自己持有，外部无法往里写值；
- * 因此这里只做"复制 + 切页"：用户到对话页直接粘贴即可发送。
- *
- * 剪贴板在非安全上下文或无权限时会拒绝，这时静默跳过——切页本身仍发生，
- * 用户可以手输；不在这里弹错，避免把"环境限制"说成"功能坏了"。
+ * 早期实现用"写剪贴板 + 切首页"把用户赶回对话页，按键看起来能用、
+ * 工作流却是断的（`docs/设计-工作台与工位.md` §3 明确禁止）。
+ * 现在由 `createInlineChat` 在本页完成发送与流式渲染。
  */
-function handoffDraft(deps: StageDeps, text: string): void {
- const clipboard = (globalThis.navigator as { clipboard?: { writeText(value: string): Promise<void> } } | undefined)?.clipboard
- void clipboard?.writeText(text).catch(() => {})
- deps.store.setPage('home')
-}
-
-/** 工位内的发送入口：草稿为空时不动（不切页、不复制空串）。 */
-function handoff(deps: StageDeps, draft: string): void {
- const text = draft.trim()
- if (text === '') return
- handoffDraft(deps, text)
-}
 
 const EXAMPLES: Record<string, string[]> = {
  ppt: ['把上周的评审结论整理成 8 页复盘', '给新品做一份 12 页发布方案', '把这份季报拆成高管汇报版'],
@@ -113,102 +96,249 @@ async function createFrom(deps: StageDeps, request: NewProjectRequest): Promise<
  return created.meta.id
 }
 
-/** 开始页：标题 → 对话框 → 新建/打开 → 示例与最近作品。 */
-function renderStart(deps: StageDeps, page: PageId): unknown {
- const [busy, setBusy] = deps.React.useState(false)
- const [error, setError] = deps.React.useState('')
- const [draft, setDraft] = deps.React.useState('')
- const send = (): void => {
-  handoff(deps, draft)
-  setDraft('')
- }
+/** 空白请求：模板/主题之外的字段都给中性默认，避免弹窗里出现上一份工程的残留。 */
+function blankRequest(kind: WorkKind, title: string): NewProjectRequest {
+ return { kind, title, source: 'blueprint', brief: '', outline: [], themeId: '', blueprintId: '', templateId: '', styleId: '', aspect: kind === 'card' ? '3:4' : '16:9', words: 0, file: null }
+}
+
+/** 模板视图：主题来自引擎目录；蓝图/范本没落地能力就如实说明，不做假按钮。 */
+function renderTemplates(
+ deps: StageDeps,
+ kind: WorkKind,
+ catalog: StyleCatalogView | null,
+ busy: boolean,
+ error: string,
+ onApplyTheme: (themeId: string, name: string) => void,
+): unknown {
+ const themes = catalog?.themes ?? []
+ const note =
+  catalog === null
+   ? deps.t('state.loading.title')
+   : catalog.available
+     ? deps.t('start.templates.note').replace('{themes}', String(themes.length)).replace('{blueprints}', String(catalog.blueprints.length)).replace('{templates}', String(catalog.templates.length))
+     : catalog.reason ?? deps.t('start.templates.unavailable')
+ return el(deps, 'div', { className: 'dsd-page dsd-page-start' },
+  el(deps, 'header', { className: 'dsd-start-head' },
+   el(deps, 'h1', { 'data-dsd-heading': '', tabIndex: -1 }, deps.t('tab.stage.templates')),
+   el(deps, 'p', { className: 'dsd-start-lede' }, note),
+  ),
+  error === '' ? null : el(deps, 'p', { className: 'dsd-error', role: 'alert' }, error),
+  themes.length === 0
+   ? el(deps, 'p', { className: 'dsd-muted' }, deps.t('start.templates.empty'))
+   : el(deps, 'div', { className: 'dsd-theme-grid' },
+      ...themes.map(theme => el(deps, 'button', {
+       key: theme.id,
+       type: 'button',
+       className: 'dsd-theme-card',
+       disabled: busy,
+       onClick: () => onApplyTheme(theme.id, theme.name),
+      },
+      el(deps, 'span', { className: 'dsd-theme-name' }, theme.name),
+      el(deps, 'span', { className: 'dsd-theme-note' }, theme.note ?? theme.id),
+      )),
+     ),
+  el(deps, 'p', { className: 'dsd-muted' }, deps.t('start.templates.caveat')),
+ )
+}
+
+/** 一张工程卡：点开直接进编辑器，不再回首页。 */
+function renderWorkCard(deps: StageDeps, work: ReturnType<PanelStore['get']>['works'][number], page: PageId): unknown {
+ return el(deps, 'button', {
+  key: work.id,
+  type: 'button',
+  className: 'dsd-recent-card',
+  onClick: () => { deps.store.setSelectedProject(work.id); deps.store.setPage(page) },
+ },
+ el(deps, 'span', { className: 'dsd-recent-kind' }, deps.t(`kind.${work.kind}`)),
+ el(deps, 'span', { className: 'dsd-recent-title' }, work.title),
+ el(deps, 'time', { className: 'dsd-recent-time' }, new Date(work.updatedAt).toLocaleDateString()),
+ )
+}
+
+/** 我的文件：本工位已有工程，点开直接进编辑器，不再回首页。 */
+function renderFiles(deps: StageDeps, page: PageId, kind: WorkKind): unknown {
  const snapshot = deps.store.get()
- const prefs = readPrefs()
- const title = STATION_TITLE[page] ?? '未命名作品'
- const kind = page === 'text' || page === 'card' || page === 'page' ? page : 'ppt'
- const recent = snapshot.works.filter(work => work.kind === kind).slice(0, 4)
- const recentState = screenState({ loading: snapshot.worksLoading, hasData: recent.length > 0, error: null })
+ const items = snapshot.works.filter(work => work.kind === kind)
+ const state = screenState({ loading: snapshot.worksLoading, hasData: items.length > 0, error: null })
+ return el(deps, 'div', { className: 'dsd-page dsd-page-start' },
+  el(deps, 'header', { className: 'dsd-start-head' },
+   el(deps, 'h1', { 'data-dsd-heading': '', tabIndex: -1 }, deps.t('tab.stage.files')),
+   el(deps, 'p', { className: 'dsd-start-lede' }, deps.t('start.files.lede')),
+  ),
+  state === 'loading'
+   ? el(deps, 'p', { className: 'dsd-muted' }, deps.t('state.loading.title'))
+   : state === 'empty'
+    ? el(deps, 'p', { className: 'dsd-muted' }, deps.t('start.recent.empty'))
+    : el(deps, 'div', { className: 'dsd-recent-grid' }, ...items.map(work => renderWorkCard(deps, work, page))),
+ )
+}
 
- const openDialog = (): void => deps.store.setNewOpen(true)
- const onCreate = (request: NewProjectRequest): void => {
-  setBusy(true)
-  setError('')
-  void createFrom(deps, request)
-   .then(id => {
-    deps.store.setSelectedProject(id)
-    void deps.store.loadWorks()
-    deps.store.setNewOpen(false)
-   })
-   .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)))
-   .finally(() => setBusy(false))
+/** 开始页的状态与两个创建动作；渲染函数只读它，不再自己持有 setter。 */
+interface StartState {
+ busy: boolean
+ error: string
+ catalog: StyleCatalogView | null
+ onCreate: (request: NewProjectRequest) => void
+ onApplyTheme: (themeId: string, name: string) => void
+ Inline: unknown
+}
+
+/** 开始页两个动作共用的 setter；抽到模块级以后 hook 只剩声明与装配。 */
+interface StartSets {
+ setBusy: (value: boolean) => void
+ setError: (value: string) => void
+}
+
+function failOf(reason: unknown): string {
+ return reason instanceof Error ? reason.message : String(reason)
+}
+
+/** 新建：成功后选中新工程、刷新列表并关掉弹窗；失败把原因留在本页。 */
+function createRequest(deps: StageDeps, request: NewProjectRequest, sets: StartSets): void {
+ sets.setBusy(true)
+ sets.setError('')
+ void createFrom(deps, request)
+  .then(id => {
+   deps.store.setSelectedProject(id)
+   void deps.store.loadWorks()
+   deps.store.setNewOpen(false)
+  })
+  .catch((reason: unknown) => sets.setError(failOf(reason)))
+  .finally(() => sets.setBusy(false))
+}
+
+/** 主题卡：先建一份空白工程，再把主题写成 op（失败时留在工位里显示原因，不回首页）。 */
+function applyThemeRequest(deps: StageDeps, kind: WorkKind, themeId: string, name: string, sets: StartSets): void {
+ sets.setBusy(true)
+ sets.setError('')
+ void createFrom(deps, blankRequest(kind, name))
+  .then(async id => {
+   const project = await deps.ppt.load(id)
+   await deps.ppt.applyOps(id, project.meta.revision, [{ type: 'set-theme', themeId, scope: 'deck' }])
+   deps.store.setSelectedProject(id)
+   void deps.store.loadWorks()
+  })
+  .catch((reason: unknown) => sets.setError(failOf(reason)))
+  .finally(() => sets.setBusy(false))
+}
+
+function useStartState(deps: StageDeps, kind: WorkKind): StartState {
+ const React = deps.React
+ const [busy, setBusy] = React.useState(false)
+ const [error, setError] = React.useState('')
+ const [catalog, setCatalog] = React.useState<StyleCatalogView | null>(null)
+
+ React.useEffect(() => {
+  let alive = true
+  void deps.ppt.styles().then(next => { if (alive) setCatalog(next) }).catch(() => {
+   if (alive) setCatalog({ available: false, themes: [], blueprints: [], templates: [], reason: null })
+  })
+  return () => { alive = false }
+ }, [])
+
+ const sets: StartSets = { setBusy, setError }
+
+ // 组件实例只建一次：每帧新建组件类型会让输入框重挂、丢焦点。
+ const inlineRef = React.useRef<unknown>(null)
+ const Inline = ensureInlineComponent(deps, inlineRef)
+
+ return {
+  busy,
+  error,
+  catalog,
+  onCreate: request => createRequest(deps, request, sets),
+  onApplyTheme: (themeId, name) => applyThemeRequest(deps, kind, themeId, name, sets),
+  Inline,
  }
+}
 
- const Dialog = createNewProjectDialog({ React: deps.React, t: deps.t, kind, prefs, onCreate, onClose: () => deps.store.setNewOpen(false) })
+/** 示例卡：只填草稿，不发送——发不发由用户决定。 */
+function renderExamples(deps: StageDeps, kind: WorkKind): unknown {
+ return el(deps, 'section', { className: 'dsd-start-examples' },
+  el(deps, 'h2', null, deps.t('start.examples.title')),
+  el(deps, 'div', { className: 'dsd-chips' },
+   ...(EXAMPLES[kind] ?? []).map((example, index) => el(deps, 'button', {
+    key: `example-${index}`,
+    type: 'button',
+    className: 'dsd-chip-btn',
+    onClick: () => deps.store.setDraft(example),
+   }, example)),
+  ),
+ )
+}
+
+/** 最近作品：三态文案与"我的文件"共用同一套空态词。 */
+function renderRecent(deps: StageDeps, page: PageId, kind: WorkKind): unknown {
+ const snapshot = deps.store.get()
+ const recent = snapshot.works.filter(work => work.kind === kind).slice(0, 4)
+ const state = screenState({ loading: snapshot.worksLoading, hasData: recent.length > 0, error: null })
+ const body = state === 'loading'
+  ? el(deps, 'p', { className: 'dsd-muted' }, deps.t('state.loading.title'))
+  : state === 'empty'
+   ? el(deps, 'p', { className: 'dsd-muted' }, deps.t('start.recent.empty'))
+   : el(deps, 'div', { className: 'dsd-recent-grid' }, ...recent.map(work => renderWorkCard(deps, work, page)))
+ return el(deps, 'section', { className: 'dsd-start-recent' }, el(deps, 'h2', null, deps.t('start.recent.title')), body)
+}
+
+function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, prefs: ReturnType<typeof readPrefs>, state: StartState): unknown {
+ const Dialog = createNewProjectDialog({ React: deps.React, t: deps.t, kind, prefs, onCreate: state.onCreate, onClose: () => deps.store.setNewOpen(false) })
  const Drawer = createWorksDrawer({ React: deps.React, t: deps.t, store: deps.store })
-
+ const snapshot = deps.store.get()
  return el(deps, 'div', { className: 'dsd-page dsd-page-start' },
   el(deps, 'header', { className: 'dsd-start-head' },
    el(deps, 'h1', { 'data-dsd-heading': '', tabIndex: -1 }, deps.t(findPage(page).labelKey)),
    el(deps, 'p', { className: 'dsd-start-lede' }, deps.t(`start.lede.${kind}`)),
   ),
-  el(deps, 'div', { className: 'dsd-start-composer' },
-   el(deps, 'textarea', {
-    className: 'dsd-composer-input',
-    rows: 3,
-    value: draft,
-    placeholder: deps.t('start.placeholder'),
-    'aria-label': deps.t('start.placeholder'),
-    onChange: (event: Record<string, unknown>) => setDraft(String((event.target as { value?: string } | undefined)?.value ?? '')),
-    onKeyDown: (event: Record<string, unknown>) => {
-     if (event.key === 'Enter' && event.shiftKey !== true) {
-      (event as { preventDefault?: () => void }).preventDefault?.()
-      send()
-     }
-    },
-   }),
-   el(deps, 'div', { className: 'dsd-composer-actions' },
-    el(deps, 'span', { className: 'dsd-composer-hint' }, deps.t('start.composer.hint')),
-    el(deps, 'button', { type: 'button', className: 'dsd-btn dsd-btn-primary', onClick: send, disabled: draft.trim() === '' }, deps.t('start.send')),
-   ),
-  ),
+  state.Inline === null
+   ? el(deps, 'p', { className: 'dsd-muted' }, deps.t('start.composer.offline'))
+   : deps.React.createElement(state.Inline, null),
   el(deps, 'div', { className: 'dsd-start-actions' },
-   el(deps, 'button', { type: 'button', className: 'dsd-btn dsd-btn-primary', onClick: openDialog, disabled: busy }, busy ? deps.t('start.creating') : deps.t('start.new')),
+   el(deps, 'button', { type: 'button', className: 'dsd-btn dsd-btn-primary', onClick: () => deps.store.setNewOpen(true), disabled: state.busy }, state.busy ? deps.t('start.creating') : deps.t('start.new')),
    el(deps, 'button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', onClick: () => deps.store.setWorksOpen(true) }, deps.t('start.open')),
   ),
-  error === '' ? null : el(deps, 'p', { className: 'dsd-error', role: 'alert' }, error),
-  el(deps, 'section', { className: 'dsd-start-examples' },
-   el(deps, 'h2', null, deps.t('start.examples.title')),
-   el(deps, 'div', { className: 'dsd-chips' },
-    ...(EXAMPLES[kind] ?? []).map((example, index) => el(deps, 'button', {
-     key: `example-${index}`,
-     type: 'button',
-     className: 'dsd-chip-btn',
-     onClick: () => { setDraft(example); handoffDraft(deps, example) },
-    }, example)),
-   ),
-  ),
-  el(deps, 'section', { className: 'dsd-start-recent' },
-   el(deps, 'h2', null, deps.t('start.recent.title')),
-   recentState === 'loading'
-    ? el(deps, 'p', { className: 'dsd-muted' }, deps.t('state.loading.title'))
-    : recentState === 'empty'
-     ? el(deps, 'p', { className: 'dsd-muted' }, deps.t('start.recent.empty'))
-     : el(deps, 'div', { className: 'dsd-recent-grid' },
-         ...recent.map(work => el(deps, 'button', {
-          key: work.id,
-          type: 'button',
-          className: 'dsd-recent-card',
-          onClick: () => { deps.store.setSelectedProject(work.id); deps.store.setPage(page) },
-         },
-         el(deps, 'span', { className: 'dsd-recent-kind' }, deps.t(`kind.${work.kind}`)),
-         el(deps, 'span', { className: 'dsd-recent-title' }, work.title),
-         el(deps, 'time', { className: 'dsd-recent-time' }, new Date(work.updatedAt).toLocaleDateString()),
-         )),
-       ),
-  ),
+  state.error === '' ? null : el(deps, 'p', { className: 'dsd-error', role: 'alert' }, state.error),
+  renderExamples(deps, kind),
+  renderRecent(deps, page, kind),
   snapshot.newOpen ? deps.React.createElement(Dialog, null) : null,
   deps.React.createElement(Drawer, null),
  )
+}
+
+/** 开始页：标题 → 工位内对话 → 新建/打开 → 示例与最近。 */
+function renderStart(deps: StageDeps, page: PageId): unknown {
+ const view = deps.store.get().tab[page] ?? 'start'
+ const kind: WorkKind = page === 'page' || page === 'card' || page === 'text' ? page : 'ppt'
+ const prefs = readPrefs()
+ const state = useStartState(deps, kind)
+ if (view === 'templates') return renderTemplates(deps, kind, state.catalog, state.busy, state.error, state.onApplyTheme)
+ if (view === 'files') return renderFiles(deps, page, kind)
+ return renderStartBody(deps, page, kind, prefs, state)
+}
+
+/** 工位页该用哪个工作台；`null` 表示留在开始/模板/文件页。 */
+type WorkbenchKey = 'ppt' | 'page' | 'card' | 'text' | 'canvas'
+
+function workbenchOf(pageId: PageId, hasProject: boolean): WorkbenchKey | null {
+ if (pageId === 'canvas' || pageId === 'text') return pageId
+ if (!hasProject) return null
+ if (pageId === 'ppt' || pageId === 'page' || pageId === 'card') return pageId
+ return null
+}
+
+/** 非编辑态：开始页或"该页签尚未有编辑器"的说明页。 */
+function renderStationFallback(deps: StageDeps, page: ReturnType<typeof findPage>, snapshot: ReturnType<PanelStore['get']>): unknown {
+ const tab = snapshot.tab[page.id]
+ if (snapshot.selectedProject === null && (tab === undefined || tab === 'start')) return renderStart(deps, page.id)
+ const tabDef = page.tabs.find(item => item.id === tab) ?? page.tabs[0]
+ const head = el(
+  deps,
+  'div',
+  { className: 'dsd-page-head' },
+  el(deps, 'h1', { 'data-dsd-heading': '', tabIndex: -1 }, deps.t(page.labelKey)),
+ )
+ const body = el(deps, 'p', { className: 'dsd-stage-body' }, deps.t(`stage.body.${tabDef?.id ?? 'start'}`))
+ const note = el(deps, 'p', { className: 'dsd-stage-note' }, deps.t('stage.note'))
+ return el(deps, 'div', { className: 'dsd-page dsd-page-stage' }, head, body, note)
 }
 
 /**
@@ -217,31 +347,20 @@ function renderStart(deps: StageDeps, page: PageId): unknown {
  * @param deps - React、翻译、状态仓与 HTTP 客户端。
  */
 export function createStage(deps: StageDeps): unknown {
- const Ppt = createPptWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.ppt })
- const Page = createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'page', ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }) })
- const Card = createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'card' })
- const Text = createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'text' })
- const Canvas = createCanvasWorkbench({ React: deps.React, t: deps.t, store: deps.store })
+ const chatPart = deps.chat === undefined ? {} : { chat: deps.chat }
+ const components: Record<WorkbenchKey, unknown> = {
+  ppt: createPptWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.ppt, ...chatPart }),
+  page: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'page', ...chatPart, ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }) }),
+  card: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'card', ...chatPart }),
+  text: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'text', ...chatPart }),
+  canvas: createCanvasWorkbench({ React: deps.React, t: deps.t, store: deps.store }),
+ }
  return function Stage(): unknown {
   const snapshot = deps.store.get()
   const page = findPage(snapshot.page)
   if (page.group !== 'station') return null
-  if (page.id === 'canvas') return deps.React.createElement(Canvas, null)
-  if (page.id === 'ppt' && snapshot.selectedProject !== null) return deps.React.createElement(Ppt, null)
-  if (page.id === 'page' && snapshot.selectedProject !== null) return deps.React.createElement(Page, null)
-  if (page.id === 'card' && snapshot.selectedProject !== null) return deps.React.createElement(Card, null)
-  if (page.id === 'text') return deps.React.createElement(Text, null)
-  const tab = snapshot.tab[page.id]
-  if (snapshot.selectedProject === null && (tab === undefined || tab === 'start')) return renderStart(deps, page.id)
-  const tabDef = page.tabs.find(item => item.id === tab) ?? page.tabs[0]
-  const head = el(
-   deps,
-   'div',
-   { className: 'dsd-page-head' },
-   el(deps, 'h1', { 'data-dsd-heading': '', tabIndex: -1 }, deps.t(page.labelKey)),
-  )
-  const body = el(deps, 'p', { className: 'dsd-stage-body' }, deps.t(`stage.body.${tabDef?.id ?? 'start'}`))
-  const note = el(deps, 'p', { className: 'dsd-stage-note' }, deps.t('stage.note'))
-  return el(deps, 'div', { className: 'dsd-page dsd-page-stage' }, head, body, note)
+  const key = workbenchOf(page.id, snapshot.selectedProject !== null)
+  if (key !== null) return deps.React.createElement(components[key], null)
+  return renderStationFallback(deps, page, snapshot)
  }
 }

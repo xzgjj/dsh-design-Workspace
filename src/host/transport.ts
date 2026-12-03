@@ -15,6 +15,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { DesDesignError } from './errors.js'
 import { jsonError, jsonFail } from './http.js'
 import { isTrustedWebRequest } from './request-trust.js'
+import { runDisposers } from '../shared/dispose.js'
 
 /**
  * 请求体上限。
@@ -177,12 +178,6 @@ export function registerApi(host: TransportHost, options: RegisterOptions): () =
     throw new DesDesignError('INTERNAL', '宿主没有提供 webServer，无法挂载 API')
   }
   return () => {
-    for (const dispose of disposers) {
-      try {
-        dispose()
-      } catch {
-        // 卸载阶段路由已随宿主消失，重复释放不会生效；注释即理由。
-      }
-    }
+    runDisposers(disposers)
   }
 }

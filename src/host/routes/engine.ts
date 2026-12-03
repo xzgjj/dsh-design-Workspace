@@ -8,6 +8,7 @@ import type { Hono } from 'hono'
 
 import { API_PREFIX } from '../../shared/contract.js'
 import { jsonOk, methodNotAllowed } from '../http.js'
+import { guardMethod } from './guard.js'
 import { inspectWebSkills } from '../adapters/web.js'
 import { PAGE_STYLES } from '../../shared/web-page.js'
 
@@ -30,10 +31,10 @@ export function registerEngineRoutes(app: Hono, deps: EngineRouteDeps): void {
       web: deps.webSkills(),
       pageStyles: PAGE_STYLES.map(style => ({ id: style.id, label: style.label })),
     }))
-  app.all(`${API_PREFIX}/engine/skills`, () => methodNotAllowed('GET, HEAD'))
+  guardMethod(app, `${API_PREFIX}/engine/skills`, 'GET, HEAD')
 
   app.get(`${API_PREFIX}/engine/catalog`, async () => jsonOk({ ppt: await deps.pptStyles() }))
-  app.all(`${API_PREFIX}/engine/catalog`, () => methodNotAllowed('GET, HEAD'))
+  guardMethod(app, `${API_PREFIX}/engine/catalog`, 'GET, HEAD')
 }
 
 /** 默认探测：设置页在没有注入时也能拿到一份真实结果。 */

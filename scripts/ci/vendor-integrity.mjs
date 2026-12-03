@@ -2,10 +2,15 @@
 /**
  * vendor 完整性门禁：`src/vendor/rea/` 是复用来的第三方源码，只允许"原样搬运 + 白名单裁剪"。
  *
- * 校验三件事：
+ * 校验两件事（硬失败）：
  * 1. 每个文件的 sha256 与 `MANIFEST.json` 一致（防止被悄悄改写）；
- * 2. 白名单删除的文件确实不存在（`client/entry.ts`、`host/index.ts`）；
- * 3. 本机存在上游 `D:\dsh\plugins\dsh-rea\src` 时，文件清单与哈希与上游一致（防宿主漂移）。
+ * 2. 白名单删除的文件确实不存在（`client/entry.ts`、`host/index.ts`）。
+ *
+ * 另有一件事只报告不失败（漂移）：
+ * 3. 上游 `D:\dsh\plugins\dsh-rea\src` 正在持续开发，工作区内容随时会超过我们的基线。
+ *    因此与上游的差异按"漂移"输出 —— 列出文件与上游 commit，由同步阶段（P13）处理；
+ *    只有当 MANIFEST 记录的 commit 与上游 HEAD 相同、且上游工作区干净时，
+ *    差异才算"记录失真"，直接失败。
  *
  * 用法：
  *   node scripts/ci/vendor-integrity.mjs            # 校验
@@ -13,17 +18,22 @@
  */
 
 import { createHash } from 'node:crypto'
+import { execFile } from 'node:child_process'
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
+import { promisify } from 'node:util'
 import { finish, ROOT } from './lib/common.mjs'
 
 const NAME = 'vendor-integrity'
 const VENDOR = join(ROOT, 'src', 'vendor', 'rea')
 const MANIFEST = join(VENDOR, 'MANIFEST.json')
 const UPSTREAM = join(ROOT, '..', 'dsh-rea', 'src')
+const UPSTREAM_REPO = join(ROOT, '..', 'dsh-rea')
 
 /** 复用白名单：这两个文件由本插件自己实现，不搬运。 */
 const EXCLUDED = new Set(['client/entry.ts', 'host/index.ts'])
+
+const run = promisify(execFile)
 
 /** 递归列出目录下所有文件（相对路径用 `/` 分隔，保证跨平台一致）。 */
 async function listFiles(root) {
@@ -48,14 +58,32 @@ async function hashTree(root) {
   return map
 }
 
+/** 上游当前提交与工作区是否干净；拿不到就当"上游不可用"。 */
+async function upstreamState() {
+  try {
+    const { stdout: head } = await run('git', ['-C', UPSTREAM_REPO, 'rev-parse', 'HEAD'])
+    const { stdout: status } = await run('git', ['-C', UPSTREAM_REPO, 'status', '--porcelain'])
+    return { head: head.trim(), dirty: status.trim() !== '' }
+  } catch {
+    return null
+  }
+}
+
 async function main() {
   const write = process.argv.includes('--write')
   const actual = await hashTree(VENDOR)
+  const upstream = await upstreamState()
 
   if (write) {
-    const payload = { generatedAt: new Date().toISOString(), upstream: '../dsh-rea/src', files: actual }
+    const payload = {
+      generatedAt: new Date().toISOString(),
+      upstream: '../dsh-rea/src',
+      upstreamCommit: upstream?.head ?? null,
+      upstreamDirty: upstream?.dirty ?? null,
+      files: actual,
+    }
     await writeFile(MANIFEST, `${JSON.stringify(payload, null, 2)}\n`, 'utf8')
-    console.log(`已写入 ${MANIFEST}：${Object.keys(actual).length} 个文件`)
+    console.log(`已写入 ${MANIFEST}：${Object.keys(actual).length} 个文件，基线 ${upstream?.head ?? 'unknown'}`)
     finish(NAME, { ok: true, summary: [`写入 ${Object.keys(actual).length} 个文件的哈希`] })
     return
   }
@@ -75,17 +103,36 @@ async function main() {
 
   // 上游存在时才比对；CI 上没有上游是正常情况。
   const notes = []
-  try {
-    const upstream = await hashTree(UPSTREAM)
-    for (const [file, hash] of Object.entries(actual)) {
-      if (EXCLUDED.has(file)) continue
-      const source = upstream[file] ?? upstream[file.replace(/^client\//, 'client/')]
-      if (source === undefined) issues.push(`上游没有对应文件：${file}`)
-      else if (source !== hash) issues.push(`与上游不一致：${file}`)
+  const drift = []
+  if (upstream !== null) {
+    const head = upstream.head
+    try {
+      const upstreamTree = await hashTree(UPSTREAM)
+      for (const [file, hash] of Object.entries(actual)) {
+        if (EXCLUDED.has(file)) continue
+        const source = upstreamTree[file]
+        if (source === undefined) drift.push(`上游没有对应文件：${file}`)
+        else if (source !== hash) drift.push(`上游已改：${file}`)
+      }
+    } catch {
+      notes.push('上游目录存在但读取失败，跳过内容比对')
     }
-    notes.push('已与本地上游 dsh-rea/src 比对')
-  } catch {
-    notes.push('未找到本地上游 dsh-rea/src，跳过上游比对')
+    const baseline = manifest.upstreamCommit ?? null
+    const sameCommit = baseline === head
+    notes.push(`上游 HEAD ${head.slice(0, 7)}${upstream.dirty ? '（工作区有未提交改动）' : ''}；基线 ${baseline === null ? '未记录' : baseline.slice(0, 7)}`)
+    // 只有当基线就是 HEAD、且上游干净时，差异才说明"记录与实际不符"，属硬错误。
+    if (sameCommit && !upstream.dirty) {
+      for (const item of drift) issues.push(`记录失真（基线=HEAD 但内容不同）：${item}`)
+      drift.length = 0
+    }
+  } else {
+    notes.push('未找到本地上游 dsh-rea，跳过上游比对')
+  }
+
+  if (drift.length > 0) {
+    console.warn('⚠ 上游漂移（不阻断，待 P13 同步）：')
+    for (const item of drift) console.warn(`  - ${item}`)
+    notes.push(`上游漂移 ${drift.length} 个文件`)
   }
 
   if (issues.length) {
@@ -94,7 +141,7 @@ async function main() {
     finish(NAME, { ok: false, issues })
     return
   }
-  console.log(`✓ vendor 完整：${Object.keys(actual).length} 个文件`)
+  console.log(`✓ vendor 自洽：${Object.keys(actual).length} 个文件；漂移 ${drift.length} 个`)
   finish(NAME, { ok: true, summary: [`${Object.keys(actual).length} 个文件未改动`], notes })
 }
 

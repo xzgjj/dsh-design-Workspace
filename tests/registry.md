@@ -42,7 +42,6 @@
 | `src/host` | unit | node | `tests/unit/web-engine.test.mjs` | fast, tmpdir |
 | `src/host` | unit | node | `tests/unit/style-catalog.test.mjs` | fast, isolated |
 | `src/host` | unit | node | `tests/unit/export-queue.test.mjs` | fast, isolated |
-| `src/host` | integration | node | `tests/integration/agent-chat.test.mjs` | fast, fake-ctx |
 | `src/host` | integration | node | `tests/integration/engine-routes.test.mjs` | fast, tmpdir |
 | `src/host/conversation` | integration | node | `tests/integration/rea-routes.test.mjs` | fast, fake-ctx |
 | `src/client/conversation` | unit | node | `tests/unit/conversation-view.test.mjs` | fast, isolated |
@@ -54,3 +53,6 @@
 | `src/shared` | unit | node | `tests/unit/settings.test.mjs` | fast, isolated |
 | `src/host/routes` | integration | node | `tests/integration/settings-api.test.mjs` | fast, tmpdir, fake-ctx |
 | `src/host/conversation` | unit | node | `tests/unit/model-catalog.test.mjs` | fast, isolated |
+| `src/host/routes` | integration | node | `tests/integration/media-api.test.mjs` | fast, tmpdir, fake-ctx |
+| `src/host` | unit | node | `tests/unit/host-seam.test.mjs` | fast, isolated |
+| `src/client/settings` | unit | node | `tests/unit/settings-image-panel.test.mjs` | fast, isolated |

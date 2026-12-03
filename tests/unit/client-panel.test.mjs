@@ -101,18 +101,21 @@ test('客户端注册 main 与同名左栏入口', async () => {
   assert.equal(typeof main.component, 'function')
 })
 
-test('对话域来自 vendor rea，而不是自绘壳', async () => {
+test('对话域是自建薄壳，vendor 整页工作台不再进 bundle', async () => {
   const bundle = await (await import('node:fs/promises')).readFile(CLIENT_BUNDLE, 'utf8')
-  assert.match(bundle, /drea-root/)
-  assert.match(bundle, /drea-tab/)
-  // rea client 的原生路径必须还在（前缀由 prefix.ts 运行期拼接）。
-  assert.match(bundle, /\/rea\/api\/status/)
-  assert.match(bundle, /des-design\/api/)
-  // 自研对话实现（客户端控制器与事件投影）已移除；再出现说明回退。
-  assert.doesNotMatch(bundle, /createChatClient/)
+  // 自建壳的三页签与根节点必须存在。
+  assert.match(bundle, /dsdc-root/)
+  assert.match(bundle, /dsdc-tab/)
+  // vendor 的逆向工作台（分析设置/目标路径/引擎面板）不得再被引用。
+  assert.doesNotMatch(bundle, /drea-root/)
+  assert.doesNotMatch(bundle, /drea-rail/)
+  // 对话仍只走我们自己的网关；宿主 agent 协议在网关后面。
+  assert.match(bundle, /des-design\/api\/rea/)
+  // 自研对话控制器仍不得复活（回退信号）。
   assert.doesNotMatch(bundle, /completeChatEvent/)
-  // 源码层面确认自研对话页与 chat 目录已删除（比比对字符串更可靠）。
+  // 源码层面确认 vendor 工作台组件与旧 prefix 适配已删除。
   const fs = await import('node:fs/promises')
+  await assert.rejects(fs.stat(new URL('../../src/client/conversation/prefix.ts', import.meta.url)))
   await assert.rejects(fs.stat(new URL('../../src/client/chat/controller.ts', import.meta.url)))
   await assert.rejects(fs.stat(new URL('../../src/client/home.ts', import.meta.url)))
 })

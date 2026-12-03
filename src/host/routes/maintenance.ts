@@ -8,6 +8,7 @@ import type { Hono } from 'hono'
 
 import { API_PREFIX } from '../../shared/contract.js'
 import { jsonOk, methodNotAllowed } from '../http.js'
+import { guardMethod } from './guard.js'
 import { gcDataDir } from '../storage/gc.js'
 import type { Metrics } from '../metrics.js'
 
@@ -26,8 +27,8 @@ export function registerMaintenanceRoutes(app: Hono, dataDir: string, metrics: M
   metrics.recordGc(report.bytesFreed)
   return jsonOk(report)
  })
- app.all(`${BASE}/gc`, () => methodNotAllowed('POST'))
+ guardMethod(app, `${BASE}/gc`, 'POST')
 
  app.get(`${BASE}/report`, async () => jsonOk(metrics.snapshot()))
- app.all(`${BASE}/report`, () => methodNotAllowed('GET, HEAD'))
+ guardMethod(app, `${BASE}/report`, 'GET, HEAD')
 }

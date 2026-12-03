@@ -10,7 +10,8 @@ import type { Hono } from 'hono'
 import { API_PREFIX } from '../../shared/contract.js'
 import { isRecord } from '../../shared/guards.js'
 import { DesDesignError } from '../errors.js'
-import { jsonOk, methodNotAllowed, readJsonBody } from '../http.js'
+import { jsonOk,  readJsonBody } from '../http.js'
+import { guardMethod } from './guard.js'
 import type { PptService } from '../services/ppt.js'
 
 const BASE = `${API_PREFIX}/projects`
@@ -28,11 +29,11 @@ function requireRevision(value: unknown): number {
  */
 export function registerPptRoutes(app: Hono, service: PptService): void {
  app.get(`${API_PREFIX}/engine`, async () => jsonOk(await service.engineStatus()))
- app.all(`${API_PREFIX}/engine`, () => methodNotAllowed('GET, HEAD'))
+ guardMethod(app, `${API_PREFIX}/engine`, 'GET, HEAD')
 
  // S3：运行时读引擎样式能力（主题/蓝图/范本），不复制数据。
  app.get(`${API_PREFIX}/engine/styles`, async () => jsonOk(await service.styles()))
- app.all(`${API_PREFIX}/engine/styles`, () => methodNotAllowed('GET, HEAD'))
+ guardMethod(app, `${API_PREFIX}/engine/styles`, 'GET, HEAD')
 
  // S5：旧稿打开（pptx → 可编辑工程）。
  app.post(`${BASE}/import`, async context => {
@@ -41,11 +42,11 @@ export function registerPptRoutes(app: Hono, service: PptService): void {
   const project = await service.importPptx({ path: body.path, ...(typeof body.title === 'string' ? { title: body.title } : {}) })
   return jsonOk({ meta: project.meta }, 201)
  })
- app.all(`${BASE}/import`, () => methodNotAllowed('POST'))
+ guardMethod(app, `${BASE}/import`, 'POST')
 
  // S5：异步导出队列。旧同步接口保留（单页快速导出仍走它）。
  app.post(`${BASE}/:id/export/jobs`, async context => jsonOk(service.enqueueExport(context.req.param('id')), 202))
- app.all(`${BASE}/:id/export/jobs`, () => methodNotAllowed('POST'))
+ guardMethod(app, `${BASE}/:id/export/jobs`, 'POST')
 
  app.get(`${BASE}/:id/export/jobs/:jobId`, async context => {
   const job = service.exportJob(context.req.param('id'), context.req.param('jobId'))
@@ -55,13 +56,13 @@ export function registerPptRoutes(app: Hono, service: PptService): void {
 
  app.delete(`${BASE}/:id/export/jobs/:jobId`, async context =>
   jsonOk({ canceled: service.cancelExport(context.req.param('id'), context.req.param('jobId')) }))
- app.all(`${BASE}/:id/export/jobs/:jobId`, () => methodNotAllowed('GET, HEAD, DELETE'))
+ guardMethod(app, `${BASE}/:id/export/jobs/:jobId`, 'GET, HEAD, DELETE')
 
  app.post(`${BASE}/:id/export`, async context => jsonOk(await service.exportDeck(context.req.param('id'), context.req.raw.signal), 201))
- app.all(`${BASE}/:id/export`, () => methodNotAllowed('POST'))
+ guardMethod(app, `${BASE}/:id/export`, 'POST')
 
  app.get(`${BASE}/:id/render`, async context => jsonOk(await service.renderInfo(context.req.param('id'))))
- app.all(`${BASE}/:id/render`, () => methodNotAllowed('GET, HEAD'))
+ guardMethod(app, `${BASE}/:id/render`, 'GET, HEAD')
 
  app.get(`${BASE}/:id/preview`, async context => {
   const html = await service.previewHtml(context.req.param('id'))
@@ -74,22 +75,22 @@ export function registerPptRoutes(app: Hono, service: PptService): void {
    },
   })
  })
- app.all(`${BASE}/:id/preview`, () => methodNotAllowed('GET, HEAD'))
+ guardMethod(app, `${BASE}/:id/preview`, 'GET, HEAD')
 
  app.post(`${BASE}/:id/frames`, async context => {
   const body = await readJsonBody(context.req.raw).catch(() => null)
   const slideId = isRecord(body) && typeof body.slideId === 'string' ? body.slideId : undefined
   return jsonOk({ items: await service.createFrames(context.req.param('id'), slideId) }, 201)
  })
- app.all(`${BASE}/:id/frames`, () => methodNotAllowed('POST'))
+ guardMethod(app, `${BASE}/:id/frames`, 'POST')
 
  app.post(`${BASE}/:id/frames/:frameId/adopt`, async context => {
   const body = await readJsonBody(context.req.raw)
   if (!isRecord(body)) throw new DesDesignError('BAD_REQUEST', '请求体必须是对象')
   return jsonOk(await service.adoptFrame(context.req.param('id'), context.req.param('frameId'), requireRevision(body.baseRevision)))
  })
- app.all(`${BASE}/:id/frames/:frameId/adopt`, () => methodNotAllowed('POST'))
+ guardMethod(app, `${BASE}/:id/frames/:frameId/adopt`, 'POST')
 
  app.delete(`${BASE}/:id/frames/:frameId`, async context => jsonOk(await service.deleteFrame(context.req.param('id'), context.req.param('frameId'))))
- app.all(`${BASE}/:id/frames/:frameId`, () => methodNotAllowed('DELETE'))
+ guardMethod(app, `${BASE}/:id/frames/:frameId`, 'DELETE')
 }

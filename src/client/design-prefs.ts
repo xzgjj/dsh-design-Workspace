@@ -20,7 +20,7 @@ export interface DesignPrefs {
   motion: MotionPref
 }
 
-export const DEFAULT_PREFS: DesignPrefs = { pageStyle: 'editorial', pptTheme: 'default', density: 'balanced', motion: 'full' }
+const DEFAULT_PREFS: DesignPrefs = { pageStyle: 'editorial', pptTheme: 'default', density: 'balanced', motion: 'full' }
 
 const KEY = 'dsd.design.prefs'
 

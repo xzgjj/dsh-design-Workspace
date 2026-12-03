@@ -33,14 +33,17 @@ test('iframe 地址带工程 id 并做 URL 编码', () => {
 test('没选工程时不渲染 iframe，只给一句提示', () => {
   const Canvas = createCanvasWorkbench({ React, t, store: storeOf(null) })
   const tree = Canvas()
-  assert.equal(tree.props.children.type, 'p')
-  assert.equal(tree.props.children.props.children, 'canvas.pick')})
+  assert.equal(tree.props.children[0].type, 'p')
+  assert.equal(tree.props.children[0].props.children, 'canvas.pick')
+  // 第二句是 DrawAI 提示：画布在右栏可用，本工位保留内置画布。
+  assert.equal(tree.props.children[1].props.children, 'canvas.drawai')
+})
 
 test('选了工程后渲染顶栏与指向该工程的 iframe', () => {
   const Canvas = createCanvasWorkbench({ React, t, store: storeOf('des-abc123') })
   const tree = Canvas()
   assert.equal(tree.props.className, 'dsd-canvas-stage')
-  const frame = tree.props.children[1]
+  const frame = tree.props.children[2]
   assert.equal(frame.type, 'iframe')
   assert.equal(frame.props.src, '/des-design/api/canvas/page?projectId=des-abc123')
   assert.equal(frame.props.className, 'dsd-canvas-frame')

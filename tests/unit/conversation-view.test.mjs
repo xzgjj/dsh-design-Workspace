@@ -1,51 +1,86 @@
 /**
- * 对话工作台的载体适配单测：前缀改写与文案回落。
+ * 对话壳的纯逻辑单测：SSE 切帧 + 视图归一。
  *
- * 组件本身是 vendor 的 rea workbench（React FC），不在单测里渲染；
- * 这里只锁两处"我们自己写的逻辑"：请求前缀与缺键文案。
+ * 壳本身是 React FC，不在单测里渲染；这里锁住两块"我们自己写的逻辑"：
+ * 1. 一帧一帧读、半包退回（`sse.ts`）；
+ * 2. 宿主字段缺失/改名时降级而不是抛错（`shared/chat-view.ts`）。
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { createPrefixedFetch, createTranslate } from '../../lib/conversation-prefix.js'
+import { appendTurn, decodeBlock, feedSse } from '../../lib/conversation-sse.js'
+import { normalizeDialogue, normalizeTurn, normalizeStats } from '../../lib/conversation-view-contract.js'
 
-test('fetch 前缀把 /rea/api/* 改写到插件域', async () => {
-  const calls = []
-  const upstream = async (input, init) => {
-    calls.push({ input, init })
-    return { ok: true, status: 200, json: async () => ({ ok: true }) }
-  }
-  const fetchImpl = createPrefixedFetch(upstream)
-  await fetchImpl('/rea/api/status', { cache: 'no-store' })
-  await fetchImpl('/rea/api/chat/stream', { method: 'POST' })
-  assert.deepEqual(
-    calls.map(call => call.input),
-    ['/des-design/api/rea/api/status', '/des-design/api/rea/api/chat/stream'],
+test('delta 帧解出文本，多行 data 会拼成一段', () => {
+  assert.deepEqual(decodeBlock('event: delta\ndata: {"text":"你"}'), { kind: 'delta', text: '你' })
+})
+
+test('run 帧解出运行事件，未知类型返回 null 而不是抛错', () => {
+  const tool = decodeBlock('event: run\ndata: {"type":"tool","callId":"c1","name":"read","phase":"call","arguments":"{}","at":1}')
+  assert.equal(tool.kind, 'run')
+  assert.equal(tool.event.type, 'tool')
+  assert.equal(decodeBlock('event: run\ndata: {"type":"nope"}'), null)
+})
+
+test('done 帧带回合时归一成 TurnView', () => {
+  const frame = decodeBlock(
+    'event: done\ndata: {"reply":"好","stats":{"turns":1,"steps":2},"turns":[{"id":"t1","role":"assistant","text":"好","at":10}]}',
   )
-  assert.equal(calls[0].init.cache, 'no-store')
+  assert.equal(frame.kind, 'done')
+  assert.equal(frame.reply, '好')
+  assert.equal(frame.turn.id, 't1')
+  assert.equal(frame.stats.steps, 2)
 })
 
-test('前缀可按调用方自定义，便于换宿主域', async () => {
-  const seen = []
-  const fetchImpl = createPrefixedFetch(async input => {
-    seen.push(input)
-    return { ok: true, status: 200, json: async () => ({}) }
-  }, '/x/api')
-  await fetchImpl('/rea/api/models')
-  assert.deepEqual(seen, ['/x/api/rea/api/models'])
+test('error 帧缺码时回落 INTERNAL', () => {
+  assert.deepEqual(decodeBlock('event: error\ndata: {"message":"断了"}'), { kind: 'error', code: 'INTERNAL', message: '断了' })
 })
 
-test('文案优先取 rea 字典，缺失键回落到插件命名空间', () => {
-  const fallbackKeys = []
-  const t = createTranslate(key => {
-    fallbackKeys.push(key)
-    return `dsd:${key}`
+test('半包退回：第二次读才凑齐一帧', () => {
+  const first = feedSse('event: delta\ndata: {"text":"你')
+  assert.equal(first.frames.length, 0)
+  assert.equal(first.rest, 'event: delta\ndata: {"text":"你')
+  const second = feedSse(`${first.rest}好"}\n\n`)
+  assert.deepEqual(second.frames, [{ kind: 'delta', text: '你好' }])
+  assert.equal(second.rest, '')
+})
+
+test('一次读到两帧，CRLF 也能切', () => {
+  const chunk = 'event: delta\r\ndata: {"text":"a"}\r\n\r\nevent: delta\r\ndata: {"text":"b"}\r\n\r\n'
+  assert.deepEqual(feedSse(chunk).frames, [
+    { kind: 'delta', text: 'a' },
+    { kind: 'delta', text: 'b' },
+  ])
+})
+
+test('回合缺字段时给默认值，不抛错', () => {
+  const turn = normalizeTurn({ role: 'weird' })
+  assert.equal(turn.role, 'assistant')
+  assert.equal(turn.text, '')
+  assert.deepEqual(turn.trace, [])
+  assert.equal(turn.stats, null)
+})
+
+test('统计缺百分比时保留 null，其余按 0', () => {
+  assert.deepEqual(normalizeStats({ turns: 2 }), {
+    turns: 2,
+    steps: 0,
+    toolCalls: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    contextPercent: null,
+    durationMs: 0,
+    tokensPerSecond: 0,
   })
-  // rea 字典里存在的键必须命中，不能外泄成长串 key。
-  const known = t('tabs.chat')
-  assert.notEqual(known, 'tabs.chat')
-  assert.equal(typeof known, 'string')
-  // 不存在的键走宿主命名空间。
-  assert.equal(t('no.such.key.rea'), 'dsd:no.such.key.rea')
-  assert.deepEqual(fallbackKeys, ['no.such.key.rea'])
+})
+
+test('历史接口不是对象时给空会话，界面显示空态', () => {
+  assert.deepEqual(normalizeDialogue(null), { conversationId: '', title: '新对话', turns: [] })
+})
+
+test('同一回合重复下发时按 id 去重', () => {
+  const turn = { id: 't1' }
+  assert.deepEqual(appendTurn([turn], turn), [turn])
+  assert.deepEqual(appendTurn([], turn), [turn])
 })

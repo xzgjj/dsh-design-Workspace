@@ -31,6 +31,7 @@ export function createCanvasWorkbench(deps: CanvasDeps): () => unknown {
     if (projectId === null) {
       return React.createElement('div', { className: 'dsd-page dsd-page-stage' },
         React.createElement('p', { className: 'dsd-stage-body' }, deps.t('canvas.pick')),
+        React.createElement('p', { className: 'dsd-stage-note' }, deps.t('canvas.drawai')),
       )
     }
 
@@ -43,6 +44,7 @@ export function createCanvasWorkbench(deps: CanvasDeps): () => unknown {
           onClick: () => setNonce(value => value + 1),
         }, deps.t('canvas.reload')),
       ),
+      React.createElement('p', { className: 'dsd-stage-note' }, deps.t('canvas.drawai')),
       React.createElement('iframe', {
         key: `${projectId}:${String(nonce)}`,
         className: 'dsd-canvas-frame',

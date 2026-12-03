@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T04:46:19.745Z",
+  "generatedAt": "2026-12-03T06:11:40.925Z",
   "routes": [
     "DELETE /des-design/api/annotations",
     "DELETE /des-design/api/library/:param",
@@ -22,6 +22,7 @@
     "GET /des-design/api/examples",
     "GET /des-design/api/library",
     "GET /des-design/api/maintenance/report",
+    "GET /des-design/api/media",
     "GET /des-design/api/projects",
     "GET /des-design/api/projects/:param",
     "GET /des-design/api/projects/:param/export/jobs/:param",
@@ -33,6 +34,7 @@
     "GET /des-design/api/settings",
     "GET /des-design/api/skills",
     "PATCH /des-design/api/annotations",
+    "PATCH /des-design/api/media",
     "PATCH /des-design/api/projects/:param",
     "PATCH /des-design/api/projects/:param/payload",
     "PATCH /des-design/api/settings",
@@ -43,6 +45,8 @@
     "POST /des-design/api/library",
     "POST /des-design/api/library/:param/relink",
     "POST /des-design/api/maintenance/gc",
+    "POST /des-design/api/media/probe",
+    "POST /des-design/api/plan/assets",
     "POST /des-design/api/projects",
     "POST /des-design/api/projects/:param/check",
     "POST /des-design/api/projects/:param/duplicate",

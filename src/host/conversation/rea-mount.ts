@@ -14,7 +14,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 
-import type { Hono } from 'hono'
+import type { Context, Hono } from 'hono'
 
 import {
   ERROR_CODES,
@@ -37,6 +37,7 @@ import {
   runAgentTurn,
   type AgentFactoryLike,
 } from '../../vendor/rea/host/agent.js'
+import type { ChatResponse } from '../../vendor/rea/shared/contract.js'
 import { runChat, type LlmLike } from '../../vendor/rea/host/chat.js'
 import { pickFolder, type NativeDirectoryPicker } from '../../vendor/rea/host/folder-picker.js'
 import { ConversationStore } from '../../vendor/rea/host/history.js'
@@ -67,6 +68,45 @@ export interface ReaHostDeps {
   providers?: (() => Promise<ModelProviderView[]>) | undefined
 }
 
+/** `chatStream` 的挂钩面：沿用 RouteDeps 的声明，避免手抄一份。 */
+type StreamHooks = Parameters<RouteDeps['chatStream']>[1]
+/** `chatStream` 的请求面。 */
+type StreamRequest = Parameters<RouteDeps['chatStream']>[0]
+
+/** 模型选择器缺省时返回 null，调用方据此报 NO_MODEL 而不是假装有默认模型。 */
+type Selection = () => { provider: string; model: string } | null
+
+/** 把可选项拼进 Agent 回合入参；缺省字段不写，让 vendor 走自己的默认。 */
+function agentTurnInput(conversationId: string, request: StreamRequest, hooks: StreamHooks, model: { provider: string; model: string } | undefined) {
+  return {
+    conversationId,
+    message: request.message,
+    onDelta: hooks.onDelta,
+    signal: hooks.signal,
+    ...(hooks.workspace === undefined ? {} : { cwd: hooks.workspace }),
+    ...(model === undefined ? {} : { model }),
+    ...(hooks.priorTurns === undefined ? {} : { priorTurns: hooks.priorTurns }),
+    ...(hooks.priorStats === undefined ? {} : { priorStats: hooks.priorStats }),
+    ...(hooks.onEvent === undefined ? {} : { onEvent: hooks.onEvent }),
+  }
+}
+
+/**
+ * 选流式回合走哪条路：批注模式或没有 agent 工厂时走裸模型，其余走 rea 的 Agent 回合。
+ *
+ * @param deps - 宿主依赖。
+ * @param agents - 宿主注入的 agent 工厂；缺省说明这个 profile 没接 agent。
+ * @param selection - 模型选择器。
+ */
+async function streamTurn(deps: ReaHostDeps, agents: AgentFactoryLike | undefined, selection: Selection, request: StreamRequest, hooks: StreamHooks): Promise<ChatResponse> {
+  if (request.mode === 'annotate' || agents === undefined) {
+    return runChat({ llm: deps.llm, selection }, request, hooks)
+  }
+  const conversationId = hooks.conversationId ?? request.conversationId
+  if (conversationId === undefined) throw new ReaError(ERROR_CODES.INVALID_REQUEST, 'conversationId is required')
+  return runAgentTurn(agents, agentTurnInput(conversationId, request, hooks, request.model ?? selection() ?? undefined))
+}
+
 /** 会话存储目录：复用 rea 的布局（`<dataDir>/conversations`）。 */
 export function createReaDeps(deps: ReaHostDeps): RouteDeps {
   const store = new ConversationStore(deps.dataDir)
@@ -92,28 +132,7 @@ export function createReaDeps(deps: ReaHostDeps): RouteDeps {
       throw new ReaError(ERROR_CODES.INVALID_TARGET, `not a design target: ${path}`)
     },
     chat: request => runChat({ llm: deps.llm, selection }, request),
-    chatStream: (request, hooks) => {
-      // 批注模式只要一次纯文本回复；没有 agent 工厂时退到裸模型，两者都缺才报 NO_MODEL。
-      if (request.mode === 'annotate' || agents === undefined) {
-        return runChat({ llm: deps.llm, selection }, request, hooks)
-      }
-      const conversationId = hooks.conversationId ?? request.conversationId
-      if (conversationId === undefined) {
-        return Promise.reject(new ReaError(ERROR_CODES.INVALID_REQUEST, 'conversationId is required'))
-      }
-      const model = request.model ?? selection() ?? undefined
-      return runAgentTurn(agents, {
-        conversationId,
-        message: request.message,
-        ...(hooks.workspace === undefined ? {} : { cwd: hooks.workspace }),
-        ...(model === undefined ? {} : { model }),
-        ...(hooks.priorTurns === undefined ? {} : { priorTurns: hooks.priorTurns }),
-        ...(hooks.priorStats === undefined ? {} : { priorStats: hooks.priorStats }),
-        onDelta: hooks.onDelta,
-        ...(hooks.onEvent === undefined ? {} : { onEvent: hooks.onEvent }),
-        signal: hooks.signal,
-      })
-    },
+    chatStream: (request, hooks) => streamTurn(deps, agents, selection, request, hooks),
     cancelChat: conversationId => cancelAgentTurn(conversationId),
     history: store,
     listDir: inspectDirectory,
@@ -124,6 +143,39 @@ export function createReaDeps(deps: ReaHostDeps): RouteDeps {
     cancelSubagent: sessionId => interruptSubagent(asSubagentService(deps.subagents), sessionId),
     maxJobs: 1,
   }
+}
+
+/** 请求体读取结果：`ok=false` 表示不是合法 JSON，由挂载层直接回 400。 */
+type BodyRead = { ok: true; body: unknown } | { ok: false }
+
+async function readBody(context: Context): Promise<BodyRead> {
+  if (context.req.method === 'GET' || context.req.method === 'HEAD') return { ok: true, body: undefined }
+  const text = await context.req.text()
+  if (text.trim() === '') return { ok: true, body: undefined }
+  try {
+    return { ok: true, body: JSON.parse(text) }
+  } catch {
+    return { ok: false }
+  }
+}
+
+/** 转给 rea 的 `handleApi`：SSE 走流式回包，其余按 JSON 回包。 */
+async function forwardRoute(context: Context, target: string, body: unknown, controller: AbortController, routeDeps: RouteDeps): Promise<Response> {
+  const response = await handleApi(
+    { method: context.req.method, url: target, ...(body === undefined ? {} : { body }), signal: controller.signal },
+    routeDeps,
+  )
+  if (response.sse !== undefined) return sseResponse(response.sse, controller)
+  return context.json(response.body as Record<string, unknown>, response.status as 200)
+}
+
+/** 统一错误出口：rea 错误走自己的 payload，其余折成 INTERNAL。 */
+function errorPayloadOf(error: unknown): { status: number; payload: unknown } {
+  const status = statusForError(error)
+  const payload = error instanceof ReaError
+    ? error.toPayload()
+    : { code: ERROR_CODES.INTERNAL, message: error instanceof Error ? error.message : String(error) }
+  return { status, payload }
 }
 
 /**
@@ -145,37 +197,18 @@ export function mountReaRoutes(app: Hono, routeDeps: RouteDeps): void {
       )
     }
 
-    let body: unknown
-    if (context.req.method !== 'GET' && context.req.method !== 'HEAD') {
-      const text = await context.req.text()
-      if (text.trim() !== '') {
-        try {
-          body = JSON.parse(text)
-        } catch {
-          return context.json({ ok: false, error: { code: ERROR_CODES.INVALID_REQUEST, message: 'request body is not valid JSON' } }, 400)
-        }
-      }
+    const read = await readBody(context)
+    if (!read.ok) {
+      return context.json({ ok: false, error: { code: ERROR_CODES.INVALID_REQUEST, message: 'request body is not valid JSON' } }, 400)
     }
 
     const controller = new AbortController()
     const abort = (): void => controller.abort()
     context.req.raw.signal.addEventListener('abort', abort, { once: true })
-
     try {
-      const response = await handleApi(
-        { method: context.req.method, url: target, ...(body === undefined ? {} : { body }), signal: controller.signal },
-        routeDeps,
-      )
-      if (response.sse !== undefined) {
-        return sseResponse(response.sse, controller)
-      }
-      return context.json(response.body as Record<string, unknown>, response.status as 200)
+      return await forwardRoute(context, target, read.body, controller, routeDeps)
     } catch (error) {
-      const status = statusForError(error)
-      const payload =
-        error instanceof ReaError
-          ? error.toPayload()
-          : { code: ERROR_CODES.INTERNAL, message: error instanceof Error ? error.message : String(error) }
+      const { status, payload } = errorPayloadOf(error)
       return context.json({ ok: false, error: payload }, status as 400)
     } finally {
       context.req.raw.signal.removeEventListener('abort', abort)

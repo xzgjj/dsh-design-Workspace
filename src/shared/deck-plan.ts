@@ -13,29 +13,11 @@
  */
 
 import type { PlanView } from './chat-contract.js'
-import type { ProjectKind } from './contract.js'
 import { validateOps } from './ops-validate.js'
-
-const KINDS: readonly ProjectKind[] = ['ppt', 'page', 'card', 'text']
+import { clipText as clip, kindOfPlan as kindOf, outlineOfPlan as outlineOf } from './plan-fields.js'
 
 const PLAN_TAG = /<plan>([\s\S]*?)<\/plan>/i
 const PLAN_FENCE = /```plan\s*([\s\S]*?)```/i
-
-function clip(value: string, max: number): string {
-  return value.length <= max ? value : `${value.slice(0, max - 1)}…`
-}
-
-function kindOf(value: unknown): ProjectKind {
-  return typeof value === 'string' && KINDS.includes(value as ProjectKind) ? (value as ProjectKind) : 'ppt'
-}
-
-function outlineOf(value: unknown): string[] {
-  if (!Array.isArray(value)) return []
-  return value
-    .filter((item): item is string => typeof item === 'string' && item.trim() !== '')
-    .slice(0, 10)
-    .map(item => clip(item.trim(), 24))
-}
 
 /**
  * 从正文里取出计划块。
