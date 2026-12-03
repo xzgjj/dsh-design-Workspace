@@ -46,38 +46,38 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsd-drawer-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--dsd-border); border-radius: 8px; background: var(--dsd-surface-2); text-align: left; cursor: pointer; }
 /* P13-3 设置弹窗：遮罩 + 居中面板 + 顶部横排玻璃页签（交互对齐 dsh-media-desk） */
 .dsd-set2-mask { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px;
-  background: rgba(18,18,22,.22); backdrop-filter: blur(12px) saturate(120%); }
+  background: rgba(240,243,247,.42); backdrop-filter: blur(16px) saturate(130%); }
 .dsd-set2 { width: min(900px, 94vw); height: min(760px, 88vh); display: flex; flex-direction: column; overflow: hidden;
-  border: 1px solid rgba(255,255,255,.55); border-radius: 20px;
-  background: rgba(252,251,249,.78);
+  border: 1px solid rgba(255,255,255,.72); border-radius: 20px;
+  background: rgba(255,255,255,.9);
   backdrop-filter: blur(30px) saturate(150%);
-  box-shadow: 0 32px 80px rgba(15,23,42,.28), inset 0 1px 0 rgba(255,255,255,.8); }
+  box-shadow: 0 32px 80px rgba(15,23,42,.18), inset 0 1px 0 rgba(255,255,255,.9); }
 .dsd-set2-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid rgba(27,26,23,.07); }
 .dsd-set2-head h2 { flex: 1; margin: 0; font-size: 17px; }
 .dsd-set2-model { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--dsd-text-3); }
 .dsd-set2-close { width: 32px; height: 32px; font-size: 18px; line-height: 1; border-radius: 10px; }
 .dsd-set2-tabs { display: flex; flex: 0 0 auto; gap: 8px; padding: 10px 14px; overflow-x: auto; scrollbar-width: thin;
-  border-bottom: 1px solid rgba(27,26,23,.06); background: rgba(255,255,255,.24); }
+  border-bottom: 1px solid rgba(27,26,23,.06); background: rgba(255,255,255,.4); }
 .dsd-set2-tab { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; padding: 8px 14px; border-radius: 999px;
-  border: 1px solid rgba(255,255,255,.5); background: rgba(255,255,255,.42); color: var(--dsd-text-2);
+  border: 1px solid rgba(255,255,255,.7); background: rgba(255,255,255,.62); color: var(--dsd-text-2);
   font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; backdrop-filter: blur(14px);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 4px 12px rgba(15,23,42,.05);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 4px 12px rgba(15,23,42,.05);
   transition: background .18s ease, color .18s ease, border-color .18s ease, transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .18s ease; }
-.dsd-set2-tab::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .25;
+.dsd-set2-tab::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .22;
   transform: scale(.9); transition: opacity .18s ease, transform .18s ease; }
-.dsd-set2-tab:hover { background: rgba(255,255,255,.64); color: var(--dsd-text-1); transform: translateY(-1px); }
+.dsd-set2-tab:hover { background: rgba(255,255,255,.86); color: var(--dsd-text-1); transform: translateY(-1px); }
 .dsd-set2-tab:active { transform: scale(.97); }
-.dsd-set2-tab[data-active="true"] { background: rgba(27,26,23,.88); border-color: rgba(27,26,23,.9); color: #fff;
-  box-shadow: 0 10px 24px rgba(15,23,42,.18), inset 0 1px 0 rgba(255,255,255,.16); }
-.dsd-set2-tab[data-active="true"]::before { opacity: 1; transform: scale(1); }
+.dsd-set2-tab[data-active="true"] { background: rgba(255,255,255,.96); border-color: rgba(27,26,23,.16); color: var(--dsd-text-1);
+  box-shadow: 0 8px 20px rgba(15,23,42,.1), inset 0 1px 0 #fff; }
+.dsd-set2-tab[data-active="true"]::before { opacity: 1; transform: scale(1); background: var(--dsd-text-1); }
 .dsd-set2-tab:focus-visible { outline: 2px solid var(--dsd-focus); outline-offset: 2px; }
 .dsd-set2-body { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;
   animation: dsd-set2-page-in var(--dsd-dur-panel) cubic-bezier(.2,.8,.2,1); }
 @keyframes dsd-set2-page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .dsd-set2-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid rgba(27,26,23,.07); }
 .dsd-set2-section { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 14px;
-  border: 1px solid rgba(255,255,255,.55); background: rgba(255,255,255,.5);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.65), 0 6px 18px rgba(15,23,42,.04); }
+  border: 1px solid rgba(255,255,255,.8); background: rgba(255,255,255,.72);
+  box-shadow: inset 0 1px 0 #fff, 0 6px 18px rgba(15,23,42,.045); }
 .dsd-set2-section h3 { margin: 0; font-size: 13px; color: var(--dsd-text-2); }
 .dsd-set2-rows { display: flex; flex-direction: column; gap: 8px; }
 .dsd-set2-card { display: flex; flex-direction: column; gap: 8px; max-width: 720px; padding: 14px 16px; border-radius: 14px;
@@ -99,9 +99,9 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
   transition: background .16s ease, transform .16s cubic-bezier(.2,.8,.2,1), box-shadow .16s ease; }
 .dsd-set2 .dsd-btn:hover, .dsd-set2 .dsd-icon-btn:hover { background: rgba(255,255,255,.74); transform: translateY(-1px); }
 .dsd-set2 .dsd-btn:active, .dsd-set2 .dsd-icon-btn:active { transform: scale(.97); }
-.dsd-set2 .dsd-btn-primary { background: rgba(27,26,23,.9); border-color: rgba(27,26,23,.9); color: #fff;
-  box-shadow: 0 10px 24px rgba(15,23,42,.16), inset 0 1px 0 rgba(255,255,255,.14); }
-.dsd-set2 .dsd-btn-primary:hover { background: rgba(27,26,23,.98); }
+.dsd-set2 .dsd-btn-primary { background: rgba(58,56,50,.92); border-color: rgba(58,56,50,.95); color: #fff;
+  box-shadow: 0 10px 24px rgba(15,23,42,.14), inset 0 1px 0 rgba(255,255,255,.18); }
+.dsd-set2 .dsd-btn-primary:hover { background: rgba(38,37,33,.98); }
 .dsd-set2 .dsd-btn:disabled, .dsd-set2 .dsd-icon-btn:disabled { opacity: .45; transform: none; cursor: not-allowed; }
 @media (max-width: 720px) {
   .dsd-set2 { width: 96vw; height: 92vh; }
@@ -133,6 +133,18 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsd-theme-card:disabled { opacity: .5; cursor: default; }
 .dsd-theme-name { font-size: 14px; font-weight: 600; color: var(--dsd-text-1); }
 .dsd-theme-note { font-size: 12px; color: var(--dsd-text-3); }
+/* 模型助手：提供方分组 + 可选模型胶囊，选中态与页签同一套明亮玻璃。 */
+.dsd-set2-model-group { display: flex; flex-direction: column; gap: 6px; }
+.dsd-set2-model-provider { font-size: 11px; letter-spacing: .04em; color: var(--dsd-text-4); }
+.dsd-set2-model-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.dsd-set2-model-pill { padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,.75);
+  background: rgba(255,255,255,.6); color: var(--dsd-text-2); font: inherit; font-size: 12px; cursor: pointer;
+  backdrop-filter: blur(12px); box-shadow: inset 0 1px 0 rgba(255,255,255,.85);
+  transition: background .16s ease, color .16s ease, border-color .16s ease, transform .16s cubic-bezier(.2,.8,.2,1); }
+.dsd-set2-model-pill:hover { background: rgba(255,255,255,.9); color: var(--dsd-text-1); transform: translateY(-1px); }
+.dsd-set2-model-pill:active { transform: scale(.97); }
+.dsd-set2-model-pill[data-active="true"] { background: rgba(255,255,255,.98); border-color: rgba(27,26,23,.22);
+  color: var(--dsd-text-1); font-weight: 600; box-shadow: 0 4px 12px rgba(15,23,42,.08); }
 /* 生图接入面板：字段两列排，按钮一行；与设置页其它分组同一套边框。 */
 .dsd-set2-image { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
 .dsd-set2-field { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 10px; font-size: 12px; color: var(--dsd-text-3); }
