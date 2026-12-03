@@ -282,7 +282,7 @@ export function createSettingsPage(deps: { React: ReactApi; t: Translate; store:
           el('button', { type: 'button', className: 'dsd-icon-btn dsd-set2-close', onClick: close, 'aria-label': t('settings.close') }, '×'),
         ),
         renderNav(React, t, tab, store),
-        el('div', { className: 'dsd-set2-body' }, ...body),
+        el('div', { className: 'dsd-set2-body', key: tab, 'data-tab': tab }, ...body),
         el('footer', { className: 'dsd-set2-foot' },
           el('button', { type: 'button', className: 'dsd-btn dsd-btn-primary', onClick: close }, t('settings.done')),
         ),
