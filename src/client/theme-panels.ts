@@ -52,6 +52,11 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsd-set2-head h2 { flex: 1; margin: 0; font-size: 17px; }
 .dsd-set2-model { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--dsd-text-3); }
 .dsd-set2-close { width: 32px; height: 32px; font-size: 18px; line-height: 1; }
+.dsd-set2-tabs { display: flex; flex: 0 0 auto; gap: 2px; padding: 0 14px; border-bottom: 1px solid var(--dsd-border); overflow-x: auto; scrollbar-width: thin; }
+.dsd-set2-tab { position: relative; flex: 0 0 auto; padding: 10px 12px; border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--dsd-text-3); white-space: nowrap; cursor: pointer; }
+.dsd-set2-tab:hover { color: var(--dsd-text-1); }
+.dsd-set2-tab[data-active="true"] { color: var(--dsd-text-1); font-weight: 600; }
+.dsd-set2-tab[data-active="true"]::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; background: var(--dsd-accent); }
 .dsd-set2-body { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
 .dsd-set2-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--dsd-border); }
 .dsd-set2-section { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--dsd-border); border-radius: 10px; background: var(--dsd-surface-1); }

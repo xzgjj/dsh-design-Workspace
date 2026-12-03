@@ -21,6 +21,8 @@ export interface PanelSnapshot {
   tab: Record<PageId, string>
   /** 设置抽屉是否打开。 */
   settingsOpen: boolean
+  /** 设置弹窗当前页签：设置 / 默认偏好·外观 / 版本 / 状态检测 / 模型设置。 */
+  settingsTab: 'general' | 'design' | 'version' | 'status' | 'model'
   /** 作品库抽屉是否打开（工位开始页的「打开」）。 */
   worksOpen: boolean
   /** 新建弹窗是否打开；放仓里而不是组件 state，重渲染不丢。 */
@@ -38,6 +40,7 @@ export interface PanelStore {
   setPage(page: PageId): void
   setTab(page: PageId, tab: string): void
   setSettings(open: boolean): void
+  setSettingsTab(tab: PanelSnapshot['settingsTab']): void
   setWorksOpen(open: boolean): void
   setNewOpen(open: boolean): void
   setSelectedProject(id: string | null): void
@@ -80,6 +83,7 @@ export function createPanelStore(deps: { fetchImpl: FetchLike }): PanelStore {
   page: 'home',
   tab: initialTabs(),
   settingsOpen: false,
+  settingsTab: 'general',
   worksOpen: false,
  newOpen: false,
   selectedProject: null,
@@ -135,6 +139,7 @@ export function createPanelStore(deps: { fetchImpl: FetchLike }): PanelStore {
   setPage: page => emit({ page }),
   setTab: (page, tab) => emit({ tab: { ...snapshot.tab, [page]: tab } }),
   setSettings: open => emit({ settingsOpen: open }),
+  setSettingsTab: settingsTab => emit({ settingsTab }),
   setWorksOpen: worksOpen => emit({ worksOpen }),
  setNewOpen: open => emit({ newOpen: open }),
   setSelectedProject: id => emit({ selectedProject: id }),

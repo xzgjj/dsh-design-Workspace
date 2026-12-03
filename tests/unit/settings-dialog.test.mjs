@@ -20,13 +20,14 @@ function fakeReact(effects) {
   }
 }
 
-function mount() {
+function mount(tab = 'general') {
   const effects = []
   const calls = []
   const React = fakeReact(effects)
   const store = {
-    get: () => ({ settingsOpen: true, status: null }),
+    get: () => ({ settingsOpen: true, settingsTab: tab, status: null }),
     setSettings: value => calls.push(['settings', value]),
+    setSettingsTab: value => calls.push(['tab', value]),
   }
   const Page = createSettingsPage({ React, t: key => key, store, fetchImpl: async () => ({ ok: false, status: 503, json: async () => ({}) }) })
   const tree = Page()
@@ -43,7 +44,14 @@ function find(node, predicate) {
   return null
 }
 
-test('弹窗骨架：遮罩 + dialog + 右上角关闭按钮，单页分组滚动', () => {
+function collect(node, predicate, out = []) {
+  if (node === null || typeof node !== 'object') return out
+  if (predicate(node)) out.push(node)
+  for (const child of node.children ?? []) collect(child, predicate, out)
+  return out
+}
+
+test('弹窗骨架：遮罩 + dialog + 右上角关闭按钮 + 顶部横排页签', () => {
   const { tree } = mount()
   assert.equal(tree.props.className, 'dsd-set2-mask')
   const dialog = tree.children[0]
@@ -53,11 +61,36 @@ test('弹窗骨架：遮罩 + dialog + 右上角关闭按钮，单页分组滚�
   const close = find(tree, node => node.type === 'button' && node.props.className?.includes('dsd-set2-close'))
   assert.ok(close !== null)
   assert.equal(close.children[0], '×')
-  // 单页分组：内容区独立滚动，底部还有一个明确的「完成」出口；不再有左栏页签。
+  // 横排页签（可滚动、可增删），内容区独立滚动，底部保留明确的「完成」出口。
+  const nav = find(tree, node => node.props?.className === 'dsd-set2-tabs')
+  assert.ok(nav !== null)
+  assert.equal(nav.props['aria-orientation'], 'horizontal')
+  assert.equal(nav.children.length, 5)
   assert.ok(find(tree, node => node.props?.className === 'dsd-set2-body') !== null)
   assert.ok(find(tree, node => node.props?.className === 'dsd-set2-foot') !== null)
-  assert.equal(find(tree, node => node.props?.className === 'dsd-set2-tabs'), null)
   assert.ok(find(tree, node => node.props?.className === 'dsd-set2-section') !== null)
+})
+
+test('点页签切到对应页面；激活态跟着 settingsTab 走', () => {
+  const { tree, calls } = mount('design')
+  const nav = find(tree, node => node.props?.className === 'dsd-set2-tabs')
+  const active = nav.children.filter(node => node.props['data-active'] === 'true')
+  assert.equal(active.length, 1)
+  assert.equal(active[0].props.role, 'tab')
+  nav.children[2].props.onClick()
+  assert.deepEqual(calls, [['tab', 'version']])
+})
+
+test('每个页签只放对应内容：状态检测有 Agent 运行，模型设置有生图模型', () => {
+  const statusTree = mount('status').tree
+  const statusSections = collect(statusTree, node => node.type === 'h3').map(node => node.children[0])
+  assert.ok(statusSections.includes('set2.status.agent'), '状态检测页要有 Agent 运行分组')
+  assert.equal(statusSections.includes('set2.image.title'), false)
+
+  const modelTree = mount('model').tree
+  const modelSections = collect(modelTree, node => node.type === 'h3').map(node => node.children[0])
+  assert.ok(modelSections.includes('set2.image.title'), '模型设置页要有生图模型分组')
+  assert.equal(modelSections.includes('set2.status.agent'), false)
 })
 
 test('底部「完成」按钮同样能关闭弹窗', () => {
