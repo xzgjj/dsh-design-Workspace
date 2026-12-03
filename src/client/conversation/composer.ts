@@ -133,6 +133,5 @@ export function renderComposer(props: ComposerProps): unknown {
         },
       }),
     ),
-    React.createElement('div', { className: 'dsdc-hint' }, t('chat.hint')),
   )
 }

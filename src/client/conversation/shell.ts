@@ -265,9 +265,20 @@ export function createConversationShell(deps: ConversationShellDeps): unknown {
               'div',
               { className: 'dsdc-welcome' },
               React.createElement('span', { className: 'dsdc-kicker' }, deps.t('chat.hero.kicker')),
-              React.createElement('h1', { className: 'dsdc-hero-title' }, deps.t('chat.hero.title')),
-              React.createElement('p', { className: 'dsdc-hero-lead' }, deps.t('chat.hero.lead')),
-              React.createElement('p', { className: 'dsdc-hero-sub' }, deps.t('chat.hero.sub')),
+              React.createElement(
+                'h1',
+                { className: 'dsdc-hero-title', 'aria-label': deps.t('chat.hero.title') },
+                ...Array.from(deps.t('chat.hero.title')).map((char, index) => React.createElement(
+                  'span',
+                  {
+                    key: `${char}-${index}`,
+                    className: 'dsdc-hero-char',
+                    'aria-hidden': 'true',
+                    style: { animationDelay: `${80 + index * 55}ms` },
+                  },
+                  char === ' ' ? '\u00A0' : char,
+                )),
+              ),
               composer,
               React.createElement(
                 'div',
