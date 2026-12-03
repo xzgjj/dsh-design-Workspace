@@ -303,9 +303,11 @@ function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, state: S
  const Drawer = createWorksDrawer({ React: deps.React, t: deps.t, store: deps.store })
  const snapshot = deps.store.get()
  const railOpen = snapshot.newOpen
+ const showRail = profile.rail === 'side'
  const head = deps.t(isPpt ? 'new.head.ppt' : 'new.head.station')
  const hint = deps.t(isPpt ? 'new.hint.ppt' : 'new.hint.station')
- return el(deps, 'div', { className: 'dsd-page dsd-page-start dsd-start-fill dsd-start-split', 'data-station': kind, style: { gridTemplateColumns: profile.columns, maxWidth: profile.maxWidth } },
+ const rootStyle = { gridTemplateColumns: profile.columns, maxWidth: profile.maxWidth, ...(showRail ? {} : { margin: '0 auto' }) }
+ return el(deps, 'div', { className: `dsd-page dsd-page-start dsd-start-fill${showRail ? ' dsd-start-split' : ' dsd-start-center'}`, 'data-station': kind, style: rootStyle },
   el(deps, 'section', { className: 'dsd-start-main' },
    el(deps, 'header', { className: 'dsd-start-head' },
     el(deps, 'div', { className: 'dsd-start-ident' },
@@ -331,7 +333,7 @@ function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, state: S
    renderExamples(deps, kind),
    state.workspace.panel,
   ),
-  el(deps, 'aside', { className: 'dsd-start-rail', 'data-open': String(railOpen), 'aria-label': head },
+  showRail ? el(deps, 'aside', { className: 'dsd-start-rail', 'data-open': String(railOpen), 'aria-label': head },
    el(deps, 'div', { className: 'dsd-start-rail-head' },
     el(deps, 'div', { className: 'dsd-start-rail-title' },
      el(deps, 'h2', { id: 'dsd-start-new-title' }, head),
@@ -353,7 +355,7 @@ function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, state: S
         deps.t(id === 'import' ? 'new.tab.import' : id === 'pptx' ? 'new.tab.pptx' : 'new.tab.blueprint'),
        )),
       ),
-  ),
+  ) : null,
   deps.React.createElement(Drawer, null),
  )
 }

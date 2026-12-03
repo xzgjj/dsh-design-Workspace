@@ -25,6 +25,9 @@ const START_CSS = `
 .dsd-start-fill .dsdc-inline { min-height: 0; }
 .dsd-start-chat .dsdc-inline { justify-content: flex-end; }
 .dsd-start-chat .dsdc-inline .dsdc-thread { min-height: 0; }
+.dsd-start-center .dsd-start-main,
+.dsd-start-center .dsd-start-head,
+.dsd-start-center .dsd-start-chat { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }
 `
 
 /** 拼成一份完整样式表，由 entry 注入一次。 */

@@ -11,14 +11,19 @@ test('PPT 左对话右新建约为 7:3，且四工位比例互不复制', () => 
   assert.match(ppt.columns, /7fr/)
   assert.match(ppt.columns, /3fr/)
   assert.equal(ppt.maxWidth, 'none')
+  assert.equal(ppt.rail, 'side')
   assert.notDeepEqual(stationProfile('page').columns, ppt.columns)
-  assert.notDeepEqual(stationProfile('page').columns, stationProfile('card').columns)
+  assert.notEqual(stationProfile('page').maxWidth, stationProfile('card').maxWidth)
+  assert.notEqual(stationProfile('card').maxWidth, stationProfile('text').maxWidth)
 })
 
-test('四个工位都让对话停靠底部，并绑定各自工作区', () => {
-  for (const kind of ['ppt', 'page', 'card', 'text']) {
+test('网页/卡片/文字去掉右栏，单列居中；对话都停靠底部', () => {
+  for (const kind of ['page', 'card', 'text']) {
     const profile = stationProfile(kind)
+    assert.equal(profile.rail, 'none', `${kind} 不应再有新建作品栏`)
+    assert.equal(profile.columns, 'minmax(0, 1fr)', `${kind} 只保留对话一列`)
     assert.equal(profile.chatDock, 'bottom')
     assert.equal(profile.workspaceKey, kind)
   }
+  assert.equal(stationProfile('ppt').chatDock, 'bottom')
 })
