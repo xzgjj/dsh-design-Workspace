@@ -34,21 +34,17 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsd-start-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .dsd-start-examples { display: flex; flex-wrap: wrap; gap: 6px; }
 .dsd-start h2 { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--dsd-text-2); }
-/* 工位开始页：雪山背景 + 液态玻璃（P14）。背景图按工位取一张，控件都压在磨砂玻璃上。 */
+/* 工位开始页：沿用页面原底色，不放背景图；只保留玻璃控件与对话。 */
 .dsd-page-start { max-width: 920px; }
-.dsd-start-hero { position: relative; padding: 8px 0 0; color: var(--dsd-text-1); }
-.dsd-start-hero-inner { display: flex; flex-direction: column; gap: 18px; max-width: 760px; }
-.dsd-start-head { display: flex; align-items: center; gap: 14px; }
-.dsd-start-icon { width: 46px; height: 46px; flex: 0 0 46px; display: grid; place-items: center; border-radius: 13px;
+.dsd-start-head { display: flex; align-items: center; gap: 12px; }
+.dsd-start-icon { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border-radius: 12px;
   border: 1px solid rgba(27,26,23,.08); background: rgba(255,255,255,.72); backdrop-filter: blur(16px) saturate(150%);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 6px 18px rgba(27,26,23,.06); font-size: 20px; color: var(--dsd-text-2); }
-.dsd-start-titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.dsd-start-hero h1 { margin: 0; font-size: 28px; line-height: 1.2; letter-spacing: -.02em; color: var(--dsd-text-1); }
-.dsd-start-hero .dsd-start-lede { color: var(--dsd-text-3); }
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 6px 18px rgba(27,26,23,.06); font-size: 18px; color: var(--dsd-text-2); }
+.dsd-start-head h1 { margin: 0; font-size: 26px; line-height: 1.2; letter-spacing: -.02em; color: var(--dsd-text-1); }
 .dsd-start-offline { margin: 0; font-size: 13px; color: var(--dsd-text-4); }
 .dsd-start-error { margin: 0; font-size: 12px; color: var(--dsd-danger); }
-.dsd-start-hero .dsd-start-examples { flex-direction: column; gap: 8px; margin-top: 2px; }
-.dsd-start-hero .dsd-start-examples h2 { margin: 0; font-size: 11px; letter-spacing: .06em; color: var(--dsd-text-4); }
+.dsd-start-examples { flex-direction: column; gap: 8px; margin-top: 2px; }
+.dsd-start-examples h2 { margin: 0; font-size: 11px; letter-spacing: .06em; color: var(--dsd-text-4); }
 /* 液态玻璃按钮：浅色磨砂玻璃，不用紫色；主操作只是更亮的白玻璃。 */
 .dsd-glass-btn { padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(27,26,23,.1);
   background: rgba(255,255,255,.72); color: var(--dsd-text-1); font: inherit; font-size: 12.5px; cursor: pointer;
@@ -65,27 +61,25 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
   cursor: pointer; backdrop-filter: blur(12px) saturate(150%);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.9); transition: background .16s ease, transform .16s ease; }
 .dsd-chip-btn:hover { background: rgba(255,255,255,.86); transform: translateY(-1px); }
-/* 内联对话：浅色玻璃台面。 */
-.dsdc-inline { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px;
-  border: 1px solid rgba(27,26,23,.08); background: rgba(255,255,255,.68);
-  backdrop-filter: blur(20px) saturate(150%); box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 12px 30px rgba(27,26,23,.06); }
-.dsdc-thread { display: flex; flex-direction: column; gap: 8px; max-height: 190px; overflow: auto; }
-.dsdc-turn { display: flex; flex-direction: column; gap: 4px; padding: 9px 12px; border-radius: 12px;
+/* 内联对话：一层，不再套外层面板；样式只作用于工位内联，绝不外溢到首页对话壳。 */
+.dsdc-inline { display: flex; flex-direction: column; gap: 10px; }
+.dsdc-inline .dsdc-thread { display: flex; flex-direction: column; gap: 8px; max-height: 190px; overflow: auto; }
+.dsdc-inline .dsdc-turn { display: flex; flex-direction: column; gap: 4px; padding: 9px 12px; border-radius: 12px;
   border: 1px solid rgba(27,26,23,.08); background: rgba(255,255,255,.7); font-size: 12.5px; color: var(--dsd-text-1); }
-.dsdc-turn[data-role="user"] { align-self: flex-end; max-width: 82%; background: rgba(244,243,240,.9); }
-.dsdc-turn-head { font-size: 11px; color: var(--dsd-text-4); }
-.dsdc-turn-body { line-height: 1.55; white-space: pre-wrap; }
-.dsdc-input-row { display: flex; align-items: flex-end; gap: 10px; }
-.dsdc-input { flex: 1; min-height: 74px; padding: 12px 14px; border-radius: 12px; resize: vertical;
+.dsdc-inline .dsdc-turn[data-role="user"] { align-self: flex-end; max-width: 82%; background: rgba(244,243,240,.9); }
+.dsdc-inline .dsdc-turn-head { font-size: 11px; color: var(--dsd-text-4); }
+.dsdc-inline .dsdc-turn-body { line-height: 1.55; white-space: pre-wrap; }
+.dsdc-inline .dsdc-input-row { display: flex; align-items: flex-end; gap: 10px; }
+.dsdc-inline .dsdc-input { flex: 1; min-height: 74px; padding: 12px 14px; border-radius: 12px; resize: vertical;
   border: 1px solid rgba(27,26,23,.1); background: rgba(255,255,255,.82); font: inherit; font-size: 13px; color: var(--dsd-text-1); }
-.dsdc-input:focus-visible { outline: 2px solid var(--dsd-focus); outline-offset: 1px; }
-.dsdc-input-actions { display: flex; }
-.dsdc-btn { padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(27,26,23,.12);
+.dsdc-inline .dsdc-input:focus-visible { outline: 2px solid var(--dsd-focus); outline-offset: 1px; }
+.dsdc-inline .dsdc-input-actions { display: flex; }
+.dsdc-inline .dsdc-btn { padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(27,26,23,.12);
   background: rgba(255,255,255,.9); color: var(--dsd-text-1); font: inherit; font-size: 12.5px; cursor: pointer;
   transition: background .16s ease, transform .16s ease; }
-.dsdc-btn[data-primary="true"] { background: #1B1A17; border-color: #1B1A17; color: #fff; }
-.dsdc-btn:disabled { opacity: .45; cursor: not-allowed; }
-.dsdc-error { margin: 0; font-size: 12px; color: var(--dsd-danger); }
+.dsdc-inline .dsdc-btn[data-primary="true"] { background: #1B1A17; border-color: #1B1A17; color: #fff; }
+.dsdc-inline .dsdc-btn:disabled { opacity: .45; cursor: not-allowed; }
+.dsdc-inline .dsdc-error { margin: 0; font-size: 12px; color: var(--dsd-danger); }
 /* 新建弹窗与抽屉 */
 .dsd-dialog.dsd-new { width: min(760px, 92vw); max-height: 88vh; overflow: auto; }
 .dsd-new-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--dsd-border); padding-bottom: 8px; }

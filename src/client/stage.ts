@@ -275,29 +275,18 @@ function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, prefs: R
  const Drawer = createWorksDrawer({ React: deps.React, t: deps.t, store: deps.store })
  const snapshot = deps.store.get()
  return el(deps, 'div', { className: 'dsd-page dsd-page-start' },
-  el(deps, 'section', {
-   className: 'dsd-start-hero',
-   'data-kind': kind,
-  },
-   el(deps, 'div', { className: 'dsd-start-hero-inner' },
-    el(deps, 'header', { className: 'dsd-start-head' },
-     el(deps, 'span', { className: 'dsd-start-icon', 'aria-hidden': 'true' }, HERO_GLYPH[kind]),
-     el(deps, 'div', { className: 'dsd-start-titles' },
-      el(deps, 'h1', { 'data-dsd-heading': '', tabIndex: -1 }, deps.t(findPage(page).labelKey)),
-      el(deps, 'p', { className: 'dsd-start-lede' }, deps.t(`start.lede.${kind}`)),
-     ),
-    ),
-    state.Inline === null
-     ? el(deps, 'p', { className: 'dsd-start-offline' }, deps.t('start.composer.offline'))
-     : deps.React.createElement(state.Inline, null),
-    el(deps, 'div', { className: 'dsd-start-actions' },
-     el(deps, 'button', { type: 'button', className: 'dsd-glass-btn dsd-glass-btn-primary', onClick: () => deps.store.setNewOpen(true), disabled: state.busy }, state.busy ? deps.t('start.creating') : deps.t('start.new')),
-     el(deps, 'button', { type: 'button', className: 'dsd-glass-btn', onClick: () => deps.store.setWorksOpen(true) }, deps.t('start.open')),
-    ),
-    state.error === '' ? null : el(deps, 'p', { className: 'dsd-start-error', role: 'alert' }, state.error),
-    renderExamples(deps, kind),
-   ),
+  el(deps, 'header', { className: 'dsd-start-head' },
+   el(deps, 'span', { className: 'dsd-start-icon', 'aria-hidden': 'true' }, HERO_GLYPH[kind]),
+   el(deps, 'h1', { 'data-dsd-heading': '', tabIndex: -1 }, deps.t(findPage(page).labelKey)),
   ),
+  state.Inline === null
+   ? el(deps, 'p', { className: 'dsd-start-offline' }, deps.t('start.composer.offline'))
+   : deps.React.createElement(state.Inline, null),
+  el(deps, 'div', { className: 'dsd-start-actions' },
+   el(deps, 'button', { type: 'button', className: 'dsd-glass-btn dsd-glass-btn-primary', onClick: () => deps.store.setNewOpen(true), disabled: state.busy }, state.busy ? deps.t('start.creating') : deps.t('start.new')),
+  ),
+  state.error === '' ? null : el(deps, 'p', { className: 'dsd-error', role: 'alert' }, state.error),
+  renderExamples(deps, kind),
   snapshot.newOpen ? deps.React.createElement(Dialog, null) : null,
   deps.React.createElement(Drawer, null),
  )

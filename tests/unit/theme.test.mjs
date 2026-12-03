@@ -64,14 +64,14 @@ test('导航胶囊：专属组标题类名、绝对定位、无选中项时隐�
 
 /**
  * 回归：开始页原先只有 `dsd-start-head` 等类名，没有任何 CSS，
- * 落到浏览器里就是纯白平铺——用户截图判为「太糟糕」。
- * 注意：背景保持应用原样，不复制参考图的雪山照片；只保留对话玻璃与动效。
+ * 落到浏览器里就是纯白平铺。背景保持应用原样，不复制参考图；
+ * 页面只留标题、一层对话与玻璃控件，不再套大面板。
  */
-test('工位开始页：不改背景、玻璃对话台与玻璃控件、动效齐全且不引入紫色', async () => {
+test('工位开始页：不改背景、单层玻璃对话、玻璃控件与动效齐全且不引入紫色', async () => {
   const source = await readFile(BUNDLE, 'utf8')
 
-  assert.doesNotMatch(source, /data:image\/jpeg;base64,/, '开始页不得再内联参考图背景')
-  assert.doesNotMatch(source, /\.dsd-start-hero\s*\{[^}]*background-image/, 'hero 不得再设置背景图')
+  assert.doesNotMatch(source, /data:image\/jpeg;base64,/, '开始页不得内联背景图')
+  assert.doesNotMatch(source, /\.dsd-start-hero\s*\{/, '大面板 hero 已移除')
   assert.doesNotMatch(source, /\.dsd-start-veil\s*\{/, '背景遮罩已移除')
 
   assert.match(source, /\.dsd-start-icon\s*\{[^}]*backdrop-filter: blur/, '工位图标块是浅色玻璃')
@@ -79,10 +79,11 @@ test('工位开始页：不改背景、玻璃对话台与玻璃控件、动效�
   assert.match(source, /\.dsd-glass-btn\s*\{[^}]*transition:/, '按钮保留过渡动效')
   assert.match(source, /\.dsd-chip-btn\s*\{[^}]*backdrop-filter: blur/, '示例 chip 是玻璃且带过渡')
 
-  assert.match(source, /\.dsdc-inline\s*\{[^}]*backdrop-filter: blur/, '对话台面是浅色玻璃')
-  assert.match(source, /\.dsdc-input-row\s*\{/, '内联对话输入行必须有布局')
-  assert.match(source, /\.dsdc-input\s*\{/, '内联对话 textarea 必须有样式')
-  assert.match(source, /\.dsdc-btn\s*\{[^}]*transition:/, '发送按钮保留动效')
+  assert.match(source, /\.dsdc-inline\s*\{/, '对话是一层容器')
+  assert.doesNotMatch(source, /\.dsdc-inline\s*\{[^}]*border-radius: 16px/, '对话不得再套外层面板')
+  assert.match(source, /\.dsdc-inline \.dsdc-input-row\s*\{/, '内联对话输入行必须有布局')
+  assert.match(source, /\.dsdc-inline \.dsdc-input\s*\{/, '内联对话 textarea 必须有样式')
+  assert.match(source, /\.dsdc-inline \.dsdc-btn\s*\{[^}]*transition:/, '发送按钮保留动效')
   assert.doesNotMatch(source, /rgba\(128,106,255/, '按钮不得再用紫色强调')
 })
 
