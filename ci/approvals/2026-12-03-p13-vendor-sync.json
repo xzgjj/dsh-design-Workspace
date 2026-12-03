@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-03-p13-vendor-sync",
+  "kinds": ["rules-change", "diff-budget"],
+  "author": "agent",
+  "approvedBy": "user",
+  "approvedAt": "2026-12-03",
+  "expires": "2026-12-17",
+  "paths": [
+    "scripts/build.mjs",
+    "scripts/ci/vendor-sync.mjs",
+    "tests/registry.md",
+    "docs/testing.md"
+  ],
+  "limits": {
+    "maxFiles": 80,
+    "maxLines": 4000
+  },
+  "reason": "P13-1 把 vendor rea 同步到上游 0.2.2（41 个文件、6 个新增，整包约 3.4k 行），并新增 fetch 绑定回归测试与目录/模型形状集成测试；vendor 同步必须带同步器与注册表登记，因此同时申请规则改动与本次 Diff 额度。用户本轮要求“最新 rea 接进来、首页模型跑通”，并授权对不构成风险的改动默认批准。"
+}
