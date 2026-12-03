@@ -44,7 +44,6 @@ await build({
   platform: 'browser',
   format: 'iife',
   target: 'es2022',
-  loader: { '.jpg': 'dataurl', '.jpeg': 'dataurl', '.png': 'dataurl' },
 })
 
 // 客户端里可单测的纯逻辑单独出 Node ESM，测试不必启动 IIFE bundle。
@@ -131,12 +130,17 @@ for (const [entry, outfile] of [
   ['src/host/trace/recorder.ts', 'lib/trace-recorder.js'],
   ['src/cli/trace.ts', 'lib/cli-trace.js'],
   ['src/client/design-prefs.ts', 'lib/design-prefs.js'],
+  ['src/client/nav.ts', 'lib/nav.js'],
   ['src/client/conversation/chat-client.ts', 'lib/chat-client.js'],
   ['src/client/conversation/activity.ts', 'lib/conversation-activity.js'],
   ['src/client/conversation/questions.ts', 'lib/conversation-questions.js'],
   ['src/client/conversation/files.ts', 'lib/conversation-files.js'],
   ['src/client/conversation/works.ts', 'lib/conversation-works.js'],
+  ['src/client/conversation/models.ts', 'lib/conversation-models.js'],
+  ['src/client/conversation/skills.ts', 'lib/conversation-skills.js'],
+  ['src/client/conversation/subagents.ts', 'lib/conversation-subagents.js'],
   ['src/host/conversation/design-agent.ts', 'lib/design-agent.js'],
+  ['src/host/conversation/design-skills.ts', 'lib/design-skills.js'],
 ]) {
   await build({
     ...shared,

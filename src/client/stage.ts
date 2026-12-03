@@ -13,7 +13,6 @@ import { createCanvasWorkbench } from './canvas/view.js'
 import type { PptClient, StyleCatalogView } from './ppt/client.js'
 import { createStationWorkbench } from './station/view.js'
 import type { StationClient } from './station/client.js'
-import webDawn from './assets/web-dawn.jpg'
 import { readPrefs } from './design-prefs.js'
 import { createNewProjectDialog, type NewProjectRequest } from './new-project.js'
 import { createWorksDrawer } from './works-drawer.js'
@@ -268,9 +267,6 @@ function renderExamples(deps: StageDeps, kind: WorkKind): unknown {
  )
 }
 
-/** 四个工位共用同一张雪山黄昏背景：只换标题与对话，不动画面。 */
-const HERO_ART = webDawn
-
 /** 工位标记，压在标题左侧的玻璃小方块里。 */
 const HERO_GLYPH: Record<WorkKind, string> = { page: '▤', ppt: '◫', card: '▭', text: '¶' }
 
@@ -282,9 +278,7 @@ function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, prefs: R
   el(deps, 'section', {
    className: 'dsd-start-hero',
    'data-kind': kind,
-   style: { backgroundImage: `url(${HERO_ART})` },
   },
-   el(deps, 'div', { className: 'dsd-start-veil' }),
    el(deps, 'div', { className: 'dsd-start-hero-inner' },
     el(deps, 'header', { className: 'dsd-start-head' },
      el(deps, 'span', { className: 'dsd-start-icon', 'aria-hidden': 'true' }, HERO_GLYPH[kind]),

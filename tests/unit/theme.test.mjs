@@ -63,25 +63,26 @@ test('导航胶囊：专属组标题类名、绝对定位、无选中项时隐�
 })
 
 /**
- * 回归：开始页原先只有 `dsd-start-head` 等类名，没有任何 CSS 与背景，
- * 落到浏览器里就是纯白平铺——用户截图判为「太糟糕」。这里把视觉骨架锁死。
+ * 回归：开始页原先只有 `dsd-start-head` 等类名，没有任何 CSS，
+ * 落到浏览器里就是纯白平铺——用户截图判为「太糟糕」。
+ * 注意：背景保持应用原样，不复制参考图的雪山照片；只保留对话玻璃与动效。
  */
-test('工位开始页：共用一张背景图、hero 遮罩与液态玻璃控件、内联对话样式齐全且不引入紫色', async () => {
+test('工位开始页：不改背景、玻璃对话台与玻璃控件、动效齐全且不引入紫色', async () => {
   const source = await readFile(BUNDLE, 'utf8')
 
-  const inlineImages = (source.match(/data:image\/jpeg;base64,/g) ?? []).length
-  assert.ok(inlineImages >= 1, `工位背景应内联进客户端产物，实际 ${inlineImages} 张`)
+  assert.doesNotMatch(source, /data:image\/jpeg;base64,/, '开始页不得再内联参考图背景')
+  assert.doesNotMatch(source, /\.dsd-start-hero\s*\{[^}]*background-image/, 'hero 不得再设置背景图')
+  assert.doesNotMatch(source, /\.dsd-start-veil\s*\{/, '背景遮罩已移除')
 
-  assert.match(source, /\.dsd-start-hero\s*\{[^}]*background-size: cover/, 'hero 必须铺满背景图')
-  assert.match(source, /\.dsd-start-veil\s*\{[^}]*backdrop-filter: blur/, '背景上必须有磨砂遮罩保证文字对比')
-  assert.match(source, /\.dsd-start-icon\s*\{[^}]*backdrop-filter: blur/, '工位图标块必须是玻璃')
-  assert.match(source, /\.dsd-glass-btn\s*\{[^}]*backdrop-filter: blur/, '开始页按钮必须是液态玻璃')
-  assert.match(source, /\.dsd-chip-btn\s*\{[^}]*backdrop-filter: blur/, '示例 chip 必须是玻璃且带过渡')
+  assert.match(source, /\.dsd-start-icon\s*\{[^}]*backdrop-filter: blur/, '工位图标块是浅色玻璃')
+  assert.match(source, /\.dsd-glass-btn\s*\{[^}]*backdrop-filter: blur/, '开始页按钮是浅色玻璃')
+  assert.match(source, /\.dsd-glass-btn\s*\{[^}]*transition:/, '按钮保留过渡动效')
+  assert.match(source, /\.dsd-chip-btn\s*\{[^}]*backdrop-filter: blur/, '示例 chip 是玻璃且带过渡')
 
+  assert.match(source, /\.dsdc-inline\s*\{[^}]*backdrop-filter: blur/, '对话台面是浅色玻璃')
   assert.match(source, /\.dsdc-input-row\s*\{/, '内联对话输入行必须有布局')
   assert.match(source, /\.dsdc-input\s*\{/, '内联对话 textarea 必须有样式')
-  assert.match(source, /\.dsd-start-hero \.dsdc-input\s*\{[^}]*rgba\(255,255,255,\.12\)/, '开始页输入框要切成深色玻璃')
-  assert.match(source, /\.dsd-start-hero \.dsdc-btn\[data-primary="true"\]\s*\{[^}]*rgba\(255,255,255,\.92\)/, '生成按钮用亮白玻璃，不用紫色')
+  assert.match(source, /\.dsdc-btn\s*\{[^}]*transition:/, '发送按钮保留动效')
   assert.doesNotMatch(source, /rgba\(128,106,255/, '按钮不得再用紫色强调')
 })
 
