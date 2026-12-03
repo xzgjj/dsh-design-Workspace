@@ -27,6 +27,9 @@ import { ChatService } from './services/chat.js'
 import type { LlmLike } from './conversation/model-chat.js'
 import { createAgentRuntime, type AgentFactoryLike } from './conversation/agent-bridge.js'
 import { createReaDeps, disposeRea, mountReaRoutes } from './conversation/rea-mount.js'
+import { AnnotationService } from './services/annotations.js'
+import { registerAnnotationRoutes } from './routes/annotations.js'
+import { registerPageAssetRoutes } from './routes/page-assets.js'
 import type { NativeDirectoryPicker } from '../vendor/rea/host/folder-picker.js'
 import { PRESET_ID, PRESET_TOOLS, PRESET_FILE, assertToolSurface, presetDefinition, readPresetRows, toolSurface, type PresetRegistryLike } from './conversation/preset.js'
 import { createEngine, type EngineAdapter } from './adapters/engine.js'
@@ -170,6 +173,7 @@ export function createDataApp(
   // 注册表是"按家族取适配器"的唯一入口；PPT 只有真引擎（带 styles）才进表。
   const engines = createEngineRegistry(typeof (engine as { styles?: unknown }).styles === 'function' ? [createPptAdapter(engine as unknown as Parameters<typeof createPptAdapter>[0]), pageEngine] : [pageEngine])
   const stations = new StationService(dataDir, pageEngine)
+  const annotations = new AnnotationService(dataDir)
   return createApp({
     status,
     onError: error => metrics.recordError(typeof (error as { code?: unknown }).code === 'string' ? String((error as { code?: unknown }).code) : 'INTERNAL'),
@@ -180,6 +184,8 @@ export function createDataApp(
       registerChatRoutes(instance, chat, dataDir)
       registerPptRoutes(instance, ppt)
       registerStationRoutes(instance, stations)
+      registerAnnotationRoutes(instance, annotations)
+      registerPageAssetRoutes(instance, dataDir)
       registerEngineRoutes(instance, { pptStyles: () => ppt.styles(), webSkills: () => inspectWebSkills() })
       registerMaintenanceRoutes(instance, dataDir, metrics)
       mountReaRoutes(instance, reaDeps)

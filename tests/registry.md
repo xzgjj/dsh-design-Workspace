@@ -49,3 +49,5 @@
 | `src/client` | unit | node | `tests/unit/client-panel.test.mjs` | fast, DOM stub |
 | `src/host/conversation/rea-mount.ts` | integration | node | `tests/integration/rea-routes.test.mjs` | fast, fake-ctx |
 | `src/client/conversation` | unit | node | `tests/unit/conversation-view.test.mjs` | fast, isolated |
+| `src/host/routes/annotations.ts` | integration | node | `tests/integration/annotations-api.test.mjs` | fast, tmpdir, fake-ctx |
+| `src/host/routes/page-assets.ts` | integration | node | `tests/integration/page-assets.test.mjs` | fast, tmpdir, fake-ctx |
