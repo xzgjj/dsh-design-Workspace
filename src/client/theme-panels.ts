@@ -36,6 +36,13 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsd-start h2 { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--dsd-text-2); }
 /* 工位开始页：对话外一律是页面底色；对话只占一块，不再铺满整页。 */
 .dsd-page-start { display: flex; flex-direction: column; gap: 16px; max-width: 920px; background: transparent; }
+/* 开始页要占满可视高度：标题与示例在上，输入卡沉底，中间整段留给回答。 */
+.dsd-start-fill { min-height: calc(100vh - 140px); padding-bottom: 20px; position: relative; }
+.dsd-start-fill .dsd-ws-pop { top: 0; right: 0; }
+.dsd-start-workspace { margin-left: auto; flex: 0 0 auto; }
+.dsd-start-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.dsd-start-chat .dsdc-inline { flex: 1; min-height: 0; height: 100%; }
+.dsd-start-chat .dsdc-inline .dsdc-thread { flex: 1; max-height: none; }
 .dsd-start-head { display: flex; align-items: center; gap: 12px; }
 .dsd-start-ident { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .dsd-start-icon { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border-radius: 12px;

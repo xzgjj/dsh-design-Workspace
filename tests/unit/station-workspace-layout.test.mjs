@@ -48,3 +48,18 @@ test('PPT 工位把对话排到最后一行，消息流可伸展', async () => {
   assert.match(thread, /flex: 1/)
   assert.match(thread, /max-height: none/)
 })
+
+test('开始页占满可视高度，输入卡沉底且工作区在右上', async () => {
+  const source = await sourceOf()
+  const fill = ruleOf(source, '.dsd-start-fill')
+  assert.match(fill, /min-height: calc\(100vh - 140px\)/)
+  assert.match(fill, /position: relative/)
+  const pop = ruleOf(source, '.dsd-start-fill .dsd-ws-pop')
+  assert.match(pop, /top: 0/)
+  assert.match(pop, /right: 0/)
+  const chat = ruleOf(source, '.dsd-start-chat .dsdc-inline .dsdc-thread')
+  assert.match(chat, /flex: 1/)
+  assert.match(chat, /max-height: none/)
+  const trigger = ruleOf(source, '.dsd-start-workspace')
+  assert.match(trigger, /margin-left: auto/)
+})

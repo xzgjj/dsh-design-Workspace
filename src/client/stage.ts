@@ -17,6 +17,8 @@ import { readPrefs } from './design-prefs.js'
 import { createNewProjectDialog, type NewProjectRequest } from './new-project.js'
 import { createWorksDrawer } from './works-drawer.js'
 import { ensureInlineComponent } from './conversation/inline-host.js'
+import { useStationWorkspace } from './station/workspace.js'
+import type { StationWorkspace } from './station/workspace.js'
 import type { ChatClient } from './conversation/chat-client.js'
 import { screenState } from './states.js'
 import type { PanelStore } from './store.js'
@@ -181,6 +183,7 @@ interface StartState {
  onCreate: (request: NewProjectRequest) => void
  onApplyTheme: (themeId: string, name: string) => void
  Inline: unknown
+ workspace: StationWorkspace
 }
 
 /** 开始页两个动作共用的 setter；抽到模块级以后 hook 只剩声明与装配。 */
@@ -241,6 +244,7 @@ function useStartState(deps: StageDeps, kind: WorkKind): StartState {
  // 组件实例只建一次：每帧新建组件类型会让输入框重挂、丢焦点。
  const inlineRef = React.useRef<unknown>(null)
  const Inline = ensureInlineComponent(deps, inlineRef)
+ const workspace = useStationWorkspace(deps)
 
  return {
   busy,
@@ -249,6 +253,7 @@ function useStartState(deps: StageDeps, kind: WorkKind): StartState {
   onCreate: request => createRequest(deps, request, sets),
   onApplyTheme: (themeId, name) => applyThemeRequest(deps, kind, themeId, name, sets),
   Inline,
+  workspace,
  }
 }
 
@@ -274,18 +279,30 @@ function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, prefs: R
  const Dialog = createNewProjectDialog({ React: deps.React, t: deps.t, kind, prefs, onCreate: state.onCreate, onClose: () => deps.store.setNewOpen(false) })
  const Drawer = createWorksDrawer({ React: deps.React, t: deps.t, store: deps.store })
  const snapshot = deps.store.get()
- return el(deps, 'div', { className: 'dsd-page dsd-page-start' },
+ return el(deps, 'div', { className: 'dsd-page dsd-page-start dsd-start-fill' },
   el(deps, 'header', { className: 'dsd-start-head' },
    el(deps, 'div', { className: 'dsd-start-ident' },
     el(deps, 'h1', { 'data-dsd-heading': '', tabIndex: -1 }, deps.t(findPage(page).labelKey)),
     el(deps, 'span', { className: 'dsd-start-icon', 'aria-hidden': 'true' }, HERO_GLYPH[kind]),
    ),
+   deps.sessions === undefined
+    ? null
+    : el(deps, 'button', {
+       type: 'button',
+       className: `dsd-btn dsd-btn-quiet dsd-start-workspace${state.workspace.open ? ' is-active' : ''}`,
+       'aria-expanded': String(state.workspace.open),
+       onClick: state.workspace.toggle,
+      }, deps.t('chat.ws.title')),
   ),
+  renderExamples(deps, kind),
+  state.error === '' ? null : el(deps, 'p', { className: 'dsd-error', role: 'alert' }, state.error),
   state.Inline === null
    ? el(deps, 'p', { className: 'dsd-start-offline' }, deps.t('start.composer.offline'))
-   : deps.React.createElement(state.Inline, null),
-  state.error === '' ? null : el(deps, 'p', { className: 'dsd-error', role: 'alert' }, state.error),
-  renderExamples(deps, kind),
+   : el(deps, 'div', { className: 'dsd-start-chat' }, deps.React.createElement(state.Inline, {
+      session: state.workspace.session,
+      onBusy: state.workspace.setChatBusy,
+     })),
+  state.workspace.panel,
   snapshot.newOpen ? deps.React.createElement(Dialog, null) : null,
   deps.React.createElement(Drawer, null),
  )
