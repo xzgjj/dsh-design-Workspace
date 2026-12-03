@@ -280,7 +280,7 @@ function renderPanelFrame(deps: PanelDeps, snapshot: ReturnType<PanelStore['get'
 }
 
 export function createPanel(deps: PanelDeps): unknown {
- const Conversation = createConversationPage({ React: deps.React, t: deps.t, fetchImpl: deps.fetchImpl, ...(deps.chat === undefined ? {} : { chat: deps.chat }), openWorks: () => deps.store.setPage('works') })
+ const Conversation = createConversationPage({ React: deps.React, t: deps.t, fetchImpl: deps.fetchImpl, ...(deps.chat === undefined ? {} : { chat: deps.chat }) })
  const Works = createWorks(deps)
  const Stage = createStage({ React: deps.React, t: deps.t, store: deps.store, ppt: deps.ppt, station: deps.station, ...(deps.chat === undefined ? {} : { chat: deps.chat }), ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }) })
  const Settings = createSettingsPage({ React: deps.React, t: deps.t, store: deps.store, ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }) })
