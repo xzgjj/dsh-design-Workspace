@@ -20,14 +20,13 @@ function fakeReact(effects) {
   }
 }
 
-function mount(tab = 'general') {
+function mount() {
   const effects = []
   const calls = []
   const React = fakeReact(effects)
   const store = {
-    get: () => ({ settingsOpen: true, settingsTab: tab, status: null }),
+    get: () => ({ settingsOpen: true, status: null }),
     setSettings: value => calls.push(['settings', value]),
-    setSettingsTab: value => calls.push(['tab', value]),
   }
   const Page = createSettingsPage({ React, t: key => key, store, fetchImpl: async () => ({ ok: false, status: 503, json: async () => ({}) }) })
   const tree = Page()
@@ -44,7 +43,7 @@ function find(node, predicate) {
   return null
 }
 
-test('弹窗骨架：遮罩 + dialog + 右上角关闭按钮，不再整页替换', () => {
+test('弹窗骨架：遮罩 + dialog + 右上角关闭按钮，单页分组滚动', () => {
   const { tree } = mount()
   assert.equal(tree.props.className, 'dsd-set2-mask')
   const dialog = tree.children[0]
@@ -54,9 +53,19 @@ test('弹窗骨架：遮罩 + dialog + 右上角关闭按钮，不再整页替�
   const close = find(tree, node => node.type === 'button' && node.props.className?.includes('dsd-set2-close'))
   assert.ok(close !== null)
   assert.equal(close.children[0], '×')
-  // 左栏竖排页签仍在，内容区独立滚动。
-  assert.ok(find(tree, node => node.props?.className === 'dsd-set2-tabs') !== null)
+  // 单页分组：内容区独立滚动，底部还有一个明确的「完成」出口；不再有左栏页签。
   assert.ok(find(tree, node => node.props?.className === 'dsd-set2-body') !== null)
+  assert.ok(find(tree, node => node.props?.className === 'dsd-set2-foot') !== null)
+  assert.equal(find(tree, node => node.props?.className === 'dsd-set2-tabs'), null)
+  assert.ok(find(tree, node => node.props?.className === 'dsd-set2-section') !== null)
+})
+
+test('底部「完成」按钮同样能关闭弹窗', () => {
+  const { tree, calls } = mount()
+  const foot = find(tree, node => node.props?.className === 'dsd-set2-foot')
+  const done = find(foot, node => node.type === 'button')
+  done.props.onClick()
+  assert.deepEqual(calls, [['settings', false]])
 })
 
 test('点击遮罩空白处关闭；点弹窗内部不关闭', () => {

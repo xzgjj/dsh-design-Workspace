@@ -52,11 +52,8 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsd-set2-head h2 { flex: 1; margin: 0; font-size: 17px; }
 .dsd-set2-model { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--dsd-text-3); }
 .dsd-set2-close { width: 32px; height: 32px; font-size: 18px; line-height: 1; }
-.dsd-set2-main { flex: 1; min-height: 0; display: flex; }
-.dsd-set2-tabs { display: flex; flex-direction: column; gap: 4px; width: 168px; flex: 0 0 168px; padding: 12px; border-right: 1px solid var(--dsd-border); background: var(--dsd-surface-2); }
-.dsd-set2-tab { text-align: left; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 13px; color: var(--dsd-text-2); cursor: pointer; }
-.dsd-set2-tab[data-active="true"] { background: var(--dsd-surface-1); color: var(--dsd-text-1); font-weight: 600; box-shadow: inset 2px 0 0 rgba(27,26,23,.18); }
-.dsd-set2-body { flex: 1; min-width: 0; overflow: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+.dsd-set2-body { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+.dsd-set2-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--dsd-border); }
 .dsd-set2-section { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--dsd-border); border-radius: 10px; background: var(--dsd-surface-1); }
 .dsd-set2-section h3 { margin: 0; font-size: 13px; color: var(--dsd-text-2); }
 .dsd-set2-rows { display: flex; flex-direction: column; gap: 8px; }
@@ -68,8 +65,8 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsd-set2-note { margin: 0; font-size: 11px; color: var(--dsd-text-4); }
 .dsd-set2-body select, .dsd-set2-body input[type="text"] { padding: 5px 8px; border: 1px solid var(--dsd-border); border-radius: 6px; background: var(--dsd-surface-1); font: inherit; font-size: 12px; color: var(--dsd-text-1); }
 @media (max-width: 720px) {
-  .dsd-set2-main { flex-direction: column; }
-  .dsd-set2-tabs { flex-direction: row; width: auto; flex-basis: auto; border-right: 0; border-bottom: 1px solid var(--dsd-border); }
+  .dsd-set2 { width: 96vw; max-height: 92vh; }
+  .dsd-set2-head { flex-wrap: wrap; }
 }
 @media (max-width: 1180px) {
   .dsd-nav { width: 176px; flex-basis: 176px; }

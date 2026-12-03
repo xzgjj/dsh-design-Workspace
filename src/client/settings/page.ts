@@ -1,15 +1,13 @@
 /**
- * 设置弹窗（P13-3）：照 dsh-media-desk 的交互——遮罩 + 居中弹窗 + 三路退出。
+ * 设置弹窗（P13-3）：照 dsh-media-desk 的交互——遮罩 + 居中弹窗 + 单页分组滚动。
  *
- * 退出路径必须三条都可用：右上角 `×`、`Escape`、点击遮罩空白处；
+ * 退出路径必须三条都可用：右上角 `×`、`Escape`、点击遮罩空白处，外加底部「完成」；
  * 关闭后焦点回到打开前的元素（通常是齿轮按钮），不留焦点在已卸载的页面里。
  *
- * 三个页签（左侧竖排）：
- * 1. 设置：模型、队列、外观、版本；
- * 2. 设计：网页默认风格、PPT 默认主题、密度、动效与技能清单；
- * 3. 模型助手：preset、四类工具、当前模型、取消策略，以及生图接入面板。
+ * 页面按业务分组从上到下排：模型助手（模型、preset、工具、取消策略、生图接入）、
+ * 设计默认、外观与版本。不分页签，避免每加一组功能就多一个入口。
  *
- * 结构：数据加载在 `useSettingsProbe`，三个页签各有一个纯渲染函数，
+ * 结构：数据加载在 `useSettingsProbe`，每组一个纯渲染函数，
  * SettingsPage 只负责装配——避免一个组件同时管请求、状态和排版。
  */
 
@@ -21,22 +19,12 @@ import { bindFetch } from '../fetch.js'
 import type { SkillView } from '../../shared/skill.js'
 import { createImagePanel } from './image-panel.js'
 
-export type SettingsTab = 'general' | 'design' | 'agent'
-
-const TABS: Array<{ id: SettingsTab; labelKey: string }> = [
-  { id: 'general', labelKey: 'set2.tab.general' },
-  { id: 'design', labelKey: 'set2.tab.design' },
-  { id: 'agent', labelKey: 'set2.tab.agent' },
-]
-
 interface AgentInfoView {
   available: boolean
   preset: string | null
   tools: Array<{ family: string; id: string; name: string }>
   model: string | null
 }
-
-
 
 const API = '/des-design/api'
 
@@ -74,40 +62,6 @@ async function fetchData<T>(fetchImpl: FetchLike, path: string): Promise<T | nul
   return body?.ok === true && body.data !== undefined ? body.data : null
 }
 
-function renderNav(React: ReactApi, t: Translate, tab: SettingsTab, store: PanelStore): unknown {
-  return React.createElement('nav', { className: 'dsd-set2-tabs', role: 'tablist', 'aria-orientation': 'vertical' },
-    ...TABS.map(item => React.createElement('button', {
-      key: item.id,
-      type: 'button',
-      role: 'tab',
-      className: 'dsd-set2-tab',
-      'data-active': String(tab === item.id),
-      'aria-selected': String(tab === item.id),
-      onClick: () => store.setSettingsTab(item.id),
-    }, t(item.labelKey))),
-  )
-}
-
-function renderGeneral(React: ReactApi, t: Translate, snapshot: PanelSnapshot): unknown[] {
-  const queue = snapshot.status?.queue
-  const versions = snapshot.status
-  return [
-    section(React, t('set2.general.model'), [
-      row(React, t('settings.model.current'), modelText(t, snapshot)),
-      row(React, t('set2.general.queue'), `${queue?.running ?? 0} / ${queue?.queued ?? 0}`),
-    ]),
-    section(React, t('settings.appearance.title'), [
-      row(React, t('settings.appearance.theme'), t('settings.appearance.themeValue')),
-      row(React, t('settings.appearance.motion'), prefersReduced() ? t('settings.appearance.reduced') : t('settings.appearance.full')),
-    ]),
-    section(React, t('settings.version.title'), [
-      row(React, 'package', versions?.packageVersion ?? '—'),
-      row(React, 'contract', String(versions?.contractVersion ?? '—')),
-      row(React, 'adapter', String(versions?.adapterVersion ?? '—')),
-    ]),
-  ]
-}
-
 /** 取事件里的字符串；形状不确定时退回给定默认。 */
 function pick(event: Record<string, unknown>, fallback: string): string {
   return String((event.target as { value?: string } | undefined)?.value ?? fallback)
@@ -126,15 +80,44 @@ function optionSelect(React: ReactApi, value: string, onChange: (value: string) 
   }, ...options.map(([id, label]) => React.createElement('option', { key: id, value: id }, label)))
 }
 
+function skillRows(React: ReactApi, t: Translate, skills: SkillView[]): unknown[] {
+  if (skills.length === 0) return [React.createElement('p', { className: 'dsd-set2-note' }, t('set2.design.skills.empty'))]
+  return skills.map(item => React.createElement('div', { className: 'dsd-set2-skill', key: item.name, 'data-on': String(item.detected) },
+    React.createElement('span', { className: 'dsd-set2-skill-name' }, item.name),
+    React.createElement('span', { className: 'dsd-set2-skill-label' }, `${item.label} · ${item.layer === 'knowledge' ? t('set2.design.knowledge') : t('set2.design.render')}`),
+    React.createElement('span', { className: 'dsd-set2-skill-purpose' }, item.purpose),
+    React.createElement('span', { className: 'dsd-set2-skill-state' }, item.detected ? t('set2.detected') : t('set2.missing')),
+  ))
+}
+
+function toolRows(React: ReactApi, t: Translate, info: AgentInfoView | null): unknown[] {
+  const tools = info?.tools ?? []
+  if (tools.length === 0) return [React.createElement('p', { className: 'dsd-set2-note' }, t('set2.agent.tools.empty'))]
+  return tools.map(tool => React.createElement('div', { className: 'dsd-set2-tool', key: tool.id },
+    React.createElement('span', { className: 'dsd-set2-tool-family' }, FAMILY_LABEL[tool.family] ?? tool.family),
+    React.createElement('span', { className: 'dsd-set2-tool-pkg' }, tool.name),
+  ))
+}
+
+function renderAssistant(React: ReactApi, t: Translate, info: AgentInfoView | null, snapshot: PanelSnapshot, ImagePanel: unknown): unknown[] {
+  const tools = info?.tools ?? []
+  return [
+    section(React, t('set2.agent.preset'), [
+      row(React, t('set2.agent.preset'), info?.preset ?? 'des-design'),
+      row(React, t('set2.agent.model'), info?.model ?? modelText(t, snapshot)),
+      row(React, t('set2.agent.toolcount'), info === null ? '—' : String(tools.length), tools.length === 4 ? 'ok' : 'warn'),
+      row(React, t('set2.agent.cancel.rule'), t('set2.agent.cancel.value')),
+      row(React, t('set2.agent.cancel.watchdog'), t('set2.agent.cancel.watchdog.value')),
+    ]),
+    section(React, t('set2.agent.tools'), toolRows(React, t, info)),
+    section(React, t('set2.image.title'), [
+      React.createElement('p', { className: 'dsd-set2-note' }, t('set2.image.lede')),
+      React.createElement(ImagePanel, null),
+    ]),
+  ]
+}
+
 function renderDesign(React: ReactApi, t: Translate, prefs: DesignPrefs, saved: boolean, skills: SkillView[], patch: (value: Partial<DesignPrefs>) => void): unknown[] {
-  const skillRows = skills.length === 0
-    ? [React.createElement('p', { className: 'dsd-set2-note' }, t('set2.design.skills.empty'))]
-    : skills.map(item => React.createElement('div', { className: 'dsd-set2-skill', key: item.name, 'data-on': String(item.detected) },
-        React.createElement('span', { className: 'dsd-set2-skill-name' }, item.name),
-        React.createElement('span', { className: 'dsd-set2-skill-label' }, `${item.label} · ${item.layer === 'knowledge' ? t('set2.design.knowledge') : t('set2.design.render')}`),
-        React.createElement('span', { className: 'dsd-set2-skill-purpose' }, item.purpose),
-        React.createElement('span', { className: 'dsd-set2-skill-state' }, item.detected ? t('set2.detected') : t('set2.missing')),
-      ))
   return [
     section(React, t('set2.design.defaults'), [
       fieldOf(React, t('set2.design.pageStyle'), optionSelect(React, prefs.pageStyle, value => patch({ pageStyle: value }), [['editorial', '编辑部 · 黑白纸感'], ['swiss', '瑞士 · 网格克制'], ['soft', '暖白 · 产品叙事']]), 'pageStyle'),
@@ -147,37 +130,22 @@ function renderDesign(React: ReactApi, t: Translate, prefs: DesignPrefs, saved: 
       fieldOf(React, t('set2.design.motion'), optionSelect(React, prefs.motion, value => patch({ motion: value as DesignPrefs['motion'] }), [['full', t('settings.appearance.full')], ['reduced', t('settings.appearance.reduced')]]), 'motion'),
       row(React, t('set2.design.saved'), saved ? t('set2.design.saved.ok') : t('set2.design.saved.local'), saved ? 'ok' : 'warn'),
     ]),
-    section(React, t('set2.design.skills'), skillRows),
+    section(React, t('set2.design.skills'), skillRows(React, t, skills)),
   ]
 }
 
-function toolRows(React: ReactApi, t: Translate, info: AgentInfoView | null): unknown[] {
-  if (info === null) return [React.createElement('p', { className: 'dsd-set2-note' }, t('set2.agent.tools.empty'))]
-  const tools = info.tools ?? []
-  if (tools.length === 0) return [React.createElement('p', { className: 'dsd-set2-note' }, t('set2.agent.tools.empty'))]
-  return tools.map(tool => React.createElement('div', { className: 'dsd-set2-tool', key: tool.id },
-    React.createElement('span', { className: 'dsd-set2-tool-family' }, FAMILY_LABEL[tool.family] ?? tool.family),
-    React.createElement('span', { className: 'dsd-set2-tool-pkg' }, tool.name),
-  ))
-}
-
-function renderAgent(React: ReactApi, t: Translate, info: AgentInfoView | null, snapshot: PanelSnapshot, ImagePanel: unknown): unknown[] {
-  const count = info === null ? '—' : String(info.tools?.length ?? 0)
-  const countTone = info !== null && info.tools?.length === 4 ? 'ok' : 'warn'
+function renderAppearance(React: ReactApi, t: Translate, snapshot: PanelSnapshot): unknown[] {
+  const queue = snapshot.status?.queue
   return [
-    section(React, t('set2.agent.preset'), [
-      row(React, t('set2.agent.preset'), info?.preset ?? 'des-design'),
-      row(React, t('set2.agent.model'), info?.model ?? modelText(t, snapshot)),
-      row(React, t('set2.agent.toolcount'), count, countTone),
+    section(React, t('settings.appearance.title'), [
+      row(React, t('settings.appearance.theme'), t('settings.appearance.themeValue')),
+      row(React, t('settings.appearance.motion'), prefersReduced() ? t('settings.appearance.reduced') : t('settings.appearance.full')),
+      row(React, t('set2.general.queue'), `${queue?.running ?? 0} / ${queue?.queued ?? 0}`),
     ]),
-    section(React, t('set2.agent.tools'), toolRows(React, t, info)),
-    section(React, t('set2.agent.cancel'), [
-      row(React, t('set2.agent.cancel.rule'), t('set2.agent.cancel.value')),
-      row(React, t('set2.agent.cancel.watchdog'), t('set2.agent.cancel.watchdog.value')),
-    ]),
-    section(React, t('set2.image.title'), [
-      React.createElement('p', { className: 'dsd-set2-note' }, t('set2.image.lede')),
-      React.createElement(ImagePanel, null),
+    section(React, t('settings.version.title'), [
+      row(React, 'package', snapshot.status?.packageVersion ?? '—'),
+      row(React, 'contract', String(snapshot.status?.contractVersion ?? '—')),
+      row(React, 'adapter', String(snapshot.status?.adapterVersion ?? '—')),
     ]),
   ]
 }
@@ -195,10 +163,6 @@ function useSettingsProbe(React: ReactApi, fetchImpl: FetchLike, open: boolean, 
       .catch(() => { /* 同上 */ })
     return () => { alive = false }
   }, [open])
-}
-
-function tabOf(snapshot: PanelSnapshot): SettingsTab {
-  return snapshot.settingsTab ?? 'general'
 }
 
 /**
@@ -232,7 +196,7 @@ export function createSettingsPage(deps: { React: ReactApi; t: Translate; store:
       }
       window.addEventListener('keydown', closeOnEsc, true)
       const dialog = dialogRef.current
-      const first = dialog?.querySelector<HTMLElement>('input, textarea, select, button.dsd-set2-tab')
+      const first = dialog?.querySelector<HTMLElement>('input, textarea, select, button.dsd-set2-close')
       first?.focus()
       return () => {
         window.removeEventListener('keydown', closeOnEsc, true)
@@ -245,14 +209,8 @@ export function createSettingsPage(deps: { React: ReactApi; t: Translate; store:
       setPrefs(next)
       setSaved(writePrefs(next))
     }
-    const tab = tabOf(snapshot)
     const el = React.createElement
     const ImagePanel = createImagePanel({ React, t, fetchImpl })
-    const body = tab === 'general'
-      ? renderGeneral(React, t, snapshot)
-      : tab === 'design'
-        ? renderDesign(React, t, prefs, saved, skills, patchPrefs)
-        : renderAgent(React, t, info, snapshot, ImagePanel)
     const close = (): void => store.setSettings(false)
 
     return el('div', {
@@ -273,9 +231,13 @@ export function createSettingsPage(deps: { React: ReactApi; t: Translate; store:
           el('span', { className: 'dsd-set2-model' }, modelText(t, snapshot)),
           el('button', { type: 'button', className: 'dsd-icon-btn dsd-set2-close', onClick: close, 'aria-label': t('settings.close') }, '×'),
         ),
-        el('div', { className: 'dsd-set2-main' },
-          renderNav(React, t, tab, store),
-          el('div', { className: 'dsd-set2-body', 'data-tab': tab }, ...body),
+        el('div', { className: 'dsd-set2-body' },
+          ...renderAssistant(React, t, info, snapshot, ImagePanel),
+          ...renderDesign(React, t, prefs, saved, skills, patchPrefs),
+          ...renderAppearance(React, t, snapshot),
+        ),
+        el('footer', { className: 'dsd-set2-foot' },
+          el('button', { type: 'button', className: 'dsd-btn dsd-btn-primary', onClick: close }, t('settings.close')),
         ),
       ),
     )
