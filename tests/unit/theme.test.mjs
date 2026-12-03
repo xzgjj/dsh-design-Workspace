@@ -90,3 +90,14 @@ test('工位开始页：不改背景、单层玻璃对话、玻璃控件与动�
   assert.doesNotMatch(source, /rgba\(128,106,255/, '按钮不得再用紫色强调')
 })
 
+
+
+test('设置弹窗尺寸固定：切换页签不改变宽高，内容在 body 内滚动', async () => {
+  const source = await readFile(BUNDLE, 'utf8')
+  const rule = source.match(/\.dsd-set2\s*\{([^}]*)\}/)?.[1] ?? ''
+  assert.ok(rule !== '', '缺少 .dsd-set2 主规则')
+  assert.match(rule, /width: min\(900px, 94vw\)/, '宽度按视口封顶，不随内容变化')
+  assert.match(rule, /height: min\(760px, 88vh\)/, '高度固定为 760 / 88vh，不随页签内容变化')
+  assert.doesNotMatch(rule, /height: auto/, '不得回到内容自适应')
+  assert.doesNotMatch(rule, /max-height/, '固定高度后不再需要 max-height 兜底')
+})

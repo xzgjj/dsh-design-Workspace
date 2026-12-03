@@ -115,7 +115,7 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 /* P13-3 设置弹窗：遮罩 + 居中面板 + 顶部横排玻璃页签（交互对齐 dsh-media-desk） */
 .dsd-set2-mask { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px;
   background: rgba(240,243,247,.42); backdrop-filter: blur(16px) saturate(130%); }
-.dsd-set2 { width: min(900px, 94vw); height: auto; max-height: min(760px, 88vh); min-height: 360px; display: flex; flex-direction: column; overflow: hidden;
+.dsd-set2 { width: min(900px, 94vw); height: min(760px, 88vh); min-height: 0; display: flex; flex-direction: column; overflow: hidden;
   border: 1px solid rgba(255,255,255,.72); border-radius: 20px;
   background: rgba(255,255,255,.9);
   backdrop-filter: blur(30px) saturate(150%);
@@ -172,7 +172,7 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsd-set2 .dsd-btn-primary:hover { background: rgba(38,37,33,.98); }
 .dsd-set2 .dsd-btn:disabled, .dsd-set2 .dsd-icon-btn:disabled { opacity: .45; transform: none; cursor: not-allowed; }
 @media (max-width: 720px) {
-  .dsd-set2 { width: 96vw; max-height: 92vh; }
+  .dsd-set2 { width: 96vw; height: 92vh; }
   .dsd-set2-head { flex-wrap: wrap; }
 }
 @media (max-width: 1180px) {
