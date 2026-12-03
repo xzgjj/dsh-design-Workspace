@@ -3,7 +3,7 @@
  *
  * 分层：
  * 1. `useDialogue` 管协议与状态；
- * 2. `renderComposer` / `renderWorkspace` / `renderTurn` 各管一块渲染；
+ * 2. `renderComposer` / `workspaceElement` / `renderTurn` 各管一块渲染；
  * 3. 本文件只做装配、拖放与页签。
  *
  * 右侧固定是 REA 工作区（工作区分组 + 多会话），不再列作品；
@@ -21,7 +21,7 @@ import { useDialogue } from './dialogue.js'
 import { renderComposer, restoreCaret } from './composer.js'
 import { replaceToken, type TokenHit } from './composer-token.js'
 import { usePicker } from './picker.js'
-import { renderWorkspace } from './workspace.js'
+import { workspaceElement } from './workspace.js'
 import { createActivityGroup, renderLiveTurn, renderTurn } from './render-turn.js'
 import { createQuestionCard } from './question-card.js'
 import { renderStats, renderTrace } from './stats-view.js'
@@ -235,7 +235,7 @@ export function createConversationShell(deps: ConversationShellDeps): unknown {
       ? deps.t('chat.model.default')
       : `${prefs.modelRoute.provider} · ${prefs.modelRoute.model}`
     const panel = panelOpen && deps.sessions !== undefined
-      ? renderWorkspace({
+      ? workspaceElement({
           React,
           t: deps.t,
           sessions: deps.sessions,

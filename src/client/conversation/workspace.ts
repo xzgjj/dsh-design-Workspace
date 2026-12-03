@@ -34,6 +34,17 @@ export interface WorkspacePanelDeps {
 
 type Target = { kind: 'session'; id: string } | { kind: 'workspace'; path: string }
 
+/**
+ * 把面板作为组件挂到父级。
+ *
+ * 关键：不能直接 `renderWorkspace(deps)`。它内部有 useState/useEffect，
+ * 直接调用会把 hooks 记到父组件上；面板一关一开，父级 hook 数量变化，
+ * React 会报 "Rendered more/fewer hooks"，表现为点了没反应或白屏。
+ */
+export function workspaceElement(deps: WorkspacePanelDeps): unknown {
+ return deps.React.createElement(renderWorkspace as never, deps as unknown as Record<string, unknown>)
+}
+
 function isTarget(value: Target | null, kind: Target['kind'], key: string): boolean {
   return value !== null && value.kind === kind && (value.kind === 'session' ? value.id : value.path) === key
 }

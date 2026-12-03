@@ -111,6 +111,8 @@ function useInline(deps: InlineChatDeps, controlled: InlineSessionView | null) {
   if (controlled !== null) {
    setConversationId(controlled.id)
    setTurns(controlled.turns)
+   setStreaming('')
+   setFailure('')
    return undefined
   }
   let alive = true

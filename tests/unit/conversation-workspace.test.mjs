@@ -7,7 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { renderWorkspace } from '../../lib/conversation-workspace.js'
+import { renderWorkspace, workspaceElement } from '../../lib/conversation-workspace.js'
 
 function fakeReact() {
  const states = []
@@ -159,6 +159,22 @@ test('删除会话先出确认行，确认后才发请求并通知外层', async
  await tick()
  assert.deepEqual(box.calls[0], ['remove', 's1'])
  assert.deepEqual(box.deleted, ['s1'])
+})
+
+test('面板以组件边界挂载，开关不把 hooks 记到父组件', () => {
+ const fake = fakeReact()
+ const node = workspaceElement({
+  React: fake.React,
+  t: key => key,
+  sessions: { history: async () => historyOf() },
+  activeId: '',
+  busy: false,
+  onOpen: () => {},
+  onCreated: () => {},
+  onDeleted: () => {},
+ })
+ assert.equal(node.type, renderWorkspace, '必须是 createElement，而不是直接调用')
+ assert.equal(node.props.sessions !== undefined, true)
 })
 
 test('会话切换等待 Promise 并防重复点击，结束后恢复', async () => {

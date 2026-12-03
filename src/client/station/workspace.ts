@@ -7,7 +7,7 @@
 
 import type { Translate, ReactApi } from '../types.js'
 import type { InlineSessionView } from '../conversation/inline.js'
-import { renderWorkspace } from '../conversation/workspace.js'
+import { workspaceElement } from '../conversation/workspace.js'
 import type { SessionHistory, SessionsClient } from '../conversation/sessions.js'
 
 /** 工位工作区桥的依赖；`sessions` 缺省时整个入口不出现。 */
@@ -59,7 +59,7 @@ export function useStationWorkspace(deps: StationWorkspaceDeps): StationWorkspac
      React.createElement('strong', null, '工作区'),
      React.createElement('button', { type: 'button', className: 'dsd-ws-pop-close', 'aria-label': '关闭工作区', onClick: close }, '×'),
     ),
-    renderWorkspace({
+    workspaceElement({
      React,
      t: deps.t,
      sessions: deps.sessions,
