@@ -21,7 +21,11 @@ import { applyActivity, settleActivity } from './activity.js'
 import { buildAnswers, type QuestionAnswer } from './questions.js'
 import type { QuestionsClient } from './questions.js'
 import type { SessionHistory, SessionsClient } from './sessions.js'
+import { recallConversation, rememberConversation } from './registry.js'
 import type { ReactApi } from '../types.js'
+
+/** 首页会话在本地记住的键；工位用 `station:<kind>`，互不覆盖。 */
+const HOME_KEY = 'home'
 
 /** 一份附件（已落盘的绝对路径）。 */
 export interface Attachment {
@@ -132,6 +136,7 @@ export function useDialogue(deps: DialogueDeps) {
   /** 换一条会话：消息流、流式文本、失败条、选中态一起重置。 */
   const apply = (view: DialogueView): void => {
     setDialogue({ conversationId: view.conversationId, title: view.title, turns: view.turns })
+    if (view.conversationId !== '') rememberConversation(HOME_KEY, view.conversationId)
     setStreaming('')
     setLiveActivity([])
     setEvents([])
@@ -146,7 +151,14 @@ export function useDialogue(deps: DialogueDeps) {
 
   React.useEffect(() => {
     let alive = true
-    void deps.chat.loadHistory().then(view => {
+    const remembered = recallConversation(HOME_KEY)
+    const load = remembered === ''
+      ? deps.chat.loadHistory()
+      : deps.chat.loadHistory(remembered).catch(() => {
+          rememberConversation(HOME_KEY, '')
+          return deps.chat.createConversation()
+        })
+    void load.then(view => {
       if (!alive) return
       apply(view)
     }).catch(() => {

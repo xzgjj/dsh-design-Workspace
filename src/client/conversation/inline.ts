@@ -6,7 +6,7 @@
  * - 打开工位时载入该会话的全部历史回合（多轮可见）；
  * - 拖入文件后把 `@path` 追加进草稿。
  *
- * 工位不出现工作区面板：只保留消息流 + 一张紧凑输入卡（132px）。
+ * 工位消息流在用户仍停在底部时自动跟随流式输出；往上翻历史时暂停。
  */
 
 import type { StreamFrame, TurnView } from '../../shared/chat-view.js'
@@ -21,6 +21,16 @@ import { renderMarkdown } from './render-turn.js'
 import { restoreCaret } from './composer.js'
 import { readFileAsBase64, MAX_DROP_FILE_BYTES } from './files.js'
 import type { ReactApi, Translate } from '../types.js'
+import { recallConversation, rememberConversation } from './registry.js'
+
+/** 距底部 24px 内视为仍跟随；用户往上翻后不抢滚动。 */
+function isNearBottom(scrollTop: number, scrollHeight: number, clientHeight: number): boolean {
+ return scrollHeight - scrollTop - clientHeight <= 24
+}
+
+function bottomOf(scrollHeight: number): number {
+ return scrollHeight
+}
 
 /** 工位要打开的一条会话：由工作区面板切过来时作为受控输入。 */
 export interface InlineSessionView {
@@ -33,6 +43,8 @@ export interface InlineChatDeps {
  React: ReactApi
  t: Translate
  chat: ChatClient
+ /** 非空时该入口拥有独立会话，不与首页/其他工位复用。 */
+ stationKey?: string
  /** 文件引用、拖入与技能清单；缺省时 `@` 只有空列表。 */
  files?: FilesClient
  skills?: () => Promise<SkillRow[]>
@@ -106,6 +118,8 @@ function useInline(deps: InlineChatDeps, controlled: InlineSessionView | null) {
  const [streaming, setStreaming] = React.useState('')
  const [failure, setFailure] = React.useState('')
  const runner = useSendRunner(React, deps.chat)
+ const idRef = React.useRef(conversationId)
+ idRef.current = conversationId
 
  React.useEffect(() => {
   if (controlled !== null) {
@@ -113,16 +127,29 @@ function useInline(deps: InlineChatDeps, controlled: InlineSessionView | null) {
    setTurns(controlled.turns)
    setStreaming('')
    setFailure('')
+   if (deps.stationKey !== undefined) rememberConversation(deps.stationKey, controlled.id)
    return undefined
   }
   let alive = true
-  void deps.chat.loadHistory().then(view => {
+  const key = deps.stationKey
+  const remembered = key === undefined ? '' : recallConversation(key)
+  const bootstrap: Promise<{ conversationId: string; turns: TurnView[] }> = key === undefined
+   ? deps.chat.loadHistory()
+   : remembered === ''
+    ? deps.chat.createConversation()
+    : deps.chat.loadHistory(remembered).catch(() => {
+       // 宿主上已删除的历史：清掉记录，给这个工位重新开一条，不能落回首页会话。
+       rememberConversation(key, '')
+       return deps.chat.createConversation()
+      })
+  void bootstrap.then(view => {
    if (!alive) return
    setConversationId(view.conversationId)
    setTurns(view.turns)
+   if (key !== undefined) rememberConversation(key, view.conversationId)
    deps.onSession?.(view.conversationId)
-  }).catch(() => {
-   if (alive) setConversationId('')
+  }).catch(error => {
+   if (alive) setFailure(error instanceof Error ? error.message : String(error))
   })
   return () => {
    alive = false
@@ -135,9 +162,13 @@ function useInline(deps: InlineChatDeps, controlled: InlineSessionView | null) {
   clearStream: () => setStreaming(''),
   fail: message => setFailure(message),
   refresh: () => {
-   void deps.chat.loadHistory().then(view => {
+   void deps.chat.loadHistory(idRef.current === '' ? undefined : idRef.current).then(view => {
     setConversationId(view.conversationId)
-    if (view.conversationId !== '') setTurns(view.turns)
+    if (view.conversationId !== '') {
+     idRef.current = view.conversationId
+     setTurns(view.turns)
+     if (deps.stationKey !== undefined) rememberConversation(deps.stationKey, view.conversationId)
+    }
     deps.onSession?.(view.conversationId)
    }).catch(() => { /* 回读失败保留本地回合，不把已完成的回复吞掉 */ })
   },
@@ -207,7 +238,20 @@ export function createInlineChat(deps: InlineChatDeps): unknown {
   const [skillRows, setSkillRows] = React.useState<SkillRow[]>([])
   const boxRef = React.useRef<unknown>(null)
   const inputRef = React.useRef<unknown>(null)
+  const threadRef = React.useRef<unknown>(null)
+  /** 是否仍跟随底部：用户主动往上翻历史时置 false，回到底部恢复。 */
+  const stickRef = React.useRef(true)
   const caretRef = React.useRef<number | null>(null)
+
+  React.useEffect(() => {
+    stickRef.current = true
+  }, [state.conversationId])
+
+  React.useEffect(() => {
+    if (!stickRef.current) return
+    const node = threadRef.current as { scrollTop: number; scrollHeight: number } | null
+    if (node !== null) node.scrollTop = bottomOf(node.scrollHeight)
+  }, [state.turns.length, state.streaming])
   const picker = usePicker(React, {
    ...(deps.files === undefined ? {} : { files: deps.files }),
    skills: skillRows,
@@ -279,7 +323,14 @@ export function createInlineChat(deps: InlineChatDeps): unknown {
     onDragLeave: () => setDragActive(false),
     onDrop,
    },
-   state.turns.length === 0 && state.streaming === '' ? null : React.createElement('div', { className: 'dsdc-thread' }, ...renderRows(deps, state)),
+   state.turns.length === 0 && state.streaming === '' ? null : React.createElement('div', {
+    className: 'dsdc-thread',
+    ref: threadRef,
+    onScroll: (event: unknown) => {
+     const node = (event as { currentTarget: { scrollTop: number; scrollHeight: number; clientHeight: number } }).currentTarget
+     stickRef.current = isNearBottom(node.scrollTop, node.scrollHeight, node.clientHeight)
+    },
+   }, ...renderRows(deps, state)),
    state.failure === '' ? null : React.createElement('p', { className: 'dsdc-error' }, state.failure),
    React.createElement(
     'div',
@@ -301,6 +352,7 @@ export function createInlineChat(deps: InlineChatDeps): unknown {
        if (key.key !== 'Enter' || key.shiftKey === true) return
        key.preventDefault?.()
        picker.close()
+       stickRef.current = true
        state.send()
       },
       onChange: (event: unknown) => {
@@ -331,7 +383,10 @@ export function createInlineChat(deps: InlineChatDeps): unknown {
        onClick: () => {
         picker.close()
         if (state.busy) state.stop()
-        else state.send()
+        else {
+         stickRef.current = true
+         state.send()
+        }
        },
       }, deps.t(state.busy ? 'chat.stop' : 'chat.send')),
      ),

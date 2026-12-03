@@ -13,8 +13,10 @@ import type { FetchLike } from '../types.js'
 const PREFIX = '/des-design/api/rea'
 
 export interface ChatClient {
-  /** 读当前会话；没有会话时宿主会新建一个并返回它。 */
-  loadHistory(): Promise<DialogueView>
+  /** 读指定会话或宿主当前会话；没有会话时宿主会新建一个并返回它。 */
+  loadHistory(conversationId?: string): Promise<DialogueView>
+  /** 新建一条空会话，供互相隔离的工位使用。 */
+  createConversation(): Promise<DialogueView>
   /** 发一回合，帧逐条回调；返回时的 Promise 只表示连接结束，不代表成功。 */
   stream(message: string, conversationId: string, onFrame: (frame: StreamFrame) => void, signal: AbortSignal): Promise<void>
   /** 请求宿主停止当前回合；失败不抛，交给界面显示离线态。 */
@@ -27,8 +29,23 @@ export interface ChatClient {
  * @param deps.fetchImpl - 宿主或测试注入的 fetch。
  */
 export function createChatClient(deps: { fetchImpl: FetchLike }): ChatClient {
-  const loadHistory = async (): Promise<DialogueView> => {
-    const response = await deps.fetchImpl(`${PREFIX}/chat/history`, { cache: 'no-store' })
+  const loadHistory = async (conversationId?: string): Promise<DialogueView> => {
+    const query = conversationId === undefined || conversationId === ''
+      ? ''
+      : `?conversation=${encodeURIComponent(conversationId)}`
+    const response = await deps.fetchImpl(`${PREFIX}/chat/history${query}`, { cache: 'no-store' })
+    if (!response.ok) throw new Error(`history ${response.status}`)
+    const payload = (await response.json()) as { ok?: boolean; data?: unknown } | null
+    if (payload?.ok !== true) throw new Error('history payload is not ok')
+    return normalizeDialogue(payload.data)
+  }
+
+  const createConversation = async (): Promise<DialogueView> => {
+    const response = await deps.fetchImpl(`${PREFIX}/chat/history`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    })
     if (!response.ok) throw new Error(`history ${response.status}`)
     const payload = (await response.json()) as { ok?: boolean; data?: unknown } | null
     if (payload?.ok !== true) throw new Error('history payload is not ok')
@@ -93,5 +110,5 @@ export function createChatClient(deps: { fetchImpl: FetchLike }): ChatClient {
     }
   }
 
-  return { loadHistory, stream, cancel }
+  return { loadHistory, createConversation, stream, cancel }
 }

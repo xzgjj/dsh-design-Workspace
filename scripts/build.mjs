@@ -154,6 +154,7 @@ for (const [entry, outfile] of [
   ['src/client/conversation/stats-view.ts', 'lib/conversation-stats.js'],
   ['src/client/conversation/session-model.ts', 'lib/conversation-session-model.js'],
   ['src/client/conversation/sessions.ts', 'lib/conversation-sessions.js'],
+  ['src/client/conversation/registry.ts', 'lib/conversation-registry.js'],
   ['src/client/conversation/export-dialog.ts', 'lib/conversation-export-dialog.js'],
   ['src/client/conversation/workspace.ts', 'lib/conversation-workspace.js'],
   ['src/host/storage/export-dest.ts', 'lib/export-dest.js'],

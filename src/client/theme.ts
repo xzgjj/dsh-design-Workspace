@@ -16,6 +16,17 @@
 import { CORE_CSS } from './theme-core.js'
 import { PANEL_CSS } from './theme-panels.js'
 
+/**
+ * P18 开始页收口样式，放在最后确保覆盖旧规则：
+ * 工作区浮层落在按钮红线下方；消息流可收缩并把滚动交给自身。
+ */
+const START_CSS = `
+.dsd-start-fill .dsd-ws-pop { top: 58px; right: 0; }
+.dsd-start-fill .dsdc-inline { min-height: 0; }
+.dsd-start-chat .dsdc-inline .dsdc-thread { min-height: 0; }
+`
+
 /** 拼成一份完整样式表，由 entry 注入一次。 */
 export const CSS = `${CORE_CSS}
-${PANEL_CSS}`
+${PANEL_CSS}
+${START_CSS}`

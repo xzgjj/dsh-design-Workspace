@@ -22,6 +22,7 @@
 | `src/host` | unit | node | `tests/unit/export-dest.test.mjs` | fast, tmpdir |
 | `src/client` | unit | node | `tests/unit/conversation-picker.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/conversation-workspace.test.mjs` | fast, isolated |
+| `src/client` | unit | node | `tests/unit/conversation-registry.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/station-workspace-layout.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/export-dialog.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/conversation-inline.test.mjs` | fast, isolated |

@@ -115,6 +115,38 @@ test('第一轮后回读 conversationId，第二轮续同一会话', async () =>
  assert.equal(box.calls[1].message, '第二轮')
 })
 
+test('工位带 stationKey 时新建独立会话，不读首页当前会话', async () => {
+ const fake = fakeReact()
+ let loaded = 0
+ let created = 0
+ const chat = {
+  loadHistory: async () => { loaded += 1; throw new Error('不应读当前会话') },
+  createConversation: async () => {
+   created += 1
+   return { conversationId: 'iso-1', title: '', workspace: '', workspaces: [], turns: [turn('assistant', '隔离会话', 'a1')], sessions: [] }
+  },
+  stream: async () => {},
+  cancel: async () => {},
+ }
+ const comp = createInlineChat({
+  React: fake.React,
+  t: key => key,
+  chat,
+  stationKey: 'iso-test',
+  readDraft: () => '',
+  onDraft: () => {},
+ })
+ fake.begin()
+ let tree = comp({})
+ fake.effects.forEach(effect => effect())
+ await tick()
+ fake.begin()
+ tree = comp({})
+ assert.equal(loaded, 0)
+ assert.equal(created, 1)
+ assert.notEqual(find(tree, node => node.children?.[0] === '隔离会话'), null)
+})
+
 test('受控 session 直接渲染历史，发送沿用该会话 id', async () => {
  const fake = fakeReact()
  const calls = []

@@ -16,8 +16,8 @@ async function sourceOf() {
 
 function ruleOf(source, selector) {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const match = source.match(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`, 'u'))
-  return match?.[1] ?? ''
+  const pattern = new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`, 'gu')
+  return [...source.matchAll(pattern)].map(match => match[1]).join(';')
 }
 
 test('对话打开时工位输入卡贴底，正文让出高度', async () => {
@@ -55,11 +55,12 @@ test('开始页占满可视高度，输入卡沉底且工作区在右上', async
   assert.match(fill, /min-height: calc\(100vh - 140px\)/)
   assert.match(fill, /position: relative/)
   const pop = ruleOf(source, '.dsd-start-fill .dsd-ws-pop')
-  assert.match(pop, /top: 0/)
+  assert.match(pop, /top: 58px/)
   assert.match(pop, /right: 0/)
   const chat = ruleOf(source, '.dsd-start-chat .dsdc-inline .dsdc-thread')
   assert.match(chat, /flex: 1/)
   assert.match(chat, /max-height: none/)
+  assert.match(chat, /min-height: 0/)
   const trigger = ruleOf(source, '.dsd-start-workspace')
   assert.match(trigger, /margin-left: auto/)
 })
