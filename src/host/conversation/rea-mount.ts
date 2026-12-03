@@ -9,7 +9,7 @@
  */
 
 import { execFile } from 'node:child_process'
-import { readdir, realpath, stat } from 'node:fs/promises'
+import { stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -20,7 +20,6 @@ import {
   ERROR_CODES,
   ReaError,
   type CatalogView,
-  type DirEntry,
   type DirView,
   type DriveEntry,
   type DriveListView,
@@ -30,13 +29,7 @@ import {
   type RuntimeInfo,
   type TargetInfo,
 } from '../../vendor/rea/shared/contract.js'
-import { validateTargetInput } from '../../vendor/rea/shared/target.js'
-import {
-  cancelAgentTurn,
-  disposeAgents,
-  runAgentTurn,
-  type AgentFactoryLike,
-} from '../../vendor/rea/host/agent.js'
+import { cancelAgentTurn, disposeAgents, runAgentTurn, type AgentFactoryLike } from '../../vendor/rea/host/agent.js'
 import type { ChatResponse } from '../../vendor/rea/shared/contract.js'
 import { runChat, type LlmLike } from '../../vendor/rea/host/chat.js'
 import { pickFolder, type NativeDirectoryPicker } from '../../vendor/rea/host/folder-picker.js'
@@ -46,16 +39,9 @@ import { handleApi, statusForError, type RouteDeps } from '../../vendor/rea/host
 import { asSubagentService, interruptSubagent, listSubagents } from '../../vendor/rea/host/subagents.js'
 import { modelAttrs, redactAttrs, type TraceAttrs } from '../../shared/trace.js'
 import type { TraceRecorder } from '../trace/recorder.js'
+import { inspectDirectory as inspectDir, STAT_TIMEOUT_MS, withTimeout } from './directory.js'
 
 const runFile = promisify(execFile)
-const STAT_TIMEOUT_MS = 3_000
-const MAX_DIR_ENTRIES = 300
-
-/** REA 文件选择器愿意列出的扩展名（沿用 rea 的集合，不改语义）。 */
-const PICKER_EXTENSIONS = new Set([
-  '.exe', '.dll', '.sys', '.so', '.dylib', '.bin', '.elf', '.apk', '.jar',
-  '.msi', '.js', '.pcap', '.pcapng', '.hex', '.rom',
-])
 
 /** 宿主能给 rea 依赖面提供的东西；全部可选，缺失即降级。 */
 export interface ReaHostDeps {
@@ -81,14 +67,14 @@ type StreamRequest = Parameters<RouteDeps['chatStream']>[0]
 type Selection = () => { provider: string; model: string } | null
 
 /** 把可选项拼进 Agent 回合入参；缺省字段不写，让 vendor 走自己的默认。 */
-function agentTurnInput(conversationId: string, request: StreamRequest, hooks: StreamHooks, model: { provider: string; model: string } | undefined) {
+function agentTurnInput(conversationId: string, request: StreamRequest, hooks: StreamHooks, model: { provider: string; model: string } | null | undefined) {
   return {
     conversationId,
     message: request.message,
     onDelta: hooks.onDelta,
     signal: hooks.signal,
     ...(hooks.workspace === undefined ? {} : { cwd: hooks.workspace }),
-    ...(model === undefined ? {} : { model }),
+    ...(model == null ? {} : { model }),
     ...(hooks.priorTurns === undefined ? {} : { priorTurns: hooks.priorTurns }),
     ...(hooks.priorStats === undefined ? {} : { priorStats: hooks.priorStats }),
     ...(hooks.onEvent === undefined ? {} : { onEvent: hooks.onEvent }),
@@ -137,11 +123,21 @@ async function traced<T>(
 async function streamTurn(deps: ReaHostDeps, agents: AgentFactoryLike | undefined, selection: Selection, request: StreamRequest, hooks: StreamHooks): Promise<ChatResponse> {
   const route = request.model ?? selection()
   if (request.mode === 'annotate' || agents === undefined) {
-    return traced(deps.trace, 'rea.chat', route ?? null, () => runChat({ llm: deps.llm, selection }, request, hooks), turnUsage)
+    return traced(deps.trace, 'rea.chat', route, () => runChat({ llm: deps.llm, selection }, request, hooks), turnUsage)
   }
   const conversationId = hooks.conversationId ?? request.conversationId
   if (conversationId === undefined) throw new ReaError(ERROR_CODES.INVALID_REQUEST, 'conversationId is required')
-  return traced(deps.trace, 'rea.agent', route ?? null, () => runAgentTurn(agents, agentTurnInput(conversationId, request, hooks, route ?? undefined)), turnUsage)
+  return traced(deps.trace, 'rea.agent', route, () => runAgentTurn(agents, agentTurnInput(conversationId, request, hooks, route)), turnUsage)
+}
+
+/** 模型目录：没有 providers 时只回当前选择，不假装有提供方。 */
+function modelCatalog(deps: ReaHostDeps, selection: Selection): () => Promise<ModelCatalogView> {
+  return async () => ({ current: selection(), providers: deps.providers === undefined ? [] : await deps.providers() })
+}
+
+/** 目录选择器：宿主没注入时由 vendor 走原生对话框（无则返回 null）。 */
+function folderPicker(deps: ReaHostDeps): (defaultPath?: string) => Promise<string | null> {
+  return (defaultPath?: string) => pickFolder(defaultPath, { directoryPicker: deps.directoryPicker })
 }
 
 /** 会话存储目录：复用 rea 的布局（`<dataDir>/conversations`）。 */
@@ -162,10 +158,7 @@ export function createReaDeps(deps: ReaHostDeps): RouteDeps {
     },
     // 设计域不提供逆向文件格式与本地引擎探测：能力表给空数组，结构仍然合法。
     catalog: (): CatalogView => ({ generatedFor: 'des-design', families: [], capabilities: { formats: [], providers: [] } }),
-    models: async (): Promise<ModelCatalogView> => ({
-      current: selection(),
-      providers: deps.providers === undefined ? [] : await deps.providers(),
-    }),
+    models: modelCatalog(deps, selection),
     targetInfo: async (path: string): Promise<TargetInfo> => {
       throw new ReaError(ERROR_CODES.INVALID_TARGET, `not a design target: ${path}`)
     },
@@ -175,7 +168,7 @@ export function createReaDeps(deps: ReaHostDeps): RouteDeps {
     history: store,
     listDir: inspectDirectory,
     listDrives: inspectDrives,
-    pickFolder: (defaultPath?: string) => pickFolder(defaultPath, { directoryPicker: deps.directoryPicker }),
+    pickFolder: folderPicker(deps),
     importFile: (name, data) => saveDroppedFile(deps.dataDir, name, data),
     subagents: conversationId => listSubagents(asSubagentService(deps.subagents), conversationId),
     cancelSubagent: sessionId => interruptSubagent(asSubagentService(deps.subagents), sessionId),
@@ -315,17 +308,12 @@ function emptyJobs(): RouteDeps['jobs'] {
   } as unknown as RouteDeps['jobs']
 }
 
-async function withTimeout<T>(value: Promise<T>, ms: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined
+/** 目录存在且可读；任何异常（不存在/无权限/超时）都按 false 处理。 */
+async function directoryExists(path: string): Promise<boolean> {
   try {
-    return await Promise.race([
-      value,
-      new Promise<T>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error(`timeout after ${ms} ms`)), ms)
-      }),
-    ])
-  } finally {
-    if (timer !== undefined) clearTimeout(timer)
+    return await withTimeout(stat(path), STAT_TIMEOUT_MS).then(info => info.isDirectory())
+  } catch {
+    return false
   }
 }
 
@@ -339,76 +327,23 @@ async function inspectDrives(): Promise<DriveListView> {
       : [{ name: '/', path: '/', kind: 'drive' as const }]
 
   const drives = (
-    await Promise.all(
-      candidates.map(async candidate => {
-        try {
-          if ((await withTimeout(stat(candidate.path), STAT_TIMEOUT_MS)).isDirectory()) return candidate
-        } catch {
-          // 不存在或不可读的盘符直接不列出。
-        }
-        return null
-      }),
-    )
+    await Promise.all(candidates.map(async candidate => ((await directoryExists(candidate.path)) ? candidate : null)))
   ).filter((entry): entry is DriveEntry => entry !== null)
 
   const home = homedir()
   const desktops = [join(home, 'Desktop'), join(home, 'OneDrive', 'Desktop'), join(home, '桌面')]
   let desktop: DriveEntry | null = null
   for (const path of desktops) {
-    try {
-      if ((await withTimeout(stat(path), STAT_TIMEOUT_MS)).isDirectory()) {
-        desktop = { name: '桌面', path, kind: 'desktop' }
-        break
-      }
-    } catch {
-      // 继续尝试下一个桌面路径。
+    if (await directoryExists(path)) {
+      desktop = { name: '桌面', path, kind: 'desktop' }
+      break
     }
   }
   return { drives, desktop }
 }
 
 async function inspectDirectory(dir: string): Promise<DirView> {
-  const target = validateTargetInput(dir)
-  if (!target.ok) throw new ReaError(ERROR_CODES.INVALID_TARGET, target.reason)
-
-  let resolved: string
-  try {
-    resolved = await withTimeout(realpath(target.path), STAT_TIMEOUT_MS)
-  } catch {
-    throw new ReaError(ERROR_CODES.TARGET_NOT_FOUND, `directory not found: ${dir}`)
-  }
-
-  const info = await withTimeout(stat(resolved), STAT_TIMEOUT_MS)
-  if (!info.isDirectory()) throw new ReaError(ERROR_CODES.INVALID_TARGET, `not a directory: ${dir}`)
-
-  const names = (await withTimeout(readdir(resolved), STAT_TIMEOUT_MS))
-  const truncated = names.length > MAX_DIR_ENTRIES
-  const visible = names.slice(0, MAX_DIR_ENTRIES)
-  const entries: DirEntry[] = []
-  for (const name of visible) {
-    const path = join(resolved, name)
-    try {
-      const entry = await withTimeout(stat(path), STAT_TIMEOUT_MS)
-      if (entry.isDirectory()) {
-        entries.push({ name, path, isDirectory: true })
-        continue
-      }
-      const dot = name.lastIndexOf('.')
-      const ext = dot === -1 ? '' : name.slice(dot).toLowerCase()
-      if (!PICKER_EXTENSIONS.has(ext)) continue
-      entries.push({ name, path, isDirectory: false, sizeBytes: entry.size })
-    } catch {
-      // 读不到的单条不阻断整张目录表。
-    }
-  }
-
-  const parent = dirnameOf(resolved) === '' ? null : dirnameOf(resolved)
-  return { dir: resolved, parent, entries, truncated }
-}
-
-function dirnameOf(path: string): string {
-  const index = path.lastIndexOf('\\') >= 0 ? path.lastIndexOf('\\') : path.lastIndexOf('/')
-  return index <= 0 ? '' : path.slice(0, index)
+  return inspectDir(dir)
 }
 
 /** 预留给后续 `/jobs` 真实现的启动器（当前未使用，保持适配层完整）。 */
