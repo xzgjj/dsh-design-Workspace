@@ -83,8 +83,10 @@ test('工位开始页：不改背景、单层玻璃对话、玻璃控件与动�
   assert.doesNotMatch(source, /\.dsd-page-start\s*\{[^}]*min-height: calc\(100vh/, '开始页不再用空白撑满整页')
   assert.match(source, /\.dsdc-inline \.dsdc-composer\s*\{[^}]*height: 132px/, '输入卡按 P16 收紧到 132px（三行文本 + 一行脚注）')
   assert.doesNotMatch(source, /\.dsdc-inline\s*\{[^}]*background:/, '对话外不得再套白框')
-  assert.match(source, /\.dsdc-inline \.dsdc-composer-foot\s*\{[^}]*position: absolute/, '新建与发送压在卡片内部两角')
-  assert.match(source, /\.dsdc-inline \.dsdc-ghost\s*\{/, '左下角新建按钮存在')
+  assert.match(source, /\.dsdc-inline \.dsdc-composer-foot\s*\{[^}]*position: absolute/, '脚注与发送压在卡片内部两角')
+  // P19-1：新建已移到开始页右栏顶部，输入卡只保留脚注与发送。
+  assert.doesNotMatch(source, /\.dsdc-inline \.dsdc-ghost\s*\{/, '输入卡里不再有新建按钮')
+  assert.match(source, /\.dsd-start-new\s*\{[^}]*border-radius: 999px/, '新建按钮在右栏顶部，仍是胶囊形')
   assert.match(source, /\.dsdc-inline \.dsdc-input\s*\{[^}]*border: 0/, '输入区与卡片合并，不再套第二层框')
   assert.match(source, /\.dsdc-inline \.dsdc-btn\s*\{[^}]*transition:/, '发送按钮保留动效')
   assert.doesNotMatch(source, /rgba\(128,106,255/, '按钮不得再用紫色强调')
