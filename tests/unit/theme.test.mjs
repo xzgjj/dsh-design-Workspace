@@ -61,3 +61,26 @@ test('导航胶囊：专属组标题类名、绝对定位、无选中项时隐�
   assert.doesNotMatch(source, /inset 2px 0 0 var\(--dsd-accent\)/, '胶囊指示条不得再用墨黑实色')
   assert.match(source, /inset 2px 0 0 rgba\(27,26,23,\.18\)/)
 })
+
+/**
+ * 回归：开始页原先只有 `dsd-start-head` 等类名，没有任何 CSS 与背景，
+ * 落到浏览器里就是纯白平铺——用户截图判为「太糟糕」。这里把视觉骨架锁死。
+ */
+test('工位开始页：三张背景图内联、hero 遮罩与液态玻璃控件、内联对话样式齐全', async () => {
+  const source = await readFile(BUNDLE, 'utf8')
+
+  const inlineImages = (source.match(/data:image\/jpeg;base64,/g) ?? []).length
+  assert.ok(inlineImages >= 3, `三张工位背景应内联进客户端产物，实际 ${inlineImages} 张`)
+
+  assert.match(source, /\.dsd-start-hero\s*\{[^}]*background-size: cover/, 'hero 必须铺满背景图')
+  assert.match(source, /\.dsd-start-veil\s*\{[^}]*backdrop-filter: blur/, '背景上必须有磨砂遮罩保证文字对比')
+  assert.match(source, /\.dsd-start-icon\s*\{[^}]*backdrop-filter: blur/, '工位图标块必须是玻璃')
+  assert.match(source, /\.dsd-glass-btn\s*\{[^}]*backdrop-filter: blur/, '开始页按钮必须是液态玻璃')
+  assert.match(source, /\.dsd-chip-btn\s*\{[^}]*backdrop-filter: blur/, '示例 chip 必须是玻璃且带过渡')
+
+  assert.match(source, /\.dsdc-input-row\s*\{/, '内联对话输入行必须有布局')
+  assert.match(source, /\.dsdc-input\s*\{/, '内联对话 textarea 必须有样式')
+  assert.match(source, /\.dsd-start-hero \.dsdc-input\s*\{[^}]*rgba\(255,255,255,\.12\)/, '开始页输入框要切成深色玻璃')
+  assert.match(source, /\.dsd-start-hero \.dsdc-btn\[data-primary="true"\]\s*\{[^}]*rgba\(128,106,255,\.94\)/, '生成按钮要用紫蓝强调')
+})
+
