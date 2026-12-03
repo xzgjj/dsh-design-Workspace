@@ -19,6 +19,7 @@ import {
   MAX_DROP_FILE_BYTES,
   formatDuration,
   formatElapsed,
+  type CatalogCapabilities,
   type CatalogView,
   type ChatHistoryView,
   type ConversationSearchHit,
@@ -38,7 +39,7 @@ import {
   type SubagentView,
   type ToolTrace,
 } from '../shared/contract.js'
-import { activityFromTurn, applyActivity, settleActivity, type ActivityItem } from './activity.js'
+import { activityFromTurn, applyActivity, settleActivity, upgradeActivity, type ActivityItem } from './activity.js'
 import { parseInline, parseMarkdown, type InlineToken, type MarkdownBlock } from './markdown.js'
 
 /** Bounded cache so remounted rows do not re-parse the same historical answer. */
@@ -94,6 +95,7 @@ import {
 } from './api.js'
 import { CONTRACT_VERSION } from '../shared/contract.js'
 import { toolSummary } from './tool-locale.js'
+import { thinkingHead, thinkingTail, presentToolCall } from '../shared/tool-presentation.js'
 
 /** The host-provided React runtime. */
 export type ReactApi = typeof ReactNamespace
@@ -186,6 +188,8 @@ export function createWorkbench(React: ReactApi, deps: WorkbenchDeps): FC {
       params[name] === undefined ? `{${name}}` : String(params[name]),
     )
   }
+
+  const CapabilityPanel = createCapabilityPanel(React, tr)
 
   function Pill(props: { tone: 'ok' | 'warn' | 'err' | 'idle'; label: string }): ReactElement {
     return h(
@@ -344,6 +348,9 @@ export function createWorkbench(React: ReactApi, deps: WorkbenchDeps): FC {
               ),
             ),
           ),
+      props.catalog?.capabilities === undefined
+        ? null
+        : h(CapabilityPanel, { view: props.catalog.capabilities }),
     )
   }
 
@@ -1347,7 +1354,7 @@ export function createWorkbench(React: ReactApi, deps: WorkbenchDeps): FC {
                       h(
                         'div',
                         { className: 'drea-run-tool-text' },
-                        toolSummary(item.name, item.arguments || item.result || ''),
+                        presentToolCall(item.name, item.arguments ?? '').summary,
                       ),
                     ),
                   ),
@@ -1649,9 +1656,10 @@ export function createWorkbench(React: ReactApi, deps: WorkbenchDeps): FC {
               liveStartedAt === 0 ? null : Math.max(0, (clock === 0 ? Date.now() : clock) - liveStartedAt),
             tools: trace,
             context: runContext,
+            activity,
             steps: runStats?.steps ?? 0,
           })
-    }, [view, turns, sending, liveStartedAt, clock, live, trace, runContext, runStats])
+    }, [view, turns, sending, liveStartedAt, clock, live, trace, runContext, activity, runStats])
     const trajectoryPanel = h(
       'div',
       {
@@ -1731,19 +1739,34 @@ export function createWorkbench(React: ReactApi, deps: WorkbenchDeps): FC {
                             .join(' · '),
                         ),
                       ),
-                  ...round.tools.map(tool =>
-                    h(
+                  ...round.activity
+                    .filter(item => item.kind === 'thinking')
+                    .map((item, index) =>
+                      h(
+                        'div',
+                        { key: `think-${round.index}-${index}`, className: 'drea-traj-row is-thinking' },
+                        h('span', { className: 'drea-traj-tag' }, tr('chat.thinkingLabel')),
+                        h('span', { className: 'drea-traj-text', title: item.text }, oneLine(item.text, 240)),
+                      ),
+                    ),
+                  ...round.tools.map(tool => {
+                    const presented = presentToolCall(tool.name, tool.arguments)
+                    return h(
                       'div',
                       { key: `tool-${round.index}-${tool.callId}`, className: 'drea-traj-row is-tool' },
                       h('span', { className: 'drea-traj-tag' }, tr('traj.tool')),
-                      h('span', { className: 'drea-traj-text' }, oneLine(`${tool.name} · ${toolSummary(tool.name, tool.arguments || tool.result || '')}`, 200)),
+                      h(
+                        'span',
+                        { className: 'drea-traj-text', title: tool.arguments },
+                        oneLine(`${presented.label} · ${presented.summary}`, 200),
+                      ),
                       h(
                         'span',
                         { className: tool.ok === false ? 'drea-hint is-err' : 'drea-hint' },
                         tool.ok === undefined ? tr('run.running') : tool.ok ? 'ok' : 'error',
                       ),
-                    ),
-                  ),
+                    )
+                  }),
                   h(
                     'div',
                     { className: 'drea-traj-row is-assistant' },
@@ -2267,7 +2290,10 @@ export function createWorkbench(React: ReactApi, deps: WorkbenchDeps): FC {
     const duration = props.turn.stats?.durationMs ?? props.elapsedMs
     const items = isUser
       ? []
-      : props.activity ?? props.turn.activity ?? activityFromTurn(props.turn.context, props.turn.trace)
+      : upgradeActivity(
+          props.activity ?? props.turn.activity ?? activityFromTurn(props.turn.context, props.turn.trace),
+          props.turn.trace,
+        )
     return h(
       'div',
       { className: isUser ? 'drea-turn is-user' : 'drea-turn' },
@@ -2369,7 +2395,10 @@ export function createWorkbench(React: ReactApi, deps: WorkbenchDeps): FC {
     )
   }
 
-  /** One activity row; detail stays collapsed unless the reader opens it. */
+  /**
+   * One activity row: a single-line summary, expandable only to that action's
+   * own body. Cross-turn records stay on the trajectory/records pages.
+   */
   function ActivityRow(props: { item: ActivityItem }): ReactElement {
     const [open, setOpen] = React.useState(false)
     const item = props.item
@@ -2378,9 +2407,32 @@ export function createWorkbench(React: ReactApi, deps: WorkbenchDeps): FC {
         ? tr('traj.context')
         : item.kind === 'thinking'
           ? tr('chat.thinkingLabel')
-          : tr('traj.tool')
+          : item.label
     const summary =
-      item.kind === 'tool' ? toolSummary(item.label, item.text) : oneLine(item.text, 220)
+      item.kind === 'thinking'
+        ? item.state === 'running'
+          ? thinkingTail(item.text, 180)
+          : thinkingHead(item.text, 180)
+        : item.kind === 'tool'
+          ? oneLine(item.text, 200)
+          : oneLine(item.text, 220)
+    const segment = (labelKey: string, text: string, error: boolean): ReactElement[] => [
+      h('div', { key: `${labelKey}-label`, className: 'drea-act-section' }, tr(labelKey)),
+      h('pre', { key: `${labelKey}-body`, className: 'drea-act-detail', 'data-error': error || undefined }, text),
+    ]
+    const segments: ReactElement[] | null =
+      item.kind === 'thinking'
+        ? [h('pre', { key: 'thought', className: 'drea-act-detail' }, item.text)]
+        : item.kind === 'tool'
+          ? [
+              ...(item.detail === undefined || item.detail === '' ? [] : segment('record.input', item.detail, false)),
+              ...(item.output === undefined || item.output === ''
+                ? []
+                : segment('record.output', item.output, item.state === 'failed')),
+            ]
+          : null
+    const body = segments !== null && segments.length > 0 ? segments : null
+    const expandable = body !== null
     return h(
       'div',
       { className: `drea-act is-${item.kind} is-${item.state}` },
@@ -2389,18 +2441,16 @@ export function createWorkbench(React: ReactApi, deps: WorkbenchDeps): FC {
         {
           type: 'button',
           className: 'drea-act-head',
-          'aria-expanded': open,
-          title: item.text,
-          onClick: () => setOpen(value => !value),
+          'aria-expanded': expandable ? open : undefined,
+          title: item.kind === 'tool' && item.name !== undefined ? item.name : summary,
+          onClick: expandable ? () => setOpen(value => !value) : undefined,
         },
-        h('span', { className: 'drea-act-chevron' }, open ? '▾' : '▸'),
+        h('span', { className: 'drea-act-chevron' }, expandable ? (open ? '▾' : '▸') : ''),
         h('span', { className: 'drea-act-state', 'aria-hidden': true }),
         h('span', { className: 'drea-act-label' }, label),
         h('span', { className: 'drea-act-text' }, summary),
       ),
-      open && item.text !== ''
-        ? h('pre', { className: 'drea-act-detail' }, item.text)
-        : null,
+      open && expandable ? h('div', { className: 'drea-act-body' }, ...(body ?? [])) : null,
     )
   }
 
@@ -2568,6 +2618,15 @@ export function createWorkbench(React: ReactApi, deps: WorkbenchDeps): FC {
     )
   }
 
+  /** Preferred thinking level for an advertised model: high when offered. */
+  function preferredEffort(model: { reasoning?: { efforts: Array<{ id: string }>; defaultEffort?: string } } | undefined): string | undefined {
+    const reasoning = model?.reasoning
+    if (reasoning === undefined || reasoning.efforts.length === 0) return undefined
+    if (reasoning.efforts.some(effort => effort.id === 'high')) return 'high'
+    return reasoning.defaultEffort ?? reasoning.efforts.find(effort => effort.id !== 'off')?.id
+      ?? reasoning.efforts[0]?.id
+  }
+
   /** Model assistant tab: pick the provider/model route used by the chat. */
   function ModelPanel(props: {
     catalog: ModelCatalogView | null
@@ -2584,6 +2643,9 @@ export function createWorkbench(React: ReactApi, deps: WorkbenchDeps): FC {
     }, [props.current, props.catalog])
 
     const models = providers.find(provider => provider.id === draft.provider)?.models ?? []
+    const selectedModel = models.find(model => model.id === draft.model)
+    const efforts = selectedModel?.reasoning?.efforts ?? []
+    const effortValue = draft.reasoningEffort ?? preferredEffort(selectedModel)
     const activeName =
       props.current === null
         ? tr('model.default')
@@ -2617,7 +2679,12 @@ export function createWorkbench(React: ReactApi, deps: WorkbenchDeps): FC {
                   onChange: (event: InputEvent) => {
                     const providerId = event.target.value
                     const first = providers.find(provider => provider.id === providerId)?.models[0]
-                    setDraft({ provider: providerId, model: first?.id ?? '' })
+                    const effort = preferredEffort(first)
+                    setDraft({
+                      provider: providerId,
+                      model: first?.id ?? '',
+                      ...(effort === undefined ? {} : { reasoningEffort: effort }),
+                    })
                   },
                 },
                 ...providers.map(provider => h('option', { key: provider.id, value: provider.id }, provider.name)),
@@ -2632,11 +2699,44 @@ export function createWorkbench(React: ReactApi, deps: WorkbenchDeps): FC {
                 {
                   className: 'drea-select',
                   value: draft.model,
-                  onChange: (event: InputEvent) => setDraft({ ...draft, model: event.target.value }),
+                  onChange: (event: InputEvent) => {
+                    const next = models.find(model => model.id === event.target.value)
+                    const effort = preferredEffort(next)
+                    setDraft({
+                      ...draft,
+                      model: event.target.value,
+                      ...(effort === undefined
+                        ? { reasoningEffort: undefined }
+                        : { reasoningEffort: effort }),
+                    })
+                  },
                 },
                 ...models.map(entry => h('option', { key: entry.id, value: entry.id }, entry.name)),
               ),
             ),
+            efforts.length === 0
+              ? null
+              : h(
+                  'div',
+                  { className: 'drea-field' },
+                  h('label', { className: 'drea-label' }, tr('model.effort')),
+                  h(
+                    'select',
+                    {
+                      className: 'drea-select',
+                      value: effortValue ?? '',
+                      onChange: (event: InputEvent) => setDraft({
+                        ...draft,
+                        ...(event.target.value === ''
+                          ? { reasoningEffort: undefined }
+                          : { reasoningEffort: event.target.value }),
+                      }),
+                    },
+                    ...efforts.map(effort =>
+                      h('option', { key: effort.id, value: effort.id }, effort.name)),
+                  ),
+                  h('p', { className: 'drea-hint' }, tr('model.effortHint')),
+                ),
             h(
               'div',
               { className: 'drea-toolbar' },
@@ -3108,7 +3208,19 @@ export function readStoredModel(catalog: ModelCatalogView): ModelChoice | null {
     const provider = catalog.providers.find(item => item.id === parsed.provider)
     if (provider === undefined) return null
     if (!provider.models.some(item => item.id === parsed.model)) return null
-    return { provider: parsed.provider, model: parsed.model }
+    const model = provider.models.find(item => item.id === parsed.model)
+    const efforts = model?.reasoning?.efforts ?? []
+    const valid = typeof parsed.reasoningEffort === 'string'
+      && efforts.some(effort => effort.id === parsed.reasoningEffort)
+    if (valid) return { provider: parsed.provider, model: parsed.model, reasoningEffort: parsed.reasoningEffort }
+    const fallback = efforts.some(effort => effort.id === 'high')
+      ? 'high'
+      : model?.reasoning?.defaultEffort
+    return {
+      provider: parsed.provider,
+      model: parsed.model,
+      ...(fallback === undefined ? {} : { reasoningEffort: fallback }),
+    }
   } catch {
     return null
   }
@@ -3161,14 +3273,97 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-/** Last segment of a Windows path, used for search result labels. */
-function basenameOf(path: string): string {
-  const parts = path.replace(/\//g, '\\').replace(/\\+$/, '').split('\\')
-  const name = parts[parts.length - 1]
-  return name === undefined || name === '' ? path : name
-}
-
 /** Whether a job state is terminal (re-exported for the UI tests). */
 export function isFinalState(state: JobView['state']): boolean {
   return DONE_STATES.has(state)
+}
+
+/**
+ * Capability panel: one row per format family, then every provider's
+ * readiness. Kept as a factory so the panel can be rendered and tested on its
+ * own; the workbench only supplies the React runtime and the translator.
+ *
+ * @param React - host React runtime.
+ * @param tr - bound translator.
+ * @returns the panel component.
+ */
+export function createCapabilityPanel(
+  React: ReactApi,
+  tr: Translate,
+): FC<{ view: CatalogCapabilities }> {
+  const h = React.createElement
+
+  return function CapabilityPanel(props: { view: CatalogCapabilities }): ReactElement {
+    const { formats, providers } = props.view
+    return h(
+      'section',
+      { className: 'drea-caps' },
+      h(
+        'div',
+        { className: 'drea-caps-head' },
+        h('h4', { className: 'drea-caps-title' }, tr('catalog.caps.title')),
+        h('p', { className: 'drea-caps-note' }, tr('catalog.caps.note')),
+      ),
+      h(
+        'div',
+        { className: 'drea-caps-table' },
+        ...formats.map(row =>
+          h(
+            'div',
+            { key: row.id, className: 'drea-caps-row', 'data-support': row.support },
+            h(
+              'div',
+              { className: 'drea-caps-what' },
+              h('div', { className: 'drea-caps-label' }, tr(`catalog.caps.rows.${row.id}.title`)),
+              h(
+                'div',
+                { className: 'drea-caps-chips' },
+                ...row.formats.map(name => h('span', { key: name, className: 'drea-caps-chip' }, name)),
+              ),
+            ),
+            h('p', { className: 'drea-caps-detail' }, tr(`catalog.caps.rows.${row.id}.detail`)),
+            h(
+              'div',
+              { className: 'drea-caps-side' },
+              h(
+                'span',
+                { className: `drea-caps-state is-${row.support}` },
+                tr(`catalog.caps.state.${row.support}`),
+              ),
+              row.provider === undefined
+                ? null
+                : h('span', { className: 'drea-caps-requires' }, tr(`catalog.caps.providers.${row.provider}`)),
+            ),
+          ),
+        ),
+      ),
+      h(
+        'div',
+        { className: 'drea-caps-providers' },
+        h('div', { className: 'drea-caps-sub' }, tr('catalog.caps.providersTitle')),
+        ...providers.map(row =>
+          h(
+            'div',
+            { key: row.id, className: 'drea-caps-provider' },
+            h('span', { className: 'drea-caps-dot', 'data-on': row.installed ? 'true' : undefined }),
+            h('span', { className: 'drea-caps-provider-name' }, tr(`catalog.caps.providers.${row.id}`)),
+            h('code', { className: 'drea-caps-env' }, row.envVariable),
+            h(
+              'span',
+              { className: 'drea-caps-provider-state' },
+              row.installed
+                ? tr('catalog.caps.ready')
+                : row.value === undefined
+                  ? tr('catalog.caps.notConfigured')
+                  : tr('catalog.caps.notReady'),
+            ),
+            row.value === undefined
+              ? null
+              : h('span', { className: 'drea-caps-path', title: row.value }, row.value),
+          ),
+        ),
+        h('p', { className: 'drea-caps-foot' }, tr('catalog.caps.foot')),
+      ),
+    )
+  }
 }

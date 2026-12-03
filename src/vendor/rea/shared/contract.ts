@@ -6,6 +6,9 @@
  * `/rea/api/*`. Keep `docs/CONTRACT.md` in sync when it changes.
  */
 
+import type { FormatRow } from './formats.js'
+import type { ProviderId, ProviderSource } from './providers.js'
+
 /** Version of the HTTP/UI contract in `docs/CONTRACT.md` (v8, 2026-12-02). */
 export const CONTRACT_VERSION = 8
 
@@ -150,6 +153,12 @@ export interface JobResultSummary {
   durationMs?: number
 }
 
+/** Tool surface an agent turn may use; enforced in code, not by prompt text. */
+export type CapabilityProfile = 'full' | 'safe-chat' | 'rea-readonly'
+
+/** Every supported capability profile, in display order. */
+export const CAPABILITY_PROFILES: readonly CapabilityProfile[] = ['full', 'safe-chat', 'rea-readonly']
+
 export interface ChatRequest {
   message: string
   history?: ChatTurn[]
@@ -161,19 +170,43 @@ export interface ChatRequest {
   conversationId?: string
   /** Per-turn model override; omitted means the Host default selection. */
   model?: ModelChoice
+  /** Tool surface for this turn; omitted means `full`. */
+  profile?: CapabilityProfile
+  /**
+   * Budget when a lost session must be recreated from text. `turns` defaults to
+   * 8 and `chars` to 600 per turn; both are clamped to a safe range.
+   */
+  replay?: { turns?: number; chars?: number }
 }
 
 /** Provider/model route chosen for one call or in the settings dialog. */
 export interface ModelChoice {
   provider: string
   model: string
+  /**
+   * Reasoning effort for this route, e.g. `high` or `off`.
+   *
+   * Omitted means the plugin asks for the route's adverised default; the
+   * Host never silently inherits another surface's `off` setting.
+   */
+  reasoningEffort?: string
+}
+
+/** One advertised model, including its selectable reasoning efforts. */
+export interface ModelOptionView {
+  id: string
+  name: string
+  reasoning?: {
+    efforts: Array<{ id: string; name: string }>
+    defaultEffort?: string
+  }
 }
 
 /** One provider with its advertised models. */
 export interface ModelProviderView {
   id: string
   name: string
-  models: Array<{ id: string; name: string }>
+  models: ModelOptionView[]
 }
 
 export interface ConversationPatch {
@@ -230,6 +263,12 @@ export interface ActivityView {
   text: string
   at: number
   state: 'running' | 'done' | 'failed'
+  /** Wire tool name, kept for icons and older-history fallback. */
+  name?: string
+  /** Raw arguments, shown only when the row is expanded (IN). */
+  detail?: string
+  /** Raw result, shown only when the row is expanded (OUT). */
+  output?: string
 }
 
 /** One durable conversation turn owned by the Host. */
@@ -238,6 +277,13 @@ export interface StoredTurn {
   role: 'user' | 'assistant'
   text: string
   at: number
+  /**
+   * How the turn ended. Omitted means a normally completed turn; `interrupted`
+   * and `error` keep a partial answer visible after a reload.
+   */
+  state?: 'ok' | 'interrupted' | 'error'
+  /** Machine reason (`aborted`/`timeout`/`error`/`blocked`/`interrupted`). */
+  reason?: string
   model?: string
   ops?: PlanOp[]
   /** Job started from this turn, when the Host accepted one. */
@@ -250,6 +296,8 @@ export interface StoredTurn {
   context?: ContextItem[]
   /** Ordered agent-process rows shown above the final answer. */
   activity?: ActivityView[]
+  /** True when storage truncated oversized text/trace fields for this turn. */
+  truncated?: boolean
 }
 
 /** One conversation in the workspace rail. */
@@ -318,7 +366,7 @@ export interface ContextItem {
  * into the reply text.
  */
 export type RunEvent =
-  | { type: 'turn'; turn: number; phase: 'start' | 'end'; at: number }
+  | { type: 'turn'; turn: number; phase: 'start' | 'end'; reason?: string; at: number }
   | { type: 'step'; turn: number; step: number; phase: 'start' | 'end'; at: number }
   | {
       type: 'tool'
@@ -331,7 +379,7 @@ export type RunEvent =
       at: number
     }
   | { type: 'context'; items: ContextItem[]; at: number }
-  | { type: 'thinking'; turn: number; step: number; text: string; at: number }
+  | { type: 'thinking'; turn: number; step: number; text: string; index?: number; at: number }
   | { type: 'stats'; stats: RunStats; at: number }
 
 /** `GET /rea/api/chat/history` payload. */
@@ -455,10 +503,26 @@ export interface CatalogTool {
   summary: string
 }
 
+/** One provider row in the catalog's capability panel. */
+export interface CatalogProviderView {
+  id: ProviderId
+  envVariable: string
+  value?: string
+  source?: ProviderSource
+  installed: boolean
+}
+
+/** What REA can open, and which engines are wired to open more. */
+export interface CatalogCapabilities {
+  formats: FormatRow[]
+  providers: CatalogProviderView[]
+}
+
 /** `GET /rea/api/catalog` payload. */
 export interface CatalogView {
   generatedFor: string
   families: CatalogFamily[]
+  capabilities: CatalogCapabilities
 }
 
 /** Error codes shared by the Host, the CLI, and the workbench. */

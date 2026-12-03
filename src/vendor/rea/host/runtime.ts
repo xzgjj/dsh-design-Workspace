@@ -8,7 +8,7 @@
 
 import { execFile } from 'node:child_process'
 import { readFile, stat } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 
 import type { RuntimeInfo } from '../shared/contract.js'
 import type { ReaConfig } from './config.js'

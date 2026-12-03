@@ -1,8 +1,11 @@
 /**
- * In-memory job registry for `/rea/api/jobs`.
+ * Job registry for `/rea/api/jobs`.
  *
- * Jobs are deliberately process-local: the Host half keeps the last
- * `historyLimit` finished jobs for the workbench. A restart clears them.
+ * Live jobs stay in memory; terminal views are handed to an injected
+ * {@link JobHistory}, which lets the 「最近任务」 tab survive a Host restart.
+ * The history is loaded once, on the first read, so start-up never blocks on
+ * disk. A job that was still running when the Host stopped cannot resume and is
+ * reported as failed instead of silently disappearing.
  */
 
 import { randomUUID } from 'node:crypto'
@@ -10,6 +13,7 @@ import { randomUUID } from 'node:crypto'
 import {
   ERROR_CODES,
   ReaError,
+  isTerminal,
   truncateText,
   type JobKind,
   type JobRequest,
@@ -17,6 +21,7 @@ import {
   type JobState,
   type JobView,
 } from '../shared/contract.js'
+import type { JobHistory } from './jobs-store.js'
 
 /** What a runner resolves with on a successful analysis. */
 export interface JobOutcome {
@@ -40,6 +45,8 @@ export interface JobManagerOptions {
   maxOutputChars: number
   historyLimit?: number
   run: JobRunner
+  /** Durable history; omitted keeps the registry process-local. */
+  history?: JobHistory
   now?: () => number
   createId?: () => string
 }
@@ -65,21 +72,25 @@ const DEFAULT_HISTORY = 20
  * Starts, tracks, and cancels analysis jobs.
  *
  * Concurrency is bounded by `maxJobs`; every job is aborted at `timeoutMs`.
- * All errors cross the boundary as {@link ReaError}.
+ * All errors cross the boundary as {@link ReaError}. Reads await one history
+ * load so the first page render already shows the previous session.
  */
 export class JobManager {
   readonly #options: JobManagerOptions
   readonly #now: () => number
   readonly #createId: () => string
   readonly #historyLimit: number
+  readonly #history: JobHistory | undefined
   readonly #jobs = new Map<string, JobRecord>()
   readonly #order: string[] = []
+  #hydrated: Promise<void> | undefined
 
   constructor(options: JobManagerOptions) {
     this.#options = options
     this.#now = options.now ?? (() => Date.now())
     this.#createId = options.createId ?? (() => randomUUID())
     this.#historyLimit = options.historyLimit ?? DEFAULT_HISTORY
+    this.#history = options.history
   }
 
   /** Number of jobs currently running. */
@@ -90,7 +101,8 @@ export class JobManager {
   }
 
   /** All known jobs, newest first. */
-  list(): JobView[] {
+  async list(): Promise<JobView[]> {
+    await this.#hydrate()
     return [...this.#order].reverse().flatMap(id => {
       const job = this.#jobs.get(id)
       return job === undefined ? [] : [toView(job)]
@@ -131,7 +143,8 @@ export class JobManager {
    * @param id - job id.
    * @returns the view or undefined.
    */
-  get(id: string): JobView | undefined {
+  async get(id: string): Promise<JobView | undefined> {
+    await this.#hydrate()
     const job = this.#jobs.get(id)
     return job === undefined ? undefined : toView(job)
   }
@@ -143,7 +156,8 @@ export class JobManager {
    * @returns the view after cancellation.
    * @throws ReaError `JOB_NOT_FOUND` for an unknown id.
    */
-  cancel(id: string): JobView {
+  async cancel(id: string): Promise<JobView> {
+    await this.#hydrate()
     const job = this.#jobs.get(id)
     if (job === undefined) throw new ReaError(ERROR_CODES.JOB_NOT_FOUND, `unknown job ${id}`)
     if (job.state === 'running') {
@@ -151,8 +165,57 @@ export class JobManager {
       job.state = 'canceled'
       job.finishedAt = this.#now()
       job.controller.abort()
+      void this.#persist()
     }
     return toView(job)
+  }
+
+  /**
+   * Load the persisted terminal views once.
+   *
+   * A row that was still `running` when the Host stopped cannot be resumed;
+   * it is reported as failed so the tab shows what happened instead of a
+   * phantom job. Rows already known to this process win, so a live job is
+   * never overwritten by its older snapshot.
+   */
+  #hydrate(): Promise<void> {
+    if (this.#history === undefined) return Promise.resolve()
+    if (this.#hydrated !== undefined) return this.#hydrated
+    this.#hydrated = this.#history
+      .load()
+      .then(loaded => {
+        let changed = false
+        // Saved newest-first; `#order` is oldest-first.
+        for (const view of [...loaded].reverse()) {
+          if (this.#jobs.has(view.id)) continue
+          this.#jobs.set(view.id, recordFromView(view, this.#now()))
+          this.#order.push(view.id)
+          if (view.state !== 'running') continue
+          changed = true
+        }
+        this.#prune()
+        if (changed) void this.#persist()
+      })
+      .catch(() => undefined)
+    return this.#hydrated
+  }
+
+  /**
+   * Hand the terminal views to the durable history.
+   *
+   * Best effort: a disk failure never fails a job, and the in-memory list stays
+   * complete for this process.
+   */
+  #persist(): Promise<void> {
+    if (this.#history === undefined) return Promise.resolve()
+    const terminal = [...this.#order]
+      .reverse()
+      .flatMap(id => {
+        const job = this.#jobs.get(id)
+        return job === undefined || job.state === 'running' ? [] : [toView(job)]
+      })
+      .slice(0, this.#historyLimit)
+    return this.#history.save(terminal).catch(() => undefined)
   }
 
   async #execute(job: JobRecord, request: JobRequest): Promise<void> {
@@ -199,6 +262,7 @@ export class JobManager {
     } finally {
       clearTimeout(timer)
       this.#prune()
+      void this.#persist()
     }
   }
 
@@ -224,6 +288,39 @@ export class JobManager {
 
 function isCanceledError(error: unknown): boolean {
   return error instanceof ReaError && error.code === ERROR_CODES.CANCELED
+}
+
+/**
+ * Rebuild one record from a persisted view.
+ *
+ * @param view - validated history row.
+ * @param now - clock for the interrupted job's end time.
+ * @returns a record that `toView` renders back to the same shape.
+ */
+function recordFromView(view: JobView, now: number): JobRecord {
+  const record: JobRecord = {
+    id: view.id,
+    kind: view.kind,
+    state: view.state,
+    createdAt: view.createdAt,
+    controller: new AbortController(),
+  }
+  if (view.target !== undefined) record.target = view.target
+  if (view.startedAt !== undefined) record.startedAt = view.startedAt
+  if (isTerminal(view.state)) {
+    if (view.finishedAt !== undefined) record.finishedAt = view.finishedAt
+    if (view.exitCode !== undefined) record.exitCode = view.exitCode
+    if (view.result !== undefined) record.result = view.result
+    if (view.error !== undefined) record.error = view.error
+    return record
+  }
+  record.state = 'failed'
+  record.finishedAt = now
+  record.error = {
+    code: ERROR_CODES.INTERNAL,
+    message: 'the Host restarted before this job finished',
+  }
+  return record
 }
 
 function toView(job: JobRecord): JobView {

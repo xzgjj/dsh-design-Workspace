@@ -57,3 +57,4 @@
 | `src/host` | unit | node | `tests/unit/host-seam.test.mjs` | fast, isolated |
 | `src/client/settings` | unit | node | `tests/unit/settings-image-panel.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/client-fetch.test.mjs` | fast, isolated |
+| `src/host/conversation` | integration | node | `tests/integration/rea-catalog.test.mjs` | fast, fake-ctx |

@@ -12,6 +12,7 @@ export {
   activityFromTurn,
   applyActivity,
   settleActivity,
+  upgradeActivity,
   type ActivityItem,
   type ActivityKind,
   type ActivityState,

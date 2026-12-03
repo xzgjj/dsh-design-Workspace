@@ -123,7 +123,8 @@ export function createReaDeps(deps: ReaHostDeps): RouteDeps {
     restart: async (): Promise<void> => {
       throw new ReaError(ERROR_CODES.REA_NOT_INSTALLED, 'restart is not supported by des-design')
     },
-    catalog: (): CatalogView => ({ generatedFor: 'des-design', families: [] }),
+    // 设计域不提供逆向文件格式与本地引擎探测：能力表给空数组，结构仍然合法。
+    catalog: (): CatalogView => ({ generatedFor: 'des-design', families: [], capabilities: { formats: [], providers: [] } }),
     models: async (): Promise<ModelCatalogView> => ({
       current: selection(),
       providers: deps.providers === undefined ? [] : await deps.providers(),

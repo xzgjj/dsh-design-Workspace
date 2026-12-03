@@ -22,6 +22,8 @@ export interface ExecOptions {
   timeoutMs: number
   signal: AbortSignal
   maxOutputBytes: number
+  /** Provider variables to merge into the child environment. */
+  providerEnv?: Record<string, string>
 }
 
 /** Outcome of a finished child process. */
@@ -58,9 +60,15 @@ const KILL_GRACE_MS = 5_000
  * Build the child environment.
  *
  * @param config - resolved row config.
+ * @param extra - provider variables resolved from the environment and
+ *   `<dataDir>/providers.json`; they win over the row config defaults so the
+ *   CLI path sees the same engines as the MCP path.
  * @returns a minimal environment with the isolated engine locations.
  */
-export function childEnvironment(config: ReaConfig): Record<string, string> {
+export function childEnvironment(
+  config: ReaConfig,
+  extra: Record<string, string> = {},
+): Record<string, string> {
   const env: Record<string, string> = {}
   for (const key of ENV_KEYS) {
     const value = process.env[key]
@@ -68,7 +76,7 @@ export function childEnvironment(config: ReaConfig): Record<string, string> {
   }
   env.GHIDRA_INSTALL_DIR = config.ghidraHome
   env.JAVA_HOME = config.javaHome
-  return env
+  return { ...env, ...extra }
 }
 
 /**
@@ -89,7 +97,7 @@ export async function runReaJob(
   const outcome = await runProcess(
     config.nodeExecutable,
     [config.reaScript, ...args],
-    childEnvironment(config),
+    childEnvironment(config, options.providerEnv),
     options,
   )
 

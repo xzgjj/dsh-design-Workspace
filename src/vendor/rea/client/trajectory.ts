@@ -11,6 +11,7 @@
  */
 
 import type { ContextItem, StoredTurn, ToolTrace } from '../shared/contract.js'
+import type { ActivityItem } from '../shared/activity.js'
 
 /** One completed (or in-flight) question/answer round. */
 export interface TrajectoryRound {
@@ -27,6 +28,8 @@ export interface TrajectoryRound {
   tools: ToolTrace[]
   /** Inputs the Host injected for this answer. */
   context: ContextItem[]
+  /** Full process rows (thinking text included) for this round. */
+  activity: ActivityItem[]
   /** Whether this round is still running. */
   live: boolean
   /** Share of the time axis, 2–100, filled in by {@link buildTrajectory}. */
@@ -77,6 +80,7 @@ export function buildTrajectory(turns: StoredTurn[]): TrajectoryView {
     }
     if (turn.trace !== undefined) round.tools = turn.trace
     if (turn.context !== undefined) round.context = turn.context
+    if (turn.activity !== undefined) round.activity = turn.activity
   }
   const calls = rounds.reduce((total, round) => total + round.tools.length, 0)
   const durationMs = rounds.reduce((total, round) => total + (round.durationMs ?? 0), 0)
@@ -98,6 +102,8 @@ export interface LiveRoundInput {
   tools: ToolTrace[]
   /** Inputs injected for this turn. */
   context: ContextItem[]
+  /** Process rows seen so far; carries the live thinking text. */
+  activity?: ActivityItem[]
   /** Steps observed by the newest stats snapshot. */
   steps: number
 }
@@ -114,13 +120,21 @@ export interface LiveRoundInput {
  * @returns a new view; the input view is not mutated.
  */
 export function withLiveRound(view: TrajectoryView, live: LiveRoundInput): TrajectoryView {
-  if (live.user.trim() === '' && live.text.trim() === '' && live.tools.length === 0) return view
+  if (
+    live.user.trim() === '' &&
+    live.text.trim() === '' &&
+    live.tools.length === 0 &&
+    (live.activity?.length ?? 0) === 0
+  ) {
+    return view
+  }
   const round: TrajectoryRound = {
     ...newRound(view.rounds.length + 1, live.at, live.user),
     assistant: live.text.trim() === '' ? null : live.text,
     durationMs: live.durationMs,
     tools: live.tools,
     context: live.context,
+    activity: live.activity ?? [],
     live: true,
   }
   const rounds = assignWidths([...view.rounds, round])
@@ -158,6 +172,7 @@ function newRound(index: number, at: number, user: string): TrajectoryRound {
     durationMs: null,
     tools: [],
     context: [],
+    activity: [],
     live: false,
     widthPct: 0,
   }

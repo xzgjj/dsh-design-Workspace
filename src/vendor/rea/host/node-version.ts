@@ -36,7 +36,7 @@ function compare(a: Version, b: Version): number {
 export function isNodeSupported(value: string): boolean {
   const version = parseNodeVersion(value)
   if (version === undefined) return false
-  const [major, minor, patch] = version
+  const major = version[0]
   if (major === 22) return compare(version, [22, 23, 4]) >= 0
   if (major === 24) return compare(version, [24, 22, 1]) >= 0
   if (major >= 27) return true

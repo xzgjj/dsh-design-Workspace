@@ -29,12 +29,13 @@ import {
   type RunStats,
   type RuntimeInfo,
   type StatusSnapshot,
-  type StoredTurn,
   type SubagentListView,
   type TargetInfo,
 } from '../shared/contract.js'
 import { REA_ADAPTER_VERSION, SUPPORTED_REA_MAJORS } from './rea-adapter.js'
 import { prepareJob } from './analysis.js'
+import { releaseAgent, TurnFailureError } from './agent.js'
+import { isCapabilityProfile } from './capabilities.js'
 import type { JobManager } from './jobs.js'
 import type { AppendResult, TurnInput } from './history.js'
 import { asAnswerBatch, pendingQuestions, respondQuestion } from './question-channel.js'
@@ -238,7 +239,11 @@ async function route(request: ApiRequest, deps: RouteDeps): Promise<ApiResponse>
     }
     if (method === 'DELETE') {
       const id = url.searchParams.get('conversation') ?? undefined
-      return ok(await deps.history.clear(id))
+      const view = await deps.history.clear(id)
+      // Clearing the transcript must also drop the warm Harness session; the
+      // handle otherwise keeps the deleted log alive until the Host restarts.
+      await releaseAgent(view.conversationId)
+      return ok(view)
     }
     throw new ReaError(ERROR_CODES.METHOD_NOT_ALLOWED, `${method} is not allowed`)
   }
@@ -252,12 +257,22 @@ async function route(request: ApiRequest, deps: RouteDeps): Promise<ApiResponse>
       if (typeof body.title === 'string') patch.title = body.title
       if (typeof body.pinned === 'boolean') patch.pinned = body.pinned
       if (typeof body.archived === 'boolean') patch.archived = body.archived
+      if (Object.keys(patch).length === 0) {
+        // A mistyped body used to return 200 while still bumping updatedAt and
+        // switching the active conversation; reject it before any side effect.
+        throw new ReaError(
+          ERROR_CODES.INVALID_REQUEST,
+          'title, pinned or archived must have the right type',
+        )
+      }
       return ok(await deps.history.update(id, patch))
     }
     if (method === 'DELETE') {
       const id = (url.searchParams.get('id') ?? '').trim()
       if (id === '') throw new ReaError(ERROR_CODES.INVALID_REQUEST, 'id is required')
-      return ok(await deps.history.remove(id))
+      const view = await deps.history.remove(id)
+      await releaseAgent(id)
+      return ok(view)
     }
     throw new ReaError(ERROR_CODES.METHOD_NOT_ALLOWED, `${method} is not allowed`)
   }
@@ -283,7 +298,15 @@ async function route(request: ApiRequest, deps: RouteDeps): Promise<ApiResponse>
       if (workspacePath === null || workspacePath.trim() === '') {
         throw new ReaError(ERROR_CODES.INVALID_REQUEST, 'path is required')
       }
-      return ok(await deps.history.removeWorkspace(workspacePath.trim()))
+      const key = workspacePath.trim()
+      // Resolve the members before the delete so their warm handles can close.
+      const before = await deps.history.read()
+      const removed = before.conversations
+        .filter(item => item.workspace === key)
+        .map(item => item.id)
+      const view = await deps.history.removeWorkspace(key)
+      await Promise.allSettled(removed.map(id => releaseAgent(id)))
+      return ok(view)
     }
     throw new ReaError(ERROR_CODES.METHOD_NOT_ALLOWED, `${method} is not allowed`)
   }
@@ -351,7 +374,7 @@ async function route(request: ApiRequest, deps: RouteDeps): Promise<ApiResponse>
   }
 
   if (path === '/rea/api/jobs') {
-    if (method === 'GET') return ok(deps.jobs.list())
+    if (method === 'GET') return ok(await deps.jobs.list())
     if (method !== 'POST') throw new ReaError(ERROR_CODES.METHOD_NOT_ALLOWED, `${method} is not allowed`)
     let jobRequest = parseJobRequest(request.body)
     // Shared with the CLI: target, selector and runtime checks have one order
@@ -374,12 +397,12 @@ async function route(request: ApiRequest, deps: RouteDeps): Promise<ApiResponse>
       throw new ReaError(ERROR_CODES.INVALID_REQUEST, 'malformed job id')
     }
     if (method === 'GET') {
-      const view = deps.jobs.get(id)
+      const view = await deps.jobs.get(id)
       if (view === undefined) throw new ReaError(ERROR_CODES.JOB_NOT_FOUND, `unknown job ${id}`)
       return ok(view)
     }
     if (method === 'DELETE') {
-      return ok(deps.jobs.cancel(id))
+      return ok(await deps.jobs.cancel(id))
     }
     throw new ReaError(ERROR_CODES.METHOD_NOT_ALLOWED, `${method} is not allowed`)
   }
@@ -426,12 +449,15 @@ async function answerTurn(
   request: ChatRequest,
   hooks: { onDelta?: (text: string) => void; onEvent?: (event: RunEvent) => void; signal?: AbortSignal } = {},
 ): Promise<ChatResponse> {
-  const history = await completedHistory(deps, request)
+  // One read serves both the replay and the workspace/stats lookup; the turn
+  // used to copy the same O(T) transcript twice.
+  const needView = request.mode !== 'annotate' || request.history === undefined
+  const view = needView ? await deps.history.read(request.conversationId) : undefined
+  const history = request.history ?? (view === undefined ? [] : historyFromView(view))
   let workspace: string | undefined
   let conversationId: string | undefined
   let priorStats: RunStats | undefined
-  if (request.mode !== 'annotate') {
-    const view = await deps.history.read(request.conversationId)
+  if (request.mode !== 'annotate' && view !== undefined) {
     workspace = absoluteWorkspace(view.workspace)
     conversationId = view.conversationId
     priorStats = [...view.turns].reverse().find(turn => turn.role === 'assistant')?.stats
@@ -439,18 +465,15 @@ async function answerTurn(
   const response =
     request.mode === 'annotate'
       ? await deps.chat({ ...request, history })
-      : await deps.chatStream(
-          { ...request, history },
-          {
-            onDelta: hooks.onDelta ?? (() => {}),
-            ...(hooks.onEvent === undefined ? {} : { onEvent: hooks.onEvent }),
-            signal: hooks.signal ?? new AbortController().signal,
-            ...(conversationId === undefined ? {} : { conversationId }),
-            ...(workspace === undefined ? {} : { workspace }),
-            priorTurns: history,
-            ...(priorStats === undefined ? {} : { priorStats }),
-          },
-        )
+      : await chatStreamTurn(deps, request, history, {
+        onDelta: hooks.onDelta ?? (() => {}),
+        ...(hooks.onEvent === undefined ? {} : { onEvent: hooks.onEvent }),
+        signal: hooks.signal ?? new AbortController().signal,
+        ...(conversationId === undefined ? {} : { conversationId }),
+        ...(workspace === undefined ? {} : { workspace }),
+        priorTurns: history,
+        ...(priorStats === undefined ? {} : { priorStats }),
+      })
   if (request.mode === 'annotate') return response
 
   const stored = await deps.history.append(
@@ -472,6 +495,68 @@ async function answerTurn(
   return { ...response, turns: stored.turns, conversationId: stored.conversationId }
 }
 
+/** Exactly the hook bag `deps.chatStream` takes for one streamed turn. */
+interface ChatStreamHooks {
+  onDelta: (text: string) => void
+  onEvent?: (event: RunEvent) => void
+  signal: AbortSignal
+  conversationId?: string
+  workspace?: string
+  priorTurns: ChatTurn[]
+  priorStats?: RunStats
+}
+
+/**
+ * Run one streamed turn and keep its partial answer when it fails.
+ *
+ * A failed turn used to vanish from history: the user saw a half answer, reloaded,
+ * and could not find it. The failure now appends the user message (always) and
+ * the partial reply (when there is text) tagged with its state, then rethrows so
+ * the SSE still ends with the documented `error` frame.
+ *
+ * @param deps - route dependencies.
+ * @param request - parsed chat request.
+ * @param history - prior turns handed to the agent.
+ * @param hooks - streaming hooks assembled by `answerTurn`.
+ * @returns the successful answer.
+ */
+async function chatStreamTurn(
+  deps: RouteDeps,
+  request: ChatRequest,
+  history: ChatTurn[],
+  hooks: ChatStreamHooks,
+): Promise<ChatResponse> {
+  try {
+    return await deps.chatStream({ ...request, history }, hooks)
+  } catch (error) {
+    if (error instanceof TurnFailureError) await persistPartial(deps, request, error)
+    throw error
+  }
+}
+
+/** Append the user message and the partial answer of one failed turn. */
+async function persistPartial(deps: RouteDeps, request: ChatRequest, error: TurnFailureError): Promise<void> {
+  const partial = error.partial
+  const turns: TurnInput[] = [{ role: 'user', text: request.message }]
+  if (partial.reply.trim() !== '') {
+    turns.push({
+      role: 'assistant',
+      text: partial.reply,
+      state: partial.state,
+      reason: partial.reason,
+      ...(partial.stats === undefined ? {} : { stats: partial.stats }),
+      ...(partial.trace.length === 0 ? {} : { trace: partial.trace }),
+      ...(partial.context.length === 0 ? {} : { context: partial.context }),
+      ...(partial.activity.length === 0 ? {} : { activity: partial.activity }),
+    })
+  }
+  try {
+    await deps.history.append(turns, request.conversationId)
+  } catch {
+    // History is a best-effort side channel; it must not mask the turn failure.
+  }
+}
+
 /** Only an absolute folder may become the agent cwd. */
 function absoluteWorkspace(workspace: string): string | undefined {
   if (workspace === '' || workspace === '未分组') return undefined
@@ -479,14 +564,9 @@ function absoluteWorkspace(workspace: string): string | undefined {
   return undefined
 }
 
-async function completedHistory(deps: RouteDeps, request: ChatRequest): Promise<ChatTurn[]> {
-  if (request.history !== undefined) return request.history
-  const view = await deps.history.read(request.conversationId)
-  return view.turns.slice(-12).map(turn => ({
-    role: turn.role,
-    text: turn.text,
-    at: turn.at,
-  }))
+/** The last twelve turns the model needs, projected from one stored view. */
+function historyFromView(view: ChatHistoryView): ChatTurn[] {
+  return view.turns.slice(-12).map(turn => ({ role: turn.role, text: turn.text, at: turn.at }))
 }
 
 /**
@@ -611,6 +691,32 @@ function parseChatRequest(body: unknown): ChatRequest {
       .slice(-12)
   }
   if (source.mode === 'annotate') request.mode = 'annotate'
+  if (source.profile !== undefined) {
+    if (!isCapabilityProfile(source.profile)) {
+      throw new ReaError(ERROR_CODES.INVALID_REQUEST, 'profile must be full, safe-chat or rea-readonly')
+    }
+    request.profile = source.profile
+  }
+  if (source.replay !== undefined) {
+    if (typeof source.replay !== 'object' || source.replay === null || Array.isArray(source.replay)) {
+      throw new ReaError(ERROR_CODES.INVALID_REQUEST, 'replay must be { turns?, chars? }')
+    }
+    const replay = source.replay as Record<string, unknown>
+    const replayBudget: { turns?: number; chars?: number } = {}
+    if (replay.turns !== undefined) {
+      if (typeof replay.turns !== 'number') {
+        throw new ReaError(ERROR_CODES.INVALID_REQUEST, 'replay.turns must be a number')
+      }
+      replayBudget.turns = replay.turns
+    }
+    if (replay.chars !== undefined) {
+      if (typeof replay.chars !== 'number') {
+        throw new ReaError(ERROR_CODES.INVALID_REQUEST, 'replay.chars must be a number')
+      }
+      replayBudget.chars = replay.chars
+    }
+    request.replay = replayBudget
+  }
   if (typeof source.resultText === 'string') request.resultText = source.resultText.slice(0, 40_000)
   if (typeof source.lastResult === 'object' && source.lastResult !== null) {
     const result = source.lastResult as Record<string, unknown>

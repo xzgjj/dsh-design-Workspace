@@ -96,6 +96,83 @@ export const EN = {
     families: '{count} families',
     empty: 'No tools registered yet.',
     callable: 'These tools are also callable from any DSH conversation.',
+    caps: {
+      title: 'What REA can open',
+      note: 'Static analysis only: REA reads the file and reports evidence, it never runs the target. Each provider adds one lane and can be wired without restarting the session.',
+      providersTitle: 'Provider readiness',
+      ready: 'Ready',
+      notReady: 'Configured, binary missing',
+      notConfigured: 'Not configured',
+      foot: 'Set the variable in providers.json under the plugin data directory, or in the process environment, then use Restart connection once. Swapping a binary at an already configured path needs no restart at all.',
+      state: {
+        core: 'Built in',
+        provider: 'Needs provider',
+        unsupported: 'Not supported',
+      },
+      providers: {
+        ghidra: 'Ghidra',
+        ida: 'IDA',
+        jadx: 'JADX',
+        apktool: 'Apktool',
+        adb: 'adb',
+        wabt: 'WABT',
+        kuna: 'Kuna',
+      },
+      rows: {
+        native: {
+          title: 'Native executables',
+          detail: 'Sections, imports and exports, resources, signatures, debug info and ELF notes. Decompilation needs Ghidra, IDA or Hopper.',
+        },
+        managed: {
+          title: 'Managed assemblies',
+          detail: 'Assembly identity, types and members, CIL bodies, #US strings and static calls. Code is never executed.',
+        },
+        archives: {
+          title: 'Containers and packed apps',
+          detail: 'Member inventory, sizes, digests and compression. Encrypted members are reported, never decrypted.',
+        },
+        javascript: {
+          title: 'JavaScript and Electron',
+          detail: 'Module graph, dependencies and entry points, with source recovery from app.asar. Runtime behaviour stays unknown.',
+        },
+        firmware: {
+          title: 'Firmware and UEFI',
+          detail: 'UEFI volumes, ESP32 images and raw regions. ESP8266 and encrypted images are refused; no instruction emulation.',
+        },
+        'android-code': {
+          title: 'Android code (jadx)',
+          detail: 'Class and method inventory, decompilation, incoming references and JNI bindings. The APK is never launched.',
+        },
+        'android-resources': {
+          title: 'Android resources (apktool)',
+          detail: 'Manifest and resource-table decode with resource references. No rebuild or re-sign.',
+        },
+        'android-device': {
+          title: 'Android device (adb)',
+          detail: 'Device and emulator discovery plus runtime evidence on demand. Nothing is installed on the device.',
+        },
+        wasm: {
+          title: 'WebAssembly (wabt)',
+          detail: 'Module structure, imports and exports, code-section inspection. Not executed and not lifted back to source.',
+        },
+        'source-repository': {
+          title: 'Source repositories',
+          detail: 'Ordinary source architecture analysis belongs to repository tools; REA reads build artifacts, not trees.',
+        },
+        'runtime-state': {
+          title: 'Live runtime state',
+          detail: 'Memory dumps, process injection and reflection or dynamic loading are outside static evidence.',
+        },
+        'encrypted-payload': {
+          title: 'Encrypted payloads',
+          detail: 'Encrypted ZIP/RAR, whole-file gzip/xz/zstd containers and flash-encrypted firmware are reported, not decrypted: no key is available.',
+        },
+        'isa-variants': {
+          title: 'Unsupported ISA variants',
+          detail: 'Big-endian ARM and custom ISAs without a supported decoder are refused rather than guessed.',
+        },
+      },
+    },
   },
   chat: {
     title: 'Conversation',
@@ -195,6 +272,8 @@ export const EN = {
     hint: 'Choose the model route used for this page. Default follows the Harness selection.',
     provider: 'Provider',
     model: 'Model',
+    effort: 'Thinking level',
+    effortHint: 'Higher levels emit a visible reasoning stream; “off” hides it.',
     save: 'Use this model',
     useDefault: 'Follow Harness default',
     default: 'Default model',
@@ -369,6 +448,83 @@ export const ZH = {
     families: '{count} 个族',
     empty: '暂无已注册工具。',
     callable: '这些工具在任意 DSH 对话里也可以直接调用。',
+    caps: {
+      title: '可解析格式与能力',
+      note: '只做静态分析：REA 读取文件并给出证据，不运行目标。每个 provider 各打开一条分析线，接线后无需重启会话。',
+      providersTitle: 'Provider 就绪状态',
+      ready: '可用',
+      notReady: '已配置，文件缺失',
+      notConfigured: '未配置',
+      foot: '在插件数据目录的 providers.json 或进程环境里配置变量，然后点一次「重启连接」。已配置路径下换二进制文件不需要重启。',
+      state: {
+        core: '内置支持',
+        provider: '需要 provider',
+        unsupported: '不支持',
+      },
+      providers: {
+        ghidra: 'Ghidra',
+        ida: 'IDA',
+        jadx: 'JADX',
+        apktool: 'Apktool',
+        adb: 'adb',
+        wabt: 'WABT',
+        kuna: 'Kuna',
+      },
+      rows: {
+        native: {
+          title: '原生可执行与内核模块',
+          detail: '节区、导入导出、资源、签名、调试信息与 ELF 注释；反编译需 Ghidra、IDA 或 Hopper。',
+        },
+        managed: {
+          title: '.NET 托管程序集',
+          detail: '程序集身份、类型与成员、CIL 指令体、#US 字符串与静态调用；不执行代码。',
+        },
+        archives: {
+          title: '容器与打包应用',
+          detail: '成员清单、大小、摘要与压缩方式；加密成员只报告存在，不解密。',
+        },
+        javascript: {
+          title: 'JavaScript 与 Electron',
+          detail: '模块图、依赖、入口，以及从 app.asar 还原源码；运行时行为仍是未知。',
+        },
+        firmware: {
+          title: '固件与 UEFI',
+          detail: 'UEFI 卷、ESP32 镜像与裸区域；ESP8266 与加密镜像会被拒绝；不做指令模拟。',
+        },
+        'android-code': {
+          title: 'Android 代码（jadx）',
+          detail: '类/方法清单、反编译、入引用与 JNI 绑定；APK 不会被启动。',
+        },
+        'android-resources': {
+          title: 'Android 资源（apktool）',
+          detail: '清单与资源表解码、资源引用；不重打包、不重签名。',
+        },
+        'android-device': {
+          title: 'Android 设备（adb）',
+          detail: '按需发现设备/模拟器并采集运行时证据；不向设备写入任何东西。',
+        },
+        wasm: {
+          title: 'WebAssembly（wabt）',
+          detail: '模块结构、导入导出与代码段静态检查；不执行，也不还原成源码。',
+        },
+        'source-repository': {
+          title: '源码仓库',
+          detail: '普通源码架构分析交给仓库工具；REA 只读构建产物，不读源码树。',
+        },
+        'runtime-state': {
+          title: '运行时状态',
+          detail: '内存 dump、进程注入、反射与动态加载不在静态证据范围内。',
+        },
+        'encrypted-payload': {
+          title: '加密载荷',
+          detail: '加密 ZIP/RAR、gzip/xz/zstd 整文件容器、flash 加密固件：没有密钥时只报告容器信息，不解密。',
+        },
+        'isa-variants': {
+          title: '不支持的指令集变体',
+          detail: 'big-endian ARM 与无可用解码器的自定义 ISA 会被直接拒绝，不做猜测。',
+        },
+      },
+    },
   },
   chat: {
     title: '对话',
@@ -468,6 +624,8 @@ export const ZH = {
     hint: '选择本页对话使用的模型路由；默认跟随 Harness 的当前选择。',
     provider: '提供方',
     model: '模型',
+    effort: '思考强度',
+    effortHint: '强度越高越会输出可展开的思路；「off」不输出思路。',
     save: '使用该模型',
     useDefault: '跟随 Harness 默认',
     default: '默认模型',

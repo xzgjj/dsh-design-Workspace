@@ -197,15 +197,19 @@ function hasExternalRow(ctx: MountContext, serverName: string): boolean {
  * Mount the MCP client for one server.
  *
  * @param ctx - host context.
- * @param config - resolved config.
+ * @param config - resolved plugin config.
  * @param state - mutable state this call fills in.
  * @param resolve - client entry resolver (defaults to {@link resolveClientPath}).
+ * @param providerEnv - provider variables for the child process; evaluated at
+ *   mount time so a restart picks up a `providers.json` edit. Provider values
+ *   win over the row config's Ghidra/JDK defaults.
  */
 export function mountMcpClient(
   ctx: MountContext,
   config: ReaConfig,
   state: MountState,
   resolve: ClientResolver = () => resolveClientPath(),
+  providerEnv?: () => Record<string, string>,
 ): void {
   if (state.status === 'mounting' || state.status === 'mounted') return
   if (hasExternalRow(ctx, config.mcpServerName)) {
@@ -239,6 +243,7 @@ export function mountMcpClient(
           GHIDRA_INSTALL_DIR: config.ghidraHome,
           JAVA_HOME: config.javaHome,
           REA_MCP_TOOL_CATALOG_PROFILE: 'hot-cold',
+          ...(providerEnv?.() ?? {}),
         },
       })
       if (state.generation !== generation) {

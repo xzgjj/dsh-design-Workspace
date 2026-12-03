@@ -69,7 +69,12 @@ export class QuestionChannel {
 
   constructor(conversationId: string, newId?: () => string) {
     this.conversationId = conversationId
-    this.newId = newId ?? (() => `q-${Date.now().toString(36)}-${String((this.seq += 1))}`)
+    this.newId =
+      newId ??
+      (() => {
+        this.seq += 1
+        return `q-${Date.now().toString(36)}-${String(this.seq)}`
+      })
   }
 
   /** Number of questions waiting for an answer. */
