@@ -44,17 +44,33 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsd-drawer { position: absolute; inset: 0; display: flex; justify-content: flex-end; background: rgba(15,23,42,.32); z-index: 40; }
 .dsd-drawer-panel { width: min(420px, 92vw); height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 16px; background: var(--dsd-surface-1); box-shadow: -12px 0 32px rgba(15,23,42,.12); overflow: auto; }
 .dsd-drawer-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--dsd-border); border-radius: 8px; background: var(--dsd-surface-2); text-align: left; cursor: pointer; }
-/* S0.5 全屏设置 */
-.dsd-set2 { display: flex; flex-direction: column; height: 100%; background: var(--dsd-bg); }
-.dsd-set2-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--dsd-border); }
-.dsd-set2-head h2 { margin: 0; font-size: 18px; }
-.dsd-set2-tabs { display: flex; gap: 6px; padding: 10px 20px; border-bottom: 1px solid var(--dsd-border); }
-.dsd-set2-body { flex: 1; overflow: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+/* P13-3 设置弹窗：遮罩 + 居中面板 + 左栏竖排页签（交互对齐 dsh-media-desk） */
+.dsd-set2-mask { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(15,23,42,.34); backdrop-filter: blur(2px); }
+.dsd-set2 { width: min(880px, 94vw); max-height: min(720px, 88vh); display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid var(--dsd-border); border-radius: 14px; background: var(--dsd-bg); box-shadow: 0 24px 64px rgba(15,23,42,.26); }
+.dsd-set2-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--dsd-border); }
+.dsd-set2-head h2 { flex: 1; margin: 0; font-size: 17px; }
+.dsd-set2-model { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--dsd-text-3); }
+.dsd-set2-close { width: 32px; height: 32px; font-size: 18px; line-height: 1; }
+.dsd-set2-main { flex: 1; min-height: 0; display: flex; }
+.dsd-set2-tabs { display: flex; flex-direction: column; gap: 4px; width: 168px; flex: 0 0 168px; padding: 12px; border-right: 1px solid var(--dsd-border); background: var(--dsd-surface-2); }
+.dsd-set2-tab { text-align: left; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 13px; color: var(--dsd-text-2); cursor: pointer; }
+.dsd-set2-tab[data-active="true"] { background: var(--dsd-surface-1); color: var(--dsd-text-1); font-weight: 600; box-shadow: inset 2px 0 0 rgba(27,26,23,.18); }
+.dsd-set2-body { flex: 1; min-width: 0; overflow: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+.dsd-set2-section { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--dsd-border); border-radius: 10px; background: var(--dsd-surface-1); }
+.dsd-set2-section h3 { margin: 0; font-size: 13px; color: var(--dsd-text-2); }
+.dsd-set2-rows { display: flex; flex-direction: column; gap: 8px; }
 .dsd-set2-card { display: flex; flex-direction: column; gap: 8px; max-width: 720px; padding: 14px 16px; border: 1px solid var(--dsd-border); border-radius: 10px; background: var(--dsd-surface-1); }
 .dsd-set2-card h3 { margin: 0; font-size: 13px; color: var(--dsd-text-2); }
 .dsd-set2-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+.dsd-set2-row[data-tone="ok"] .dsd-set2-row-value { color: var(--dsd-ok); }
+.dsd-set2-row[data-tone="warn"] .dsd-set2-row-value { color: var(--dsd-warn); }
 .dsd-set2-note { margin: 0; font-size: 11px; color: var(--dsd-text-4); }
 .dsd-set2-body select, .dsd-set2-body input[type="text"] { padding: 5px 8px; border: 1px solid var(--dsd-border); border-radius: 6px; background: var(--dsd-surface-1); font: inherit; font-size: 12px; color: var(--dsd-text-1); }
+@media (max-width: 720px) {
+  .dsd-set2-main { flex-direction: column; }
+  .dsd-set2-tabs { flex-direction: row; width: auto; flex-basis: auto; border-right: 0; border-bottom: 1px solid var(--dsd-border); }
+}
 @media (max-width: 1180px) {
   .dsd-nav { width: 176px; flex-basis: 176px; }
   .dsd-search { width: 180px; }

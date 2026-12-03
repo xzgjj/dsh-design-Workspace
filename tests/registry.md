@@ -61,3 +61,4 @@
 | `src/host/trace` | unit | node | `tests/unit/trace.test.mjs` | fast, isolated |
 | `src/host/routes` | integration | node | `tests/integration/trace-api.test.mjs` | fast, fake-ctx |
 | `src/cli` | unit | node | `tests/unit/trace-cli.test.mjs` | fast, isolated |
+| `src/client/settings` | unit | node | `tests/unit/settings-dialog.test.mjs` | fast, isolated |

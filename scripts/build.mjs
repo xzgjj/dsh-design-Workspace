@@ -95,6 +95,15 @@ await build({
   target: 'node22',
 })
 
+// 设置弹窗的交互（遮罩关闭、× 关闭、Esc 注册）只依赖注入的 React，可离线单测。
+await build({
+  ...shared,
+  entryPoints: ['src/client/settings/page.ts'],
+  outfile: 'lib/settings-page.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})
 
 await build({
   ...shared,

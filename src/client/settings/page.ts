@@ -1,15 +1,15 @@
 /**
- * 全屏设置页（S0.5）：点齿轮后整页替换为「设置 / 设计 / 模型助手」。
+ * 设置弹窗（P13-3）：照 dsh-media-desk 的交互——遮罩 + 居中弹窗 + 三路退出。
  *
- * 为什么不再用侧抽屉：抽屉只能看不能改，且把工位压在下面；
- * 全屏页给三栏各自的空间，也方便后续加"技能/样式/导出队列"这些长列表。
+ * 退出路径必须三条都可用：右上角 `×`、`Escape`、点击遮罩空白处；
+ * 关闭后焦点回到打开前的元素（通常是齿轮按钮），不留焦点在已卸载的页面里。
  *
- * 三个分栏从左到右：
- * 1. 设置：模型、队列、外观、版本（引擎/MCP 行已删除，不再暴露无关能力）；
- * 2. 设计：网页默认风格、PPT 默认主题、密度、动效偏好，以及两层 skill 的中文说明；
- * 3. 模型助手：preset id、四类工具、当前模型、取消策略，以及生图接入面板。
+ * 三个页签（左侧竖排）：
+ * 1. 设置：模型、队列、外观、版本；
+ * 2. 设计：网页默认风格、PPT 默认主题、密度、动效与技能清单；
+ * 3. 模型助手：preset、四类工具、当前模型、取消策略，以及生图接入面板。
  *
- * 结构：数据加载在 `useSettingsData`，三个分栏各有一个纯渲染函数，
+ * 结构：数据加载在 `useSettingsProbe`，三个页签各有一个纯渲染函数，
  * SettingsPage 只负责装配——避免一个组件同时管请求、状态和排版。
  */
 
@@ -75,7 +75,7 @@ async function fetchData<T>(fetchImpl: FetchLike, path: string): Promise<T | nul
 }
 
 function renderNav(React: ReactApi, t: Translate, tab: SettingsTab, store: PanelStore): unknown {
-  return React.createElement('nav', { className: 'dsd-set2-tabs', role: 'tablist' },
+  return React.createElement('nav', { className: 'dsd-set2-tabs', role: 'tablist', 'aria-orientation': 'vertical' },
     ...TABS.map(item => React.createElement('button', {
       key: item.id,
       type: 'button',
@@ -215,11 +215,30 @@ export function createSettingsPage(deps: { React: ReactApi; t: Translate; store:
     const [prefs, setPrefs] = React.useState<DesignPrefs>(readPrefs())
     const [saved, setSaved] = React.useState(true)
     const fetchImpl = bindFetch(deps.fetchImpl)
+    const dialogRef = React.useRef<HTMLElement | null>(null)
 
     useSettingsProbe(React, fetchImpl, snapshot.settingsOpen, (next, nextSkills) => {
       if (next !== null) setInfo(next)
       if (nextSkills !== null) setSkills(nextSkills)
     })
+
+    // 弹窗生命周期：Esc 关闭、打开时聚焦第一个控件、关闭后把焦点还给齿轮按钮。
+    React.useEffect(() => {
+      const previous = document.activeElement as HTMLElement | null
+      const closeOnEsc = (event: KeyboardEvent): void => {
+        if (event.key !== 'Escape') return
+        event.stopPropagation()
+        store.setSettings(false)
+      }
+      window.addEventListener('keydown', closeOnEsc, true)
+      const dialog = dialogRef.current
+      const first = dialog?.querySelector<HTMLElement>('input, textarea, select, button.dsd-set2-tab')
+      first?.focus()
+      return () => {
+        window.removeEventListener('keydown', closeOnEsc, true)
+        previous?.focus?.()
+      }
+    }, [])
 
     const patchPrefs = (value: Partial<DesignPrefs>): void => {
       const next = { ...prefs, ...value }
@@ -234,15 +253,31 @@ export function createSettingsPage(deps: { React: ReactApi; t: Translate; store:
       : tab === 'design'
         ? renderDesign(React, t, prefs, saved, skills, patchPrefs)
         : renderAgent(React, t, info, snapshot, ImagePanel)
+    const close = (): void => store.setSettings(false)
 
-    return el('div', { className: 'dsd-set2', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dsd-set2-title' },
-      el('header', { className: 'dsd-set2-head' },
-        el('button', { type: 'button', className: 'dsd-icon-btn', onClick: () => store.setSettings(false), 'aria-label': t('settings.close') }, '←'),
-        el('h2', { id: 'dsd-set2-title' }, t('top.settings')),
-        el('span', { className: 'dsd-set2-model' }, modelText(t, snapshot)),
+    return el('div', {
+      className: 'dsd-set2-mask',
+      onPointerDown: (event: Record<string, unknown>) => {
+        if (event.target === event.currentTarget) close()
+      },
+    },
+      el('div', {
+        className: 'dsd-set2',
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-labelledby': 'dsd-set2-title',
+        ref: dialogRef,
+      },
+        el('header', { className: 'dsd-set2-head' },
+          el('h2', { id: 'dsd-set2-title' }, t('top.settings')),
+          el('span', { className: 'dsd-set2-model' }, modelText(t, snapshot)),
+          el('button', { type: 'button', className: 'dsd-icon-btn dsd-set2-close', onClick: close, 'aria-label': t('settings.close') }, '×'),
+        ),
+        el('div', { className: 'dsd-set2-main' },
+          renderNav(React, t, tab, store),
+          el('div', { className: 'dsd-set2-body', 'data-tab': tab }, ...body),
+        ),
       ),
-      renderNav(React, t, tab, store),
-      el('div', { className: 'dsd-set2-body', 'data-tab': tab }, ...body),
     )
   }
 }
