@@ -240,7 +240,7 @@ export function createConversationShell(deps: ConversationShellDeps): unknown {
           t: deps.t,
           sessions: deps.sessions,
           activeId: state.dialogue.conversationId,
-          busy: state.busy,
+          busy: state.busy || state.switching,
           onOpen: id => state.open(id),
           onCreated: view => state.applyHistory(view),
           onDeleted: afterDelete,

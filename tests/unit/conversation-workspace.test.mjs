@@ -89,9 +89,9 @@ function mount(overrides = {}) {
   React: fake.React,
   t: key => key,
   sessions,
-  activeId: 's1',
+  activeId: overrides.activeId ?? 's1',
   busy: false,
-  onOpen: id => opened.push(id),
+  onOpen: overrides.onOpen ?? (id => opened.push(id)),
   onCreated: () => {},
   onDeleted: (view, removedId) => deleted.push(removedId),
  })
@@ -159,6 +159,33 @@ test('删除会话先出确认行，确认后才发请求并通知外层', async
  await tick()
  assert.deepEqual(box.calls[0], ['remove', 's1'])
  assert.deepEqual(box.deleted, ['s1'])
+})
+
+test('会话切换等待 Promise 并防重复点击，结束后恢复', async () => {
+ let release = () => {}
+ const opened = []
+ const box = mount({
+  onOpen: id => {
+   opened.push(id)
+   return new Promise(resolve => { release = resolve })
+  },
+ })
+ box.runEffects()
+ await tick()
+ box.render()
+ const item = all(box.tree(), node => node.type === 'button' && node.props.className === 'dsdc-ws-item')[1]
+ item.props.onClick()
+ item.props.onClick()
+ box.render()
+ assert.deepEqual(opened, ['s2'], '切换中重复点击不能再发一次')
+ const rows = all(box.tree(), node => node.type === 'button' && node.props.className === 'dsdc-ws-item')
+ assert.equal(rows[0].props.disabled, true, '切换中其余行不可点')
+ const pending = all(box.tree(), node => node.props?.className === 'dsdc-ws-item-title')[1]
+ assert.equal(pending.children[0], '⋯ 季度复盘')
+ release()
+ await tick()
+ box.render()
+ assert.equal(find(box.tree(), node => node.props?.className === 'dsdc-ws-item').props.disabled, false)
 })
 
 test('新建工作区走系统选目录，取消则不发请求', async () => {

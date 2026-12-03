@@ -21,9 +21,13 @@ export interface WorkspacePanelDeps {
   sessions: SessionsClient
   /** 当前打开的会话 id，用于高亮。 */
   activeId: string
-  /** 正在跑回合时禁用切换/新建。 */
+  /** 正在跑回合或切会话时禁用切换/新建。 */
   busy: boolean
-  onOpen: (id: string) => void
+  /**
+   * 打开会话；可以返回 Promise，面板会等它结束后解除"切换中"。
+   * 抛错只影响面板错误条，不吞掉：调用方仍负责自己的对话状态。
+   */
+  onOpen: (id: string) => void | Promise<void>
   onCreated: (view: SessionHistory) => void
   onDeleted: (view: SessionHistory, removedId: string) => void
 }
@@ -49,6 +53,11 @@ export function renderWorkspace(deps: WorkspacePanelDeps): unknown {
   const [edit, setEdit] = React.useState<{ target: Target; value: string } | null>(null)
   const [confirm, setConfirm] = React.useState<Target | null>(null)
   const [busyLocal, setBusyLocal] = React.useState(false)
+  const [pendingId, setPendingId] = React.useState('')
+  /** 同步防重入：两次点击发生在同一渲染帧时，pendingId 还来不及更新。 */
+  const openingRef = React.useRef(false)
+  /** 管理动作同样需要同步锁：新建/删除都不能被双击发出两次。 */
+  const actionRef = React.useRef(false)
 
   const reload = (): void => {
     void deps.sessions.history().then(view => {
@@ -61,7 +70,7 @@ export function renderWorkspace(deps: WorkspacePanelDeps): unknown {
 
   React.useEffect(() => {
     reload()
-  }, [deps.activeId, deps.busy])
+  }, [deps.activeId])
 
   // 搜索防抖：只有非空查询才发请求。
   React.useEffect(() => {
@@ -84,7 +93,8 @@ export function renderWorkspace(deps: WorkspacePanelDeps): unknown {
   }, [query])
 
   const guard = async (action: () => Promise<SessionHistory | void>, after?: (view: SessionHistory | void) => void): Promise<void> => {
-    if (busyLocal) return
+    if (actionRef.current) return
+    actionRef.current = true
     setBusyLocal(true)
     try {
       const result = await action()
@@ -96,14 +106,22 @@ export function renderWorkspace(deps: WorkspacePanelDeps): unknown {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason))
     } finally {
+      actionRef.current = false
       setBusyLocal(false)
     }
   }
 
   const openSession = (id: string): void => {
-    if (deps.busy) return
-    deps.onOpen(id)
+    if (deps.busy || openingRef.current || id === deps.activeId) return
+    openingRef.current = true
     setMenu(null)
+    setPendingId(id)
+    void Promise.resolve(deps.onOpen(id)).catch(reason => {
+      setError(reason instanceof Error ? reason.message : String(reason))
+    }).finally(() => {
+      openingRef.current = false
+      setPendingId('')
+    })
   }
 
   const createSession = (workspace?: string): void => {
@@ -245,11 +263,11 @@ export function renderWorkspace(deps: WorkspacePanelDeps): unknown {
               ? React.createElement('p', { className: 'dsdc-side-empty' }, deps.t('chat.ws.empty'))
               : React.createElement('div', { className: 'dsdc-ws-list' }, ...group.items.map(item => React.createElement(
                   'div',
-                  { key: item.id, className: 'dsdc-ws-row', 'data-active': String(item.id === deps.activeId) },
+                  { key: item.id, className: 'dsdc-ws-row', 'data-active': String(item.id === (pendingId || deps.activeId)) },
                   React.createElement(
                     'button',
-                    { type: 'button', className: 'dsdc-ws-item', title: item.title, onClick: () => openSession(item.id), disabled: deps.busy },
-                    React.createElement('span', { className: 'dsdc-ws-item-title' }, item.title),
+                    { type: 'button', className: 'dsdc-ws-item', title: item.title, onClick: () => openSession(item.id), disabled: deps.busy || pendingId !== '' },
+                    React.createElement('span', { className: 'dsdc-ws-item-title' }, pendingId === item.id ? `⋯ ${item.title}` : item.title),
                     React.createElement('span', { className: 'dsdc-ws-item-meta' }, sessionMeta(item)),
                   ),
                   React.createElement('button', {

@@ -125,6 +125,8 @@ export function useDialogue(deps: DialogueDeps) {
   const [attachments, setAttachments] = React.useState<Attachment[]>([])
   const [pendingQuestions, setPendingQuestions] = React.useState<PendingQuestionView[]>([])
   const [switching, setSwitching] = React.useState(false)
+  /** 新建会话的同步防重入；按钮双击不能造出两条空会话。 */
+  const creatingRef = React.useRef(false)
   const runner = useSendRunner(React, deps.chat)
 
   /** 换一条会话：消息流、流式文本、失败条、选中态一起重置。 */
@@ -198,6 +200,7 @@ export function useDialogue(deps: DialogueDeps) {
   }
 
   const send = (): void => {
+    if (switching) return
     const message = composeMessage(draft.trim(), attachments)
     if (message.trim() === '') return
     runner.start({
@@ -244,11 +247,12 @@ export function useDialogue(deps: DialogueDeps) {
   }
 
   /** 打开指定会话；失败留在当前会话并显示原因。 */
-  const open = (id: string): void => {
+  const open = (id: string): Promise<void> => {
     const client = deps.sessions
-    if (client === undefined) return
+    if (client === undefined) return Promise.resolve()
+    if (switching || id === dialogue.conversationId) return Promise.resolve()
     setSwitching(true)
-    void client.history(id).then(view => applyHistory(view)).catch(error => {
+    return client.history(id).then(view => applyHistory(view)).catch(error => {
       setFailure({ code: 'SESSION', message: error instanceof Error ? error.message : String(error) })
     }).finally(() => setSwitching(false))
   }
@@ -256,14 +260,18 @@ export function useDialogue(deps: DialogueDeps) {
   /** 新建会话：空消息流 + 欢迎态；工作区可为空。 */
   const create = (workspace?: string): void => {
     const client = deps.sessions
-    if (client === undefined) return
+    if (client === undefined || creatingRef.current) return
+    creatingRef.current = true
     setSwitching(true)
     void client.create(workspace).then(view => {
       applyHistory(view)
       deps.onSettled?.()
     }).catch(error => {
       setFailure({ code: 'SESSION', message: error instanceof Error ? error.message : String(error) })
-    }).finally(() => setSwitching(false))
+    }).finally(() => {
+      creatingRef.current = false
+      setSwitching(false)
+    })
   }
 
   return {

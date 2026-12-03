@@ -82,17 +82,30 @@ function rows(value: unknown): unknown[] {
   return Array.isArray(value) ? value : []
 }
 
-async function call(fetchImpl: FetchLike, path: string, init?: { method?: string; body?: unknown }): Promise<unknown> {
-  const response = await fetchImpl(`${PREFIX}${path}`, {
-    cache: 'no-store',
-    ...(init?.method === undefined ? {} : { method: init.method }),
-    ...(init?.body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(init.body) }),
-  })
-  const payload = (await response.json().catch(() => null)) as { ok?: boolean; data?: unknown; error?: { message?: string } } | null
-  if (!response.ok || payload?.ok !== true) {
-    throw new Error(payload?.error?.message ?? `会话请求失败 (${response.status})`)
+/** 会话请求超时：读历史可能因宿主串行队列卡住，不能让面板一直转圈。 */
+const REQUEST_TIMEOUT_MS = 20000
+
+async function call(fetchImpl: FetchLike, path: string, init?: { method?: string; body?: unknown; timeoutMs?: number }): Promise<unknown> {
+  const controller = init?.timeoutMs === undefined ? null : new AbortController()
+  const timer = controller === null ? null : setTimeout(() => controller.abort(), init?.timeoutMs)
+  try {
+    const response = await fetchImpl(`${PREFIX}${path}`, {
+      cache: 'no-store',
+      ...(controller === null ? {} : { signal: controller.signal }),
+      ...(init?.method === undefined ? {} : { method: init.method }),
+      ...(init?.body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(init.body) }),
+    })
+    const payload = (await response.json().catch(() => null)) as { ok?: boolean; data?: unknown; error?: { message?: string } } | null
+    if (!response.ok || payload?.ok !== true) {
+      throw new Error(payload?.error?.message ?? `会话请求失败 (${response.status})`)
+    }
+    return payload.data
+  } catch (reason) {
+    if (controller?.signal.aborted === true) throw new Error('会话请求超时')
+    throw reason
+  } finally {
+    if (timer !== null) clearTimeout(timer)
   }
-  return payload.data
 }
 
 /** 宿主会话摘要 → 面板行；缺 id 的行直接丢弃。 */
@@ -155,11 +168,11 @@ function normalizeHit(value: unknown): SessionSearchHit | null {
 export function createSessionsClient(deps: { fetchImpl: FetchLike }): SessionsClient {
   const history = async (id?: string): Promise<SessionHistory> => {
     const query = id === undefined || id === '' ? '' : `?conversation=${encodeURIComponent(id)}`
-    const data = await call(deps.fetchImpl, `/chat/history${query}`)
+    const data = await call(deps.fetchImpl, `/chat/history${query}`, { timeoutMs: REQUEST_TIMEOUT_MS })
     return normalizeHistory(data)
   }
   const mutate = async (path: string, method: string, body?: unknown): Promise<SessionHistory> => {
-    const data = await call(deps.fetchImpl, path, { method, ...(body === undefined ? {} : { body }) })
+    const data = await call(deps.fetchImpl, path, { method, timeoutMs: REQUEST_TIMEOUT_MS, ...(body === undefined ? {} : { body }) })
     return normalizeHistory(data)
   }
   return {
@@ -171,7 +184,7 @@ export function createSessionsClient(deps: { fetchImpl: FetchLike }): SessionsCl
     renameWorkspace: (path, name) => mutate('/chat/workspace', 'PATCH', { path, name }),
     removeWorkspace: path => mutate(`/chat/workspace?path=${encodeURIComponent(path)}`, 'DELETE'),
     async search(query) {
-      const response = await call(deps.fetchImpl, `/chat/search?q=${encodeURIComponent(query)}`)
+      const response = await call(deps.fetchImpl, `/chat/search?q=${encodeURIComponent(query)}`, { timeoutMs: REQUEST_TIMEOUT_MS })
       return rows(response).map(item => normalizeHit(item)).filter((item): item is SessionSearchHit => item !== null)
     },
     async pickFolder(defaultPath) {
