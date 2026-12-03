@@ -7,7 +7,8 @@
 import type { Hono } from 'hono'
 
 import { API_PREFIX } from '../../shared/contract.js'
-import { jsonOk, methodNotAllowed } from '../http.js'
+import { isRecord } from '../../shared/guards.js'
+import { jsonOk, methodNotAllowed, readJsonBody } from '../http.js'
 import { guardMethod } from './guard.js'
 import type { StationService } from '../services/stations.js'
 
@@ -36,6 +37,10 @@ export function registerStationRoutes(app: Hono, service: StationService): void 
  app.get(`${BASE}/:id/station/preview`, async context => jsonOk(await service.pagePreview(context.req.param('id'))))
  guardMethod(app, `${BASE}/:id/station/preview`, 'GET, HEAD')
 
- app.post(`${BASE}/:id/station/export`, async context => jsonOk(await service.exportStation(context.req.param('id')), 201))
+ app.post(`${BASE}/:id/station/export`, async context => {
+  const body = await readJsonBody(context.req.raw).catch(() => null)
+  const dest = isRecord(body) && typeof body.dest === 'string' ? body.dest : undefined
+  return jsonOk(await service.exportStation(context.req.param('id'), dest), 201)
+ })
  guardMethod(app, `${BASE}/:id/station/export`, 'POST')
 }

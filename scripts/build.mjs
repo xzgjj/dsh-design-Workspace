@@ -139,6 +139,7 @@ for (const [entry, outfile] of [
   ['src/client/conversation/models.ts', 'lib/conversation-models.js'],
   ['src/client/conversation/skills.ts', 'lib/conversation-skills.js'],
   ['src/client/conversation/subagents.ts', 'lib/conversation-subagents.js'],
+  ['src/host/storage/export-dest.ts', 'lib/export-dest.js'],
   ['src/host/conversation/design-agent.ts', 'lib/design-agent.js'],
   ['src/host/conversation/design-skills.ts', 'lib/design-skills.js'],
 ]) {

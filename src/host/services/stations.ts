@@ -11,6 +11,7 @@ import type { CardSet, Project, StationPayload, TextDoc, WebProject } from '../.
 import { DesDesignError } from '../errors.js'
 import { addLibraryItem } from '../repository/library-repo.js'
 import { projectDirectory, readProject, replaceProjectPayload } from '../repository/project-repo.js'
+import { prepareExportDir } from '../storage/export-dest.js'
 import type { EngineAdapter } from '../adapters/contract.js'
 import type { TraceRecorder } from '../trace/recorder.js'
 
@@ -189,15 +190,21 @@ export class StationService {
  }
 
  /**
-  * 导出到 `<projectDir>/exports/`。
+  * 导出到 `<projectDir>/exports/`；给了 `dest` 就落用户指定目录。
+  *
+  * 自定义目录不登记素材库：素材库只索引工程目录内的相对路径，
+  * 把外部绝对路径塞进去会让"重新链接"失去意义。
   *
   * @param id - 工程 id。
+  * @param dest - 用户指定的绝对目录；缺省走工程默认目录。
+  * @throws DesDesignError BAD_REQUEST 目录非法或导出前检查未通过。
   */
- async exportStation(id: string): Promise<unknown> {
+ async exportStation(id: string, dest?: string): Promise<unknown> {
   const project = await this.load(id)
   const report = checkPayload(project.payload as StationPayload)
   if (!report.ok) throw new DesDesignError('BAD_REQUEST', `导出前检查未通过：${report.issues.filter(item => item.level === 'error').map(item => item.message).join('；')}`)
-  const dir = join(projectDirectory(this.dataDir, id), 'exports')
+  const custom = await prepareExportDir(dest)
+  const dir = custom ?? join(projectDirectory(this.dataDir, id), 'exports')
   await mkdir(dir, { recursive: true })
   const payload = project.payload as StationPayload
   const files: ExportFileInfo[] = []
@@ -213,15 +220,17 @@ export class StationService {
    files.push(await writeArtifact(dir, 'document.md', markdownOf(payload.text)))
   }
   const entry = payload.kind === 'page' ? 'index.html' : payload.kind === 'card' ? 'cards.html' : 'document.md'
-  const work = await addLibraryItem(this.dataDir, {
-   root,
-   entry: join('exports', entry),
-   kind: payload.kind === 'text' ? 'file' : 'html',
-   title: project.meta.title,
-   skill: 'des-design',
-  })
+  const work = custom === null
+   ? await addLibraryItem(this.dataDir, {
+    root,
+    entry: join('exports', entry),
+    kind: payload.kind === 'text' ? 'file' : 'html',
+    title: project.meta.title,
+    skill: 'des-design',
+   })
+   : null
   for (const file of files) this.trace?.artifact('station.export', file.path, file.bytes, { projectId: id, name: file.name })
   await this.trace?.flush()
-  return { revision: project.meta.revision, files, issues: report.issues, work, degraded: ['卡片 PNG 需外部截图', '网页 PDF 需 LibreOffice'] }
+  return { revision: project.meta.revision, files, issues: report.issues, work, dest: dir, degraded: ['卡片 PNG 需外部截图', '网页 PDF 需 LibreOffice'] }
  }
 }

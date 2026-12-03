@@ -45,7 +45,11 @@ export function registerPptRoutes(app: Hono, service: PptService): void {
  guardMethod(app, `${BASE}/import`, 'POST')
 
  // S5：异步导出队列。旧同步接口保留（单页快速导出仍走它）。
- app.post(`${BASE}/:id/export/jobs`, async context => jsonOk(service.enqueueExport(context.req.param('id')), 202))
+ app.post(`${BASE}/:id/export/jobs`, async context => {
+  const body = await readJsonBody(context.req.raw).catch(() => null)
+  const dest = isRecord(body) && typeof body.dest === 'string' ? body.dest : undefined
+  return jsonOk(service.enqueueExport(context.req.param('id'), dest), 202)
+ })
  guardMethod(app, `${BASE}/:id/export/jobs`, 'POST')
 
  app.get(`${BASE}/:id/export/jobs/:jobId`, async context => {
@@ -58,7 +62,11 @@ export function registerPptRoutes(app: Hono, service: PptService): void {
   jsonOk({ canceled: service.cancelExport(context.req.param('id'), context.req.param('jobId')) }))
  guardMethod(app, `${BASE}/:id/export/jobs/:jobId`, 'GET, HEAD, DELETE')
 
- app.post(`${BASE}/:id/export`, async context => jsonOk(await service.exportDeck(context.req.param('id'), context.req.raw.signal), 201))
+ app.post(`${BASE}/:id/export`, async context => {
+  const body = await readJsonBody(context.req.raw).catch(() => null)
+  const dest = isRecord(body) && typeof body.dest === 'string' ? body.dest : undefined
+  return jsonOk(await service.exportDeck(context.req.param('id'), context.req.raw.signal, dest), 201)
+ })
  guardMethod(app, `${BASE}/:id/export`, 'POST')
 
  app.get(`${BASE}/:id/render`, async context => jsonOk(await service.renderInfo(context.req.param('id'))))

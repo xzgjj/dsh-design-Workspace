@@ -15,10 +15,12 @@ export type { ExportJobState, ExportJobView } from '../../shared/jobs.js'
 
 interface ExportJob extends ExportJobView {
   controller?: AbortController
+  /** 本次导出的目标目录；缺省走工程默认 exports。 */
+  dest?: string
 }
 
 export interface ExportQueue {
-  enqueue(projectId: string): ExportJobView
+  enqueue(projectId: string, dest?: string): ExportJobView
   get(id: string): ExportJobView | null
   list(projectId?: string): ExportJobView[]
   cancel(id: string): boolean
@@ -40,7 +42,7 @@ function viewOf(job: ExportJob): ExportJobView {
 }
 
 /** 真正执行导出的函数；抛错即任务 failed。 */
-type RunExport = (projectId: string, signal: AbortSignal) => Promise<unknown>
+type RunExport = (projectId: string, signal: AbortSignal, dest?: string) => Promise<unknown>
 
 /** 把一个排队任务推进到 running 并跑完；`done` 负责归还并发额度。 */
 function runJob(job: ExportJob, run: RunExport, done: () => void): void {
@@ -50,7 +52,7 @@ function runJob(job: ExportJob, run: RunExport, done: () => void): void {
   job.startedAt = Date.now()
   void (async () => {
     try {
-      job.result = await run(job.projectId, controller.signal)
+      job.result = await run(job.projectId, controller.signal, job.dest)
       job.state = controller.signal.aborted ? 'canceled' : 'done'
       job.error = controller.signal.aborted ? '已取消' : null
     } catch (error) {
@@ -97,7 +99,7 @@ export function createExportQueue(run: RunExport, concurrency = 1): ExportQueue 
   }
 
   return {
-    enqueue(projectId) {
+    enqueue(projectId, dest) {
       const job: ExportJob = {
         id: `job-${randomUUID().replace(/-/g, '').slice(0, 12)}`,
         projectId,
@@ -107,6 +109,7 @@ export function createExportQueue(run: RunExport, concurrency = 1): ExportQueue 
         endedAt: null,
         result: null,
         error: null,
+        ...(dest === undefined ? {} : { dest }),
       }
       jobs.set(job.id, job)
       waiting.push(job.id)

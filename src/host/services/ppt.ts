@@ -14,6 +14,7 @@ import { applyProjectOps, createProject, projectDirectory, readProject } from '.
 import type { EngineAdapter } from '../adapters/engine.js'
 import type { StyleCatalog } from '../adapters/contract.js'
 import { createExportQueue, type ExportJobView } from '../jobs/export-queue.js'
+import { prepareExportDir } from '../storage/export-dest.js'
 import type { TraceRecorder } from '../trace/recorder.js'
 
 const FRAME_TTL_MS = 24 * 60 * 60 * 1000
@@ -80,7 +81,7 @@ function basename(path: string): string {
 
 /** PPT 工位服务；引擎不可用时只降级，不影响作品库。 */
 export class PptService {
- private readonly queue = createExportQueue((id, signal) => this.exportDeck(id, signal), 1)
+ private readonly queue = createExportQueue((id, signal, dest) => this.exportDeck(id, signal, dest), 1)
  /** 预览 HTML 缓存：键 `id:revision`，版本一变自然失效（旧键保留一轮，容量有上限）。 */
  private readonly previewCache = new Map<string, string>()
 
@@ -124,9 +125,9 @@ export class PptService {
   })
  }
 
- /** 排队导出；返回任务视图（queued 或 running）。 */
- enqueueExport(id: string): ExportJobView {
-  return this.queue.enqueue(id)
+ /** 排队导出；返回任务视图（queued 或 running）。`dest` 为空走工程默认目录。 */
+ enqueueExport(id: string, dest?: string): ExportJobView {
+  return this.queue.enqueue(id, dest)
  }
 
  /** 查任务：不属于该工程时返回 null，避免跨工程偷看。 */
@@ -145,11 +146,13 @@ export class PptService {
   *
   * @param id - 工程 id。
   * @param signal - 导出任务取消信号。
+ * @param dest - 用户指定的绝对目录；缺省走工程默认 exports。
   */
- async exportDeck(id: string, signal?: AbortSignal): Promise<unknown> {
+ async exportDeck(id: string, signal?: AbortSignal, dest?: string): Promise<unknown> {
   const project = (await readProject(this.dataDir, id, 'full')) as Project
   if (project.meta.kind !== 'ppt') throw new DesDesignError('BAD_REQUEST', '只有演示文稿工程可以导出')
-  const outputDir = join(projectDirectory(this.dataDir, id), 'exports')
+  const defaultDir = join(projectDirectory(this.dataDir, id), 'exports')
+  const outputDir = (await prepareExportDir(dest)) ?? defaultDir
   await mkdir(outputDir, { recursive: true })
   try {
    const result = await this.engine.build({ outputDir, deck: project.deck as Deck, signal })
@@ -159,8 +162,10 @@ export class PptService {
     if (path === '') continue
     files.push({ name: basename(path), path, bytes: await sizeOf(path) })
    }
+   // `last.json` 始终留在工程目录，供预览按 revision 命中；html 可以指向自定义目录。
    if (result.files.html !== '') {
-    await writeFile(join(outputDir, 'last.json'), JSON.stringify({ revision: project.meta.revision, html: result.files.html }), 'utf8')
+    await mkdir(defaultDir, { recursive: true })
+    await writeFile(join(defaultDir, 'last.json'), JSON.stringify({ revision: project.meta.revision, html: result.files.html }), 'utf8')
    }
    for (const file of files) this.trace?.artifact('ppt.export', file.path, file.bytes, { projectId: id, name: file.name })
    await this.trace?.flush()
