@@ -20,6 +20,11 @@ export function canvasSrc(projectId: string): string {
   return `/des-design/api/canvas/page?projectId=${encodeURIComponent(projectId)}`
 }
 
+/** drawai 画布页（P19）：点开即画布，不再经过右侧栏标签。 */
+export function drawaiCanvasSrc(projectId: string): string {
+  return `/des-design/api/canvas/drawai/page?projectId=${encodeURIComponent(projectId)}`
+}
+
 /** 构建画布工位组件。 */
 export function createCanvasWorkbench(deps: CanvasDeps): () => unknown {
   const React = deps.React
@@ -48,7 +53,7 @@ export function createCanvasWorkbench(deps: CanvasDeps): () => unknown {
       React.createElement('iframe', {
         key: `${projectId}:${String(nonce)}`,
         className: 'dsd-canvas-frame',
-        src: canvasSrc(projectId),
+        src: drawaiCanvasSrc(projectId),
         title: deps.t('canvas.title'),
         'data-testid': 'canvas-frame',
       }),

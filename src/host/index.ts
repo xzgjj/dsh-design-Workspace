@@ -35,11 +35,13 @@ import { AnnotationService } from './services/annotations.js'
 import { registerAnnotationRoutes } from './routes/annotations.js'
 import { registerPageAssetRoutes } from './routes/page-assets.js'
 import { CanvasStore } from './services/canvas-store.js'
+import { DrawaiCanvasStore } from './services/drawai-canvas-store.js'
 import { SettingsStore } from './services/settings-store.js'
 import { registerSettingsRoutes } from './routes/settings.js'
 import { MediaService } from './services/media.js'
 import { registerMediaRoutes } from './routes/media.js'
 import { registerCanvasRoutes } from './routes/canvas.js'
+import { registerDrawaiCanvasRoutes } from './routes/canvas-drawai.js'
 import type { NativeDirectoryPicker } from './host-seam.js'
 import { PRESET_ID, PRESET_TOOLS, PRESET_FILE, assertToolSurface, presetDefinition, presetOrder, readPresetRows, toolSurface, type PresetRegistryLike } from './conversation/preset.js'
 import { createEngine, type EngineAdapter } from './adapters/engine.js'
@@ -192,6 +194,7 @@ export function createDataApp(
   const stations = new StationService(dataDir, pageEngine, recorder)
   const annotations = new AnnotationService(dataDir)
   const canvas = new CanvasStore(dataDir)
+  const drawaiCanvas = new DrawaiCanvasStore(dataDir)
   const settings = new SettingsStore(dataDir)
  const media = new MediaService(settings, dataDir)
   return createApp({
@@ -206,6 +209,8 @@ export function createDataApp(
       registerStationRoutes(instance, stations)
       registerAnnotationRoutes(instance, annotations)
       registerPageAssetRoutes(instance, dataDir)
+      // drawai 画布先注册：旧画布的方法栅栏是 `/canvas/*`，晚注册会把 `/canvas/drawai/*` 一起 405。
+      registerDrawaiCanvasRoutes(instance, drawaiCanvas)
       registerCanvasRoutes(instance, canvas)
       registerSettingsRoutes(instance, settings)
   registerMediaRoutes(instance, media)

@@ -171,7 +171,13 @@ for (const [entry, outfile] of [
   })
 }
 
-// 画布工位：Excalidraw 自带 React，单独成包交给 iframe 独占，不混进主 bundle。
+// 画布工位（drawai 引擎，P19）：vendor 源码拼成 factory，再打成独立 bundle 交给 iframe。
+{
+  const { buildDrawaiCanvas } = await import('./vendor-drawai/build-canvas.mjs')
+  await buildDrawaiCanvas()
+}
+
+// 内置画布（Excalidraw，保留回看）：自带 React，单独成包交给 iframe 独占，不混进主 bundle。
 // 包的 `./index.css` 带 development/production 条件，esbuild 只认 default，必须显式重定向。
 await build({
   ...shared,

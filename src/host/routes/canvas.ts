@@ -21,7 +21,7 @@ const BASE = `${API_PREFIX}/canvas`
 
 /** 构建产物位置：与 `lib/host/index.js` 同级的 `lib/`。 */
 function bundlePath(name: string): string {
-  return fileURLToPath(new URL(`../../${name}`, import.meta.url))
+  return fileURLToPath(new URL(`../${name}`, import.meta.url))
 }
 
 /** 画布页 HTML；projectId 先过白名单再拼进脚本参数位。 */

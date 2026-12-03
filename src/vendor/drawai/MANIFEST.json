@@ -1,0 +1,175 @@
+{
+  "upstream": {
+    "plugin": "dsh-drawai",
+    "version": "0.4.9",
+    "license": "MIT",
+    "root": "D:\\dsh\\plugins\\dsh-drawai"
+  },
+  "whitelist": [
+    {
+      "id": "W-1",
+      "where": "scripts/vendor-drawai/build-canvas.mjs#cutRail",
+      "what": "去掉视频/音频/镜头卡/风格库/后台任务入口（纯绘图边界，P19 §8 D3）",
+      "touchesVendor": false
+    },
+    {
+      "id": "W-2",
+      "where": "scripts/vendor-drawai/build-canvas.mjs#SAVE_ENDPOINT_TARGET",
+      "what": "数据通道指向 /des-design/api/canvas/drawai/save，并把工程 id 拼进查询串",
+      "touchesVendor": false
+    },
+    {
+      "id": "W-3",
+      "where": "scripts/vendor-drawai/build-canvas.mjs#wrapper",
+      "what": "只导出 CanvasBody / CSS / setClient，不调用 apply(ctx)、不注册任何插槽",
+      "touchesVendor": false
+    }
+  ],
+  "files": [
+    {
+      "path": "client/audio-panel.js",
+      "bytes": 4314,
+      "sha256": "35e0bf555a2c83f83544464b43a416e3233ce199b2f417faff03332642d7ec8b"
+    },
+    {
+      "path": "client/background-task-panel.js",
+      "bytes": 11704,
+      "sha256": "96a50b8b1eb0f3e70846cb1025567bb4bd17f7d1f86e9871a6f948e315f470fe"
+    },
+    {
+      "path": "client/canvas-sessions.js",
+      "bytes": 2897,
+      "sha256": "6064c4d6095b17ea6807295053440faf24c1cfdd0de8ded3fab1cfe49246cbe4"
+    },
+    {
+      "path": "client/client.js",
+      "bytes": 840340,
+      "sha256": "789d556a62c4054dd18703b886ffb3676b80d5d28c19ae857cf7e4dce47c7620"
+    },
+    {
+      "path": "client/data/mgstyles-catalog.json",
+      "bytes": 46144,
+      "sha256": "3a53c6c8aef4a41af475feef415dbbbe3acaf059c682e112393709b0750204fc"
+    },
+    {
+      "path": "client/data/shotcraft-catalog.json",
+      "bytes": 158753,
+      "sha256": "272498936ebfad316f8c293b59330fb3f97471772c737491178bba4e1e0fcdb4"
+    },
+    {
+      "path": "client/document-commands.js",
+      "bytes": 497,
+      "sha256": "b673559d5843b810c658d5314dc7cbf8e31d80d93dbe434d1b01c3031bfc0c34"
+    },
+    {
+      "path": "client/document-core.js",
+      "bytes": 1286,
+      "sha256": "fac262600bb415ead875c940a7d8f46decfcebd8199a482d066a1ba189160899"
+    },
+    {
+      "path": "client/drawing-queue.js",
+      "bytes": 8377,
+      "sha256": "f4ac2467645da40b93811a230e64a2a96d29e62565d04fbec8b439e657a6cf2c"
+    },
+    {
+      "path": "client/mgstyle-core.js",
+      "bytes": 3284,
+      "sha256": "16ce330972f5f2691cd66a40905446d6f86438d74efbc4ce7cb723262146740e"
+    },
+    {
+      "path": "client/mgstyle-panel.js",
+      "bytes": 7526,
+      "sha256": "ddc4ea2696bfca8e3623a7de8c9ab14bcaa1571e0a8b9fd5053749dbea2d3e91"
+    },
+    {
+      "path": "client/motion-core.js",
+      "bytes": 17527,
+      "sha256": "469cea02e830362b9d76a4ede64a59653732da439ca9b3ea5530a4bf636c9c1c"
+    },
+    {
+      "path": "client/motion-panel.js",
+      "bytes": 22505,
+      "sha256": "5d4a6c9c1265868393b5d6e259ebb42d6ca716541401928ffbabb5801004e14c"
+    },
+    {
+      "path": "client/performance-metrics.js",
+      "bytes": 2863,
+      "sha256": "7d01739e378c443327f56bfd7d511955b1d2e59df0228794f73c04a9934efe59"
+    },
+    {
+      "path": "client/routing/node-runtime.js",
+      "bytes": 604,
+      "sha256": "691ebae5b9b9241f78a71bc8c0dfde42d48bc845a2b3fe863cd1e8814af21b49"
+    },
+    {
+      "path": "client/routing/router.js",
+      "bytes": 12645,
+      "sha256": "75bbac5013f6adc0720f60b0e48ba5920eecd3f7018749b2a5cf5da07811efd6"
+    },
+    {
+      "path": "client/routing/vendor/libavoid-routing.js",
+      "bytes": 25842,
+      "sha256": "9327d57d3c4f3fa04fc1eeb91d7da045c2b1a2ba87df681e029145d3ee2f04b6"
+    },
+    {
+      "path": "client/routing/vendor/libavoid.min.js",
+      "bytes": 572189,
+      "sha256": "1c963a8f53b464a87c2fba3dc304a720d924fdcda4737cfd950e33f6a4c41c1d"
+    },
+    {
+      "path": "client/shotcard-core.js",
+      "bytes": 2644,
+      "sha256": "28713fdbbf8f8d4f5780a47e7e2cf2fa99dfe05921afba6b31adab08cbed2572"
+    },
+    {
+      "path": "client/shotcard-panel.js",
+      "bytes": 6919,
+      "sha256": "d009e6e5c156ab8d694ecd7691afe615084f5719d88151ace12c666e15f6197d"
+    },
+    {
+      "path": "client/style-kernel.js",
+      "bytes": 53956,
+      "sha256": "2993f9683a9d637f9dc1d7d72ae1ff6114cdbd09fbd6fdb8ac9f3e198d6662ba"
+    },
+    {
+      "path": "client/table-node.js",
+      "bytes": 5840,
+      "sha256": "a0e38fb48091d1fced6f3d6a5b897d1d0004d0f9db3f1a4867281c973c4dbaa5"
+    },
+    {
+      "path": "client/task-patches.js",
+      "bytes": 4429,
+      "sha256": "287893096e48e98aeb447a0cdcf91ca766daa3e4a802a16fa08a5f31281224b4"
+    },
+    {
+      "path": "client/video-player.js",
+      "bytes": 31075,
+      "sha256": "0d7ad86633cd699a9bb52f0c7ad8ad44768d688beda905e6a1e0b3b351c928c9"
+    },
+    {
+      "path": "host/canvas-format.js",
+      "bytes": 6982,
+      "sha256": "ab3a4563c3f637056b77aeeee24345806577be805af9ad74c42163e8591da708"
+    },
+    {
+      "path": "host/document-core.js",
+      "bytes": 1286,
+      "sha256": "fac262600bb415ead875c940a7d8f46decfcebd8199a482d066a1ba189160899"
+    },
+    {
+      "path": "host/media.js",
+      "bytes": 25378,
+      "sha256": "6880f5ac3dce3b1de8dc9b76c1dc2bb5b7e4e45afaf27b26573264035472992f"
+    },
+    {
+      "path": "host/mxfile.js",
+      "bytes": 91247,
+      "sha256": "637dbc0628adf99da40e1292671314f8c8b04702ae86f15b6ba18073fe4e357e"
+    },
+    {
+      "path": "host/style-kernel.js",
+      "bytes": 53956,
+      "sha256": "2993f9683a9d637f9dc1d7d72ae1ff6114cdbd09fbd6fdb8ac9f3e198d6662ba"
+    }
+  ]
+}

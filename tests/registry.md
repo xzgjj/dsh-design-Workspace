@@ -90,3 +90,6 @@
 | `src/host/conversation` | unit | node | `tests/unit/design-agent.test.mjs` | fast, isolated |
 | `src/host/conversation` | unit | node | `tests/unit/design-skills.test.mjs` | fast, tmpdir |
 | `src/host/conversation` | unit | node | `tests/unit/effort-relay.test.mjs` | fast, isolated |
+| `scripts/vendor-drawai` | unit | node | `tests/ci/vendor-drawai.test.mjs` | fast, isolated |
+| `src/host` | integration | node | `tests/integration/canvas-drawai-api.test.mjs` | fast, tmpdir |
+| `src/client/conversation` | unit | node | `tests/unit/conversation-scroll.test.mjs` | fast, isolated |
