@@ -54,3 +54,21 @@ await build({
   format: 'esm',
   target: 'node22',
 })
+
+await build({
+  ...shared,
+  entryPoints: ['src/client/web/register.ts'],
+  outfile: 'lib/web-preview.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})
+
+await build({
+  ...shared,
+  entryPoints: ['src/client/web/preview-tab.ts'],
+  outfile: 'lib/web-preview-tab.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})

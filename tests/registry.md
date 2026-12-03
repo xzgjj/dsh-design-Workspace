@@ -51,3 +51,4 @@
 | `src/client/conversation` | unit | node | `tests/unit/conversation-view.test.mjs` | fast, isolated |
 | `src/host/routes/annotations.ts` | integration | node | `tests/integration/annotations-api.test.mjs` | fast, tmpdir, fake-ctx |
 | `src/host/routes/page-assets.ts` | integration | node | `tests/integration/page-assets.test.mjs` | fast, tmpdir, fake-ctx |
+| `src/client/web` | unit | node | `tests/unit/web-preview.test.mjs` | fast, isolated |

@@ -19,6 +19,11 @@ export interface StationDeps {
  store: PanelStore
  client: StationClient
  kind: 'page' | 'card' | 'text'
+ /**
+  * 在宿主右侧栏打开网页预览页签（P7）。缺省表示宿主没有 better-sidebar，
+  * 此时按钮不出现，工位内的 iframe 预览照常可用。
+  */
+ openPreview?: (request: { projectId: string; page?: string; title?: string }) => boolean
 }
 
 const AUTOSAVE_MS = 600
@@ -391,6 +396,12 @@ function usePageGenerate(deps: StationDeps, projectId: string, state: ReturnType
   if (result.html === null) state.setNotice(result.reason ?? '还没有渲染结果，请先生成')
  }
 
+/** 打开右侧预览页签；宿主没有右侧栏时返回 false，由调用方决定是否提示。 */
+ const openPreviewNow = (): boolean => {
+  if (projectId === '') return false
+  return deps.openPreview?.({ projectId, page: 'page.html', title: title === '' ? '网页预览' : title }) ?? false
+ }
+
  const generate = async (): Promise<void> => {
   if (projectId === '') {
    state.setNotice('先新建一个网页工位工程')
@@ -409,6 +420,8 @@ function usePageGenerate(deps: StationDeps, projectId: string, state: ReturnType
    state.setNotice(result.degraded.length === 0 ? `已生成 ${result.primary ?? 'page.html'} · R${result.revision}` : `已生成 HTML，降级：${result.degraded.join('、')}`)
    await state.reload()
    await previewNow()
+   // 设计好后右侧自动出现浏览器页签；没有右侧栏时静默跳过（工位内预览仍在）。
+   openPreviewNow()
   })
  }
 
@@ -421,7 +434,7 @@ function usePageGenerate(deps: StationDeps, projectId: string, state: ReturnType
   })
  }
 
- return { title, setTitle, goal, setGoal, audience, setAudience, styleId, setStyleId, busy, degraded, html, previewNow, generate, adopt: save, undoNow }
+ return { title, setTitle, goal, setGoal, audience, setAudience, styleId, setStyleId, busy, degraded, html, previewNow, generate, adopt: save, undoNow, openPreviewNow, canOpenPreview: deps.openPreview !== undefined }
 }
 
 function renderGeneratePanel(React: ReactApi, gen: ReturnType<typeof usePageGenerate>): unknown {
@@ -445,6 +458,9 @@ function renderGeneratePanel(React: ReactApi, gen: ReturnType<typeof usePageGene
   el('div', { className: 'dsd-station-row' },
    el('button', { type: 'button', className: 'dsd-btn dsd-btn-primary', disabled: gen.busy, onClick: () => void gen.generate() }, gen.busy ? '生成中…' : '生成'),
    el('button', { type: 'button', className: 'dsd-btn', disabled: gen.busy, onClick: () => void gen.previewNow() }, '预览'),
+   gen.canOpenPreview
+    ? el('button', { type: 'button', className: 'dsd-btn', disabled: gen.busy, onClick: () => void gen.openPreviewNow() }, '在右侧批注')
+    : null,
    el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', disabled: gen.busy, onClick: () => void gen.adopt() }, '采用（保存）'),
    el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', disabled: gen.busy, onClick: () => void gen.undoNow() }, '撤销'),
   ),

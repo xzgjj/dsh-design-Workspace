@@ -15,6 +15,8 @@ import { createStationClient } from './station/client.js'
 import { EN, ZH } from './locale.js'
 import { createPanel } from './shell.js'
 import { CONVERSATION_CSS } from './conversation/view.js'
+import { WEB_PREVIEW_CSS } from './web/style.js'
+import { registerWebPreview, openWebPreview } from './web/register.js'
 import { createPanelStore } from './store.js'
 import { CSS } from './theme.js'
 import type { ClientContext, ClientLoader, ReactApi, FetchLike } from './types.js'
@@ -66,7 +68,7 @@ function installOnContext(ctx: ClientContext, React: ReactApi, options: { fetchI
   const documentRef = options.document ?? globalThis.document
   const style = documentRef.createElement('style')
   style.dataset.dsdTheme = ''
-  style.textContent = `${CSS}\n${CONVERSATION_CSS}`
+  style.textContent = `${CSS}\n${CONVERSATION_CSS}\n${WEB_PREVIEW_CSS}`
   documentRef.head.append(style)
 
   const effect: (callback: () => () => void) => () => void = ctx.effect ?? (callback => callback())
@@ -85,8 +87,13 @@ function installOnContext(ctx: ClientContext, React: ReactApi, options: { fetchI
   const store = createPanelStore({ fetchImpl })
   const ppt = createPptClient({ fetchImpl })
   const station = createStationClient({ fetchImpl })
-  const Panel = createPanel({ React, t, store, ppt, station, fetchImpl, document: documentRef })
+  const openPreview = (request: { projectId: string; page?: string; title?: string }): boolean => openWebPreview(ctx, request)
+  const Panel = createPanel({ React, t, store, ppt, station, fetchImpl, document: documentRef, openPreview })
   const SidebarIcon = createSidebarIcon(React)
+
+  // 右侧栏页签：宿主没有 better-sidebar 时 registerWebPreview 返回空解绑，面板照常工作。
+  const disposePreview = registerWebPreview(ctx, { React, t, fetchImpl })
+  effect(() => () => disposePreview())
 
   let disposers: Array<() => void> = []
   const mount = (): void => {

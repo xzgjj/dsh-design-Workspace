@@ -26,6 +26,7 @@ export interface StageDeps {
  store: PanelStore
  ppt: PptClient
  station: StationClient
+ openPreview?: (request: { projectId: string; page?: string; title?: string }) => boolean
 }
 
 function el(deps: StageDeps, tag: string, props?: Record<string, unknown> | null, ...children: unknown[]): unknown {
@@ -216,7 +217,7 @@ function renderStart(deps: StageDeps, page: PageId): unknown {
  */
 export function createStage(deps: StageDeps): unknown {
  const Ppt = createPptWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.ppt })
- const Page = createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'page' })
+ const Page = createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'page', ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }) })
  const Card = createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'card' })
  const Text = createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'text' })
  return function Stage(): unknown {

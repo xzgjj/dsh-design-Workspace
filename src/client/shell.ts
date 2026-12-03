@@ -29,6 +29,7 @@ export interface PanelDeps {
  station: StationClient
  fetchImpl?: FetchLike
  document?: Document
+ openPreview?: (request: { projectId: string; page?: string; title?: string }) => boolean
 }
 
 function el(deps: PanelDeps, tag: unknown, props?: Record<string, unknown> | null, ...children: unknown[]): unknown {
@@ -220,7 +221,7 @@ function bindScrollMemory(doc: Document | undefined, pageId: string, memory: Map
 export function createPanel(deps: PanelDeps): unknown {
  const Conversation = createConversationPage({ React: deps.React, t: deps.t, fetchImpl: deps.fetchImpl })
  const Works = createWorks(deps)
- const Stage = createStage({ React: deps.React, t: deps.t, store: deps.store, ppt: deps.ppt, station: deps.station })
+ const Stage = createStage({ React: deps.React, t: deps.t, store: deps.store, ppt: deps.ppt, station: deps.station, ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }) })
  const Settings = createSettingsPage({ React: deps.React, t: deps.t, store: deps.store, ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }) })
  const scrollMemory = new Map<string, number>()
  const chrome = { pillsReady: false, mounted: false }
