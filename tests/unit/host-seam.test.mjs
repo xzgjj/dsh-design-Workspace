@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const SRC = fileURLToPath(new URL('../../src', import.meta.url))
-const ALLOWED = new Set(['host/host-seam.ts', 'host/conversation/rea-mount.ts'])
+const ALLOWED = new Set(['host/host-seam.ts', 'host/conversation/rea-mount.ts', 'host/conversation/directory.ts'])
 
 async function list(dir, prefix = '') {
   const entries = await readdir(dir, { withFileTypes: true })
