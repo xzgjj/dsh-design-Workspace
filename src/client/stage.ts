@@ -183,6 +183,8 @@ interface StartState {
  onCreate: (request: NewProjectRequest) => void
  onApplyTheme: (themeId: string, name: string) => void
  Inline: unknown
+ /** 右栏新建表单的组件类型；已在 hook 里按 kind 缓存，重渲染不重挂。 */
+ Dialog: unknown
  workspace: StationWorkspace
 }
 
@@ -245,6 +247,23 @@ function useStartState(deps: StageDeps, kind: WorkKind): StartState {
  const inlineRef = React.useRef<unknown>(null)
  const Inline = ensureInlineComponent(deps, inlineRef)
  const workspace = useStationWorkspace(deps)
+ // 新建表单同理：右栏常驻，任何一次仓更新都不能把用户正在填的字段重挂掉。
+ // 切工位（kind 变化）时才重建，避免把上一页的字段默认带过来。
+ const dialogRef = React.useRef<{ kind: WorkKind | ''; component: unknown }>({ kind: '', component: null })
+ if (dialogRef.current.kind !== kind) {
+  dialogRef.current = {
+   kind,
+   component: createNewProjectDialog({
+    React,
+    t: deps.t,
+    kind,
+    prefs: readPrefs(),
+    variant: 'panel',
+    onCreate: request => createRequest(deps, request, sets),
+    onClose: () => deps.store.setNewOpen(false),
+   }),
+  }
+ }
 
  return {
   busy,
@@ -253,6 +272,7 @@ function useStartState(deps: StageDeps, kind: WorkKind): StartState {
   onCreate: request => createRequest(deps, request, sets),
   onApplyTheme: (themeId, name) => applyThemeRequest(deps, kind, themeId, name, sets),
   Inline,
+  Dialog: dialogRef.current.component,
   workspace,
  }
 }
@@ -275,35 +295,63 @@ function renderExamples(deps: StageDeps, kind: WorkKind): unknown {
 /** 工位标记，压在标题左侧的玻璃小方块里。 */
 const HERO_GLYPH: Record<WorkKind, string> = { page: '▤', ppt: '◫', card: '▭', text: '¶' }
 
-function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, prefs: ReturnType<typeof readPrefs>, state: StartState): unknown {
- const Dialog = createNewProjectDialog({ React: deps.React, t: deps.t, kind, prefs, onCreate: state.onCreate, onClose: () => deps.store.setNewOpen(false) })
+function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, state: StartState): unknown {
+ const isPpt = kind === 'ppt'
+ const Dialog = state.Dialog
  const Drawer = createWorksDrawer({ React: deps.React, t: deps.t, store: deps.store })
  const snapshot = deps.store.get()
- return el(deps, 'div', { className: 'dsd-page dsd-page-start dsd-start-fill' },
-  el(deps, 'header', { className: 'dsd-start-head' },
-   el(deps, 'div', { className: 'dsd-start-ident' },
-    el(deps, 'h1', { 'data-dsd-heading': '', tabIndex: -1 }, deps.t(findPage(page).labelKey)),
-    el(deps, 'span', { className: 'dsd-start-icon', 'aria-hidden': 'true' }, HERO_GLYPH[kind]),
+ const railOpen = snapshot.newOpen
+ const head = deps.t(isPpt ? 'new.head.ppt' : 'new.head.station')
+ const hint = deps.t(isPpt ? 'new.hint.ppt' : 'new.hint.station')
+ return el(deps, 'div', { className: 'dsd-page dsd-page-start dsd-start-fill dsd-start-split' },
+  el(deps, 'section', { className: 'dsd-start-main' },
+   el(deps, 'header', { className: 'dsd-start-head' },
+    el(deps, 'div', { className: 'dsd-start-ident' },
+     el(deps, 'h1', { 'data-dsd-heading': '', tabIndex: -1 }, deps.t(findPage(page).labelKey)),
+     el(deps, 'span', { className: 'dsd-start-icon', 'aria-hidden': 'true' }, HERO_GLYPH[kind]),
+    ),
+    deps.sessions === undefined
+     ? null
+     : el(deps, 'button', {
+        type: 'button',
+        className: `dsd-btn dsd-btn-quiet dsd-start-workspace${state.workspace.open ? ' is-active' : ''}`,
+        'aria-expanded': String(state.workspace.open),
+        onClick: state.workspace.toggle,
+       }, deps.t('chat.ws.title')),
    ),
-   deps.sessions === undefined
-    ? null
-    : el(deps, 'button', {
-       type: 'button',
-       className: `dsd-btn dsd-btn-quiet dsd-start-workspace${state.workspace.open ? ' is-active' : ''}`,
-       'aria-expanded': String(state.workspace.open),
-       onClick: state.workspace.toggle,
-      }, deps.t('chat.ws.title')),
+   state.error === '' ? null : el(deps, 'p', { className: 'dsd-error', role: 'alert' }, state.error),
+   state.Inline === null
+    ? el(deps, 'p', { className: 'dsd-start-offline' }, deps.t('start.composer.offline'))
+    : el(deps, 'div', { className: 'dsd-start-chat' }, deps.React.createElement(state.Inline, {
+       session: state.workspace.session,
+       onBusy: state.workspace.setChatBusy,
+      })),
+   renderExamples(deps, kind),
+   state.workspace.panel,
   ),
-  renderExamples(deps, kind),
-  state.error === '' ? null : el(deps, 'p', { className: 'dsd-error', role: 'alert' }, state.error),
-  state.Inline === null
-   ? el(deps, 'p', { className: 'dsd-start-offline' }, deps.t('start.composer.offline'))
-   : el(deps, 'div', { className: 'dsd-start-chat' }, deps.React.createElement(state.Inline, {
-      session: state.workspace.session,
-      onBusy: state.workspace.setChatBusy,
-     })),
-  state.workspace.panel,
-  snapshot.newOpen ? deps.React.createElement(Dialog, null) : null,
+  el(deps, 'aside', { className: 'dsd-start-rail', 'data-open': String(railOpen), 'aria-label': head },
+   el(deps, 'div', { className: 'dsd-start-rail-head' },
+    el(deps, 'div', { className: 'dsd-start-rail-title' },
+     el(deps, 'h2', { id: 'dsd-start-new-title' }, head),
+     el(deps, 'p', { className: 'dsd-start-rail-note' }, hint),
+    ),
+    el(deps, 'button', {
+     type: 'button',
+     className: 'dsd-btn dsd-btn-primary dsd-start-new',
+     'aria-expanded': String(railOpen),
+     'aria-controls': 'dsd-start-new-title',
+     onClick: () => deps.store.setNewOpen(!railOpen),
+    }, deps.t(railOpen ? 'start.new.collapse' : 'start.new')),
+   ),
+   railOpen
+    ? deps.React.createElement(Dialog, null)
+    : el(deps, 'ul', { className: 'dsd-start-rail-routes' },
+       ...(isPpt ? ['blueprint', 'import', 'pptx'] : ['blueprint']).map(id => el(deps, 'li', { key: id, className: 'dsd-start-rail-route' },
+        el(deps, 'span', { className: 'dsd-start-rail-dot', 'aria-hidden': 'true' }, '·'),
+        deps.t(id === 'import' ? 'new.tab.import' : id === 'pptx' ? 'new.tab.pptx' : 'new.tab.blueprint'),
+       )),
+      ),
+  ),
   deps.React.createElement(Drawer, null),
  )
 }
@@ -312,11 +360,10 @@ function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, prefs: R
 function renderStart(deps: StageDeps, page: PageId): unknown {
  const view = deps.store.get().tab[page] ?? 'start'
  const kind: WorkKind = page === 'page' || page === 'card' || page === 'text' ? page : 'ppt'
- const prefs = readPrefs()
  const state = useStartState(deps, kind)
  if (view === 'templates') return renderTemplates(deps, kind, state.catalog, state.busy, state.error, state.onApplyTheme)
  if (view === 'files') return renderFiles(deps, page, kind)
- return renderStartBody(deps, page, kind, prefs, state)
+ return renderStartBody(deps, page, kind, state)
 }
 
 /** 工位页该用哪个工作台；`null` 表示留在开始/模板/文件页。 */

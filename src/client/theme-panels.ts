@@ -38,8 +38,33 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsd-page-start { display: flex; flex-direction: column; gap: 16px; max-width: 920px; background: transparent; }
 /* 开始页要占满可视高度：标题与示例在上，输入卡沉底，中间整段留给回答。 */
 .dsd-start-fill { min-height: calc(100vh - 140px); padding-bottom: 20px; position: relative; }
-.dsd-start-fill .dsd-ws-pop { top: 0; right: 0; }
+.dsd-start-fill .dsd-ws-pop { top: 58px; right: 0; }
 .dsd-start-workspace { margin-left: auto; flex: 0 0 auto; }
+/* 两栏：左边对话，右边新建；右栏自上而下把表单铺开（P19-1）。 */
+.dsd-page-start.dsd-start-split { max-width: 1180px; display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 400px); gap: 28px; align-items: start; }
+.dsd-start-main { position: relative; display: flex; flex-direction: column; gap: 16px;
+  min-width: 0; min-height: calc(100vh - 140px); }
+.dsd-start-rail { position: sticky; top: 8px; display: flex; flex-direction: column; gap: 12px; min-width: 0;
+  max-height: calc(100vh - 120px); overflow: auto; padding: 16px; border: 1px solid rgba(27,26,23,.09); border-radius: 16px;
+  background: rgba(255,255,255,.72); backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 12px 30px rgba(27,26,23,.06); }
+.dsd-start-rail[data-open="true"] { background: rgba(255,255,255,.92); }
+.dsd-start-rail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.dsd-start-rail-title { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dsd-start-rail-title h2 { margin: 0; font-size: 15px; letter-spacing: -.01em; color: var(--dsd-text-1); }
+.dsd-start-rail-note { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--dsd-text-4); }
+.dsd-start-new { flex: 0 0 auto; height: 32px; padding: 0 16px; border-radius: 999px; border: 1px solid #1B1A17;
+  background: #1B1A17; color: #fff; font: inherit; font-size: 12.5px; cursor: pointer; }
+.dsd-start-new:hover { background: #2C2A26; }
+.dsd-start-rail-routes { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; }
+.dsd-start-rail-route { display: flex; gap: 8px; align-items: baseline; padding: 8px 10px; border: 1px dashed rgba(27,26,23,.12);
+  border-radius: 10px; font-size: 12px; color: var(--dsd-text-3); }
+.dsd-start-rail-dot { color: var(--dsd-accent); }
+@media (max-width: 1080px) {
+  .dsd-page-start.dsd-start-split { grid-template-columns: minmax(0, 1fr); max-width: 920px; }
+  .dsd-start-rail { position: static; max-height: none; }
+}
 .dsd-start-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .dsd-start-chat .dsdc-inline { flex: 1; min-height: 0; height: 100%; }
 .dsd-start-chat .dsdc-inline .dsdc-thread { flex: 1; max-height: none; }
@@ -89,11 +114,7 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
   background: transparent; outline: none; font: inherit; font-size: 13px; line-height: 1.5; color: var(--dsd-text-1); }
 .dsdc-inline .dsdc-composer-foot { position: absolute; left: 12px; right: 12px; bottom: 10px;
   display: flex; align-items: center; gap: 10px; }
-.dsdc-inline .dsdc-ghost { height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(27,26,23,.1);
-  background: rgba(255,255,255,.72); color: var(--dsd-text-2); font: inherit; font-size: 12.5px; cursor: pointer;
-  backdrop-filter: blur(12px); box-shadow: inset 0 1px 0 rgba(255,255,255,.9);
-  transition: background .16s ease, transform .16s ease; }
-.dsdc-inline .dsdc-ghost:hover { background: rgba(255,255,255,.9); transform: translateY(-1px); }
+
 .dsdc-inline .dsdc-input:focus-visible { outline: 2px solid var(--dsd-focus); outline-offset: 1px; }
 .dsdc-inline .dsdc-input-actions { display: flex; }
 .dsdc-inline .dsdc-btn { padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(27,26,23,.12);
@@ -102,9 +123,15 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsdc-inline .dsdc-btn[data-primary="true"] { background: #1B1A17; border-color: #1B1A17; color: #fff; }
 .dsdc-inline .dsdc-btn:disabled { opacity: .45; cursor: not-allowed; }
 .dsdc-inline .dsdc-error { margin: 0; font-size: 12px; color: var(--dsd-danger); }
-/* 新建弹窗与抽屉 */
-.dsd-dialog.dsd-new { width: min(760px, 92vw); max-height: 88vh; overflow: auto; }
-.dsd-new-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--dsd-border); padding-bottom: 8px; }
+/* 新建：右栏内联表单是默认形态；遮罩弹窗变体保留同一张卡片 */
+.dsd-new-panel { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dsd-new-panel .dsd-new-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dsd-new-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px;
+  background: var(--dsd-overlay); backdrop-filter: blur(10px) saturate(130%); }
+.dsd-new-overlay .dsd-new-card { width: min(760px, 94vw); max-height: 88vh; overflow: auto; padding: 20px;
+  border-radius: 16px; background: var(--dsd-surface); box-shadow: var(--dsd-shadow-lg); }
+.dsd-new-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dsd-new-tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--dsd-border); padding-bottom: 8px; }
 .dsd-new-body { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
 .dsd-new-body label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--dsd-text-3); }
 .dsd-new-body input, .dsd-new-body select, .dsd-new-body textarea { padding: 6px 8px; border: 1px solid var(--dsd-border); border-radius: 6px; background: var(--dsd-surface-1); font: inherit; font-size: 13px; color: var(--dsd-text-1); }

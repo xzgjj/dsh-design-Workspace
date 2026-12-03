@@ -133,6 +133,11 @@ export interface NewProjectDialogDeps {
   styles?: StyleList
   onCreate: (request: NewProjectRequest) => void
   onClose: () => void
+  /**
+   * 呈现形态：`panel` 是开始页右侧栏里的内联表单（默认），
+   * `dialog` 是居中遮罩弹窗。默认取 panel，因为唯一的入口在右栏顶部的「新建」。
+   */
+  variant?: 'panel' | 'dialog'
 }
 
 type El = ReactApi['createElement']
@@ -255,21 +260,28 @@ export function createNewProjectDialog(deps: NewProjectDialogDeps) {
     }
 
     const body = isPpt ? pptFieldsOf(el, t, fields, patch, deps.styles) : stationFieldsOf(el, t, fields, patch)
-    return el('div', { className: 'dsd-new-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dsd-new-title' },
-      el('div', { className: 'dsd-new-card' },
-        el('header', { className: 'dsd-new-head' },
-          el('h2', { id: 'dsd-new-title' }, t(isPpt ? 'new.head.ppt' : 'new.head.station')),
-          el('button', { type: 'button', className: 'dsd-icon-btn', onClick: deps.onClose, 'aria-label': t('new.close') }, '×'),
-        ),
-        isPpt ? tabsOf(el, t, fields, patch) : null,
-        el('p', { className: 'dsd-new-hint' }, t(isPpt ? 'new.hint.ppt' : 'new.hint.station')),
-        el('div', { className: 'dsd-new-body' }, titleField(el, t, fields, isPpt, patch), ...body),
-        error === '' ? null : el('p', { className: 'dsd-error', role: 'alert' }, error),
-        el('footer', { className: 'dsd-new-foot' },
-          el('button', { type: 'button', className: 'dsd-btn dsd-btn-primary', onClick: submit }, t(isPpt ? 'new.submit.ppt' : 'new.submit')),
-          el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', onClick: deps.onClose }, t('new.cancel')),
-        ),
+    const panel = deps.variant === 'dialog' ? false : true
+    const card = el('div', { className: 'dsd-new-card' },
+      el('header', { className: 'dsd-new-head' },
+        panel ? null : el('h2', { id: 'dsd-new-title' }, t(isPpt ? 'new.head.ppt' : 'new.head.station')),
+        el('button', {
+          type: 'button',
+          className: 'dsd-icon-btn',
+          onClick: deps.onClose,
+          'aria-label': t('new.close'),
+        }, '×'),
+      ),
+      isPpt ? tabsOf(el, t, fields, patch) : null,
+      el('p', { className: 'dsd-new-hint' }, t(isPpt ? 'new.hint.ppt' : 'new.hint.station')),
+      el('div', { className: 'dsd-new-body' }, titleField(el, t, fields, isPpt, patch), ...body),
+      error === '' ? null : el('p', { className: 'dsd-error', role: 'alert' }, error),
+      el('footer', { className: 'dsd-new-foot' },
+        el('button', { type: 'button', className: 'dsd-btn dsd-btn-primary', onClick: submit }, t(isPpt ? 'new.submit.ppt' : 'new.submit')),
+        el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', onClick: deps.onClose }, t('new.cancel')),
       ),
     )
+    return panel
+      ? el('section', { className: 'dsd-new-panel', 'aria-label': t(isPpt ? 'new.head.ppt' : 'new.head.station') }, card)
+      : el('div', { className: 'dsd-new-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dsd-new-title' }, card)
   }
 }

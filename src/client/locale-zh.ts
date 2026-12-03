@@ -148,6 +148,7 @@ export const ZH: Record<string, string> = {
  'start.composer.hint': 'Enter 发送 · Shift+Enter 换行',
  'start.send': '发送',
  'start.new': '新建',
+ 'start.new.collapse': '收起',
  'start.creating': '创建中…',
  'start.open': '打开作品库',
  'start.examples.title': '示例',

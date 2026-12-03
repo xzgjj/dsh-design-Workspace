@@ -148,6 +148,7 @@ export const EN: Record<string, string> = {
  'start.composer.hint': 'Enter to send · Shift+Enter for a new line',
  'start.send': 'Send',
  'start.new': 'New',
+ 'start.new.collapse': 'Collapse',
  'start.creating': 'Creating…',
  'start.open': 'Open library',
  'start.examples.title': 'Examples',
