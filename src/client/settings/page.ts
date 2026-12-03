@@ -12,8 +12,6 @@
 
 import type { StatusView } from '../../shared/contract.js'
 import { DENSITY_LABELS, readPrefs, writePrefs, type DesignPrefs } from '../design-prefs.js'
-import { forgetThread, type ChatClient } from '../chat/controller.js'
-import { initialChat } from '../chat/state.js'
 import type { PanelStore, PanelSnapshot } from '../store.js'
 import type { FetchLike, ReactApi, Translate } from '../types.js'
 import { prefersReduced } from '../motion.js'
@@ -69,7 +67,7 @@ function section(React: ReactApi, title: string, children: unknown[]): unknown {
  *
  * @param deps - React、翻译、状态仓、对话客户端与可注入 fetch。
  */
-export function createSettingsPage(deps: { React: ReactApi; t: Translate; store: PanelStore; chat: ChatClient; fetchImpl?: FetchLike }) {
+export function createSettingsPage(deps: { React: ReactApi; t: Translate; store: PanelStore; fetchImpl?: FetchLike }) {
   return function SettingsPage(): unknown {
     const { React, t, store } = deps
     const snapshot = store.get()
@@ -139,15 +137,6 @@ export function createSettingsPage(deps: { React: ReactApi; t: Translate; store:
         row(React, 'contract', String(snapshot.status?.contractVersion ?? '—')),
         row(React, 'adapter', String(snapshot.status?.adapterVersion ?? '—')),
       ]),
-      el('button', {
-        type: 'button',
-        className: 'dsd-set2-action',
-        onClick: () => {
-          store.setChat(initialChat())
-          forgetThread()
-          close()
-        },
-      }, t('settings.chat.clear')),
     ]
 
     const design = [

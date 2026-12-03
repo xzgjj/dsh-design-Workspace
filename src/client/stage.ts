@@ -16,7 +16,6 @@ import { readPrefs } from './design-prefs.js'
 import { createNewProjectDialog, type NewProjectRequest } from './new-project.js'
 import { createWorksDrawer } from './works-drawer.js'
 import { screenState } from './states.js'
-import type { ChatClient } from './chat/controller.js'
 import type { PanelStore } from './store.js'
 import type { ReactApi } from './types.js'
 import type { Translate } from './types.js'
@@ -27,7 +26,6 @@ export interface StageDeps {
  store: PanelStore
  ppt: PptClient
  station: StationClient
- chat: ChatClient
 }
 
 function el(deps: StageDeps, tag: string, props?: Record<string, unknown> | null, ...children: unknown[]): unknown {
@@ -35,6 +33,28 @@ function el(deps: StageDeps, tag: string, props?: Record<string, unknown> | null
 }
 
 const STATION_TITLE: Record<string, string> = { ppt: '演示文稿', page: '网页', card: '图文卡片', text: '文字工坊' }
+
+/**
+ * 把工位里的草稿交给对话页。
+ *
+ * 对话 composer 由 vendor 工作台自己持有，外部无法往里写值；
+ * 因此这里只做"复制 + 切页"：用户到对话页直接粘贴即可发送。
+ *
+ * 剪贴板在非安全上下文或无权限时会拒绝，这时静默跳过——切页本身仍发生，
+ * 用户可以手输；不在这里弹错，避免把"环境限制"说成"功能坏了"。
+ */
+function handoffDraft(deps: StageDeps, text: string): void {
+ const clipboard = (globalThis.navigator as { clipboard?: { writeText(value: string): Promise<void> } } | undefined)?.clipboard
+ void clipboard?.writeText(text).catch(() => {})
+ deps.store.setPage('home')
+}
+
+/** 工位内的发送入口：草稿为空时不动（不切页、不复制空串）。 */
+function handoff(deps: StageDeps, draft: string): void {
+ const text = draft.trim()
+ if (text === '') return
+ handoffDraft(deps, text)
+}
 
 const EXAMPLES: Record<string, string[]> = {
  ppt: ['把上周的评审结论整理成 8 页复盘', '给新品做一份 12 页发布方案', '把这份季报拆成高管汇报版'],
@@ -96,21 +116,16 @@ function renderStart(deps: StageDeps, page: PageId): unknown {
  const [busy, setBusy] = deps.React.useState(false)
  const [error, setError] = deps.React.useState('')
  const [draft, setDraft] = deps.React.useState('')
+ const send = (): void => {
+  handoff(deps, draft)
+  setDraft('')
+ }
  const snapshot = deps.store.get()
  const prefs = readPrefs()
  const title = STATION_TITLE[page] ?? '未命名作品'
  const kind = page === 'text' || page === 'card' || page === 'page' ? page : 'ppt'
  const recent = snapshot.works.filter(work => work.kind === kind).slice(0, 4)
  const recentState = screenState({ loading: snapshot.worksLoading, hasData: recent.length > 0, error: null })
-
- const send = (): void => {
-  const text = draft.trim()
-  if (text === '') return
-  deps.store.setDraft(text)
-  deps.store.setPage('home')
-  setDraft('')
-  void deps.chat.send()
- }
 
  const openDialog = (): void => deps.store.setNewOpen(true)
  const onCreate = (request: NewProjectRequest): void => {
@@ -166,7 +181,7 @@ function renderStart(deps: StageDeps, page: PageId): unknown {
      key: `example-${index}`,
      type: 'button',
      className: 'dsd-chip-btn',
-     onClick: () => { setDraft(example); deps.store.setDraft(example); deps.store.setPage('home'); void deps.chat.send() },
+     onClick: () => { setDraft(example); handoffDraft(deps, example) },
     }, example)),
    ),
   ),

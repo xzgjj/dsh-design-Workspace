@@ -44,3 +44,13 @@ await build({
   format: 'iife',
   target: 'es2022',
 })
+
+// 客户端里可单测的纯逻辑单独出 Node ESM，测试不必启动 IIFE bundle。
+await build({
+  ...shared,
+  entryPoints: ['src/client/conversation/prefix.ts'],
+  outfile: 'lib/conversation-prefix.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})

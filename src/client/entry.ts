@@ -10,11 +10,11 @@
  */
 
 import { createHeartbeat } from './heartbeat.js'
-import { createChatClient } from './chat/controller.js'
 import { createPptClient } from './ppt/client.js'
 import { createStationClient } from './station/client.js'
 import { EN, ZH } from './locale.js'
 import { createPanel } from './shell.js'
+import { CONVERSATION_CSS } from './conversation/view.js'
 import { createPanelStore } from './store.js'
 import { CSS } from './theme.js'
 import type { ClientContext, ClientLoader, ReactApi, FetchLike } from './types.js'
@@ -66,7 +66,7 @@ function installOnContext(ctx: ClientContext, React: ReactApi, options: { fetchI
   const documentRef = options.document ?? globalThis.document
   const style = documentRef.createElement('style')
   style.dataset.dsdTheme = ''
-  style.textContent = CSS
+  style.textContent = `${CSS}\n${CONVERSATION_CSS}`
   documentRef.head.append(style)
 
   const effect: (callback: () => () => void) => () => void = ctx.effect ?? (callback => callback())
@@ -83,10 +83,9 @@ function installOnContext(ctx: ClientContext, React: ReactApi, options: { fetchI
 
   const fetchImpl: FetchLike = options.fetchImpl ?? (globalThis.fetch as unknown as FetchLike)
   const store = createPanelStore({ fetchImpl })
-  const chat = createChatClient({ fetchImpl, store })
   const ppt = createPptClient({ fetchImpl })
   const station = createStationClient({ fetchImpl })
-  const Panel = createPanel({ React, t, store, chat, ppt, station, fetchImpl, document: documentRef })
+  const Panel = createPanel({ React, t, store, ppt, station, fetchImpl, document: documentRef })
   const SidebarIcon = createSidebarIcon(React)
 
   let disposers: Array<() => void> = []
@@ -115,7 +114,6 @@ function installOnContext(ctx: ClientContext, React: ReactApi, options: { fetchI
   effect(() => () => unmount())
   void store.loadStatus()
   void store.loadWorks()
-  void chat.loadSkills()
 
   const heartbeat = createHeartbeat({
     probe: async () => {

@@ -7,7 +7,6 @@
 
 import type { PageDef, PageId } from './nav.js'
 import { findPage, PAGES } from './nav.js'
-import { createHome } from './home.js'
 import { createStage } from './stage.js'
 import type { PptClient } from './ppt/client.js'
 import type { StationClient } from './station/client.js'
@@ -15,7 +14,7 @@ import { createWorks } from './works.js'
 import { renderIcon } from './icons.js'
 import { installShortcuts } from './shortcuts.js'
 import { placePill, prefersReduced } from './motion.js'
-import type { ChatClient } from './chat/controller.js'
+import { createConversationPage } from './conversation/view.js'
 import { createSettingsPage } from './settings/page.js'
 import type { PanelSnapshot, PanelStore } from './store.js'
 import type { ReactApi } from './types.js'
@@ -26,7 +25,6 @@ export interface PanelDeps {
  React: ReactApi
  t: Translate
  store: PanelStore
- chat: ChatClient
  ppt: PptClient
  station: StationClient
  fetchImpl?: FetchLike
@@ -77,16 +75,10 @@ function renderNav(deps: PanelDeps): unknown {
 
 function renderTabs(deps: PanelDeps, page: PageDef): unknown {
  const snapshot = deps.store.get()
- const chatTabs = snapshot.page === 'home' && snapshot.chat.started
-  ? [
-    { id: 'chat', labelKey: 'home.tab.chat' },
-    { id: 'trace', labelKey: 'home.tab.trace' },
-    { id: 'stats', labelKey: 'home.tab.stats' },
-   ]
-  : []
- const tabs = chatTabs.length > 0 ? chatTabs : page.tabs
+ // 对话页的子页签由 vendor 工作台自己渲染，这层只画工位页的标签。
+ const tabs = page.tabs
  if (tabs.length === 0) return null
- const active = chatTabs.length > 0 ? snapshot.chat.view : snapshot.tab[page.id]
+ const active = snapshot.tab[page.id]
  const buttons = tabs.map(tab =>
   el(
    deps,
@@ -96,10 +88,7 @@ function renderTabs(deps: PanelDeps, page: PageDef): unknown {
     className: 'dsd-tab',
     type: 'button',
     'data-active': String(tab.id === active),
-    onClick: () => {
-     if (chatTabs.length > 0) deps.chat.setView(tab.id as 'chat' | 'trace' | 'stats')
-     else deps.store.setTab(page.id, tab.id)
-    },
+    onClick: () => deps.store.setTab(page.id, tab.id),
    },
    deps.t(tab.labelKey),
   ),
@@ -162,8 +151,8 @@ function renderOffline(deps: PanelDeps): unknown {
  )
 }
 
-function renderPage(deps: PanelDeps, page: PageDef, Home: unknown, Works: unknown, Stage: unknown): unknown {
- if (page.id === 'home') return el(deps, Home)
+function renderPage(deps: PanelDeps, page: PageDef, Conversation: unknown, Works: unknown, Stage: unknown): unknown {
+ if (page.id === 'home') return el(deps, Conversation)
  if (page.id === 'works') return el(deps, Works)
  return el(deps, Stage)
 }
@@ -229,10 +218,10 @@ function bindScrollMemory(doc: Document | undefined, pageId: string, memory: Map
  * @param deps - React、翻译、状态仓与可选 document。
  */
 export function createPanel(deps: PanelDeps): unknown {
- const Home = createHome(deps)
+ const Conversation = createConversationPage({ React: deps.React, t: deps.t, fetchImpl: deps.fetchImpl })
  const Works = createWorks(deps)
- const Stage = createStage({ React: deps.React, t: deps.t, store: deps.store, ppt: deps.ppt, station: deps.station, chat: deps.chat })
- const Settings = createSettingsPage({ React: deps.React, t: deps.t, store: deps.store, chat: deps.chat, ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }) })
+ const Stage = createStage({ React: deps.React, t: deps.t, store: deps.store, ppt: deps.ppt, station: deps.station })
+ const Settings = createSettingsPage({ React: deps.React, t: deps.t, store: deps.store, ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }) })
  const scrollMemory = new Map<string, number>()
  const chrome = { pillsReady: false, mounted: false }
  return function Panel(): unknown {
@@ -247,16 +236,16 @@ export function createPanel(deps: PanelDeps): unknown {
   const page = findPage(snapshot.page)
   deps.React.useEffect(() => {
    syncPanelChrome(deps.document ?? globalThis.document, chrome)
-  }, [snapshot.page, snapshot.tab[snapshot.page], snapshot.chat.started, snapshot.chat.view])
+  }, [snapshot.page, snapshot.tab[snapshot.page]])
   deps.React.useEffect(() => bindScrollMemory(deps.document ?? globalThis.document, page.id, scrollMemory), [snapshot.page])
   deps.React.useEffect(() => bindResizeSync(deps.document ?? globalThis.document), [])
 
-  const content = renderPage(deps, page, Home, Works, Stage)
+  const content = renderPage(deps, page, Conversation, Works, Stage)
   const body = el(
    deps,
    'div',
    { className: 'dsd-scroll', 'data-page': page.id as PageId, 'data-reduced': String(prefersReduced()) },
-   el(deps, 'div', { className: 'dsd-page-enter', key: page.id, 'data-chat': String(snapshot.page === 'home' && snapshot.chat.started) }, content),
+   el(deps, 'div', { className: 'dsd-page-enter', key: page.id, 'data-chat': String(page.id === 'home') }, content),
   )
   return el(
    deps,

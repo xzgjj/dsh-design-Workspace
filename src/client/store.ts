@@ -6,7 +6,6 @@
  */
 
 import type { ProjectSummary, StatusView } from '../shared/contract.js'
-import { initialChat, type ChatState } from './chat/state.js'
 import { defaultTab, PAGE_IDS, type PageId } from './nav.js'
 import type { FetchLike, ProjectsPayload, StatusPayload } from './types.js'
 
@@ -20,8 +19,6 @@ export interface PanelSnapshot {
   draft: string
   page: PageId
   tab: Record<PageId, string>
-  /** 对话状态（首页与工位共用同一个 thread）。 */
-  chat: ChatState
   /** 设置抽屉是否打开。 */
   settingsOpen: boolean
   /** 设置页当前分栏：设置 / 设计 / 模型助手。 */
@@ -42,7 +39,6 @@ export interface PanelStore {
   setDraft(value: string): void
   setPage(page: PageId): void
   setTab(page: PageId, tab: string): void
-  setChat(next: ChatState): void
   setSettings(open: boolean): void
   setSettingsTab(tab: PanelSnapshot['settingsTab']): void
   setWorksOpen(open: boolean): void
@@ -86,7 +82,6 @@ export function createPanelStore(deps: { fetchImpl: FetchLike }): PanelStore {
   draft: '',
   page: 'home',
   tab: initialTabs(),
-  chat: initialChat(),
   settingsOpen: false,
   settingsTab: 'general',
   worksOpen: false,
@@ -143,7 +138,6 @@ export function createPanelStore(deps: { fetchImpl: FetchLike }): PanelStore {
   setDraft: value => emit({ draft: value }),
   setPage: page => emit({ page }),
   setTab: (page, tab) => emit({ tab: { ...snapshot.tab, [page]: tab } }),
-  setChat: next => emit({ chat: next }),
   setSettings: open => emit({ settingsOpen: open }),
   setSettingsTab: settingsTab => emit({ settingsTab }),
   setWorksOpen: worksOpen => emit({ worksOpen }),
