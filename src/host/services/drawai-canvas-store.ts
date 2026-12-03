@@ -25,7 +25,7 @@ const DOC_MAX_BYTES = 64 * 1024 * 1024
 const ROOT_FILE = 'canvas-root.json'
 
 /** 与 drawai 一致的 revision 算法：sha256 前 12 位，只认内容。 */
-export function contentHash(text: string): string {
+function contentHash(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex').slice(0, 12)
 }
 
