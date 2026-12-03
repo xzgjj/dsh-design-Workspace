@@ -276,15 +276,15 @@ function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, prefs: R
  const snapshot = deps.store.get()
  return el(deps, 'div', { className: 'dsd-page dsd-page-start' },
   el(deps, 'header', { className: 'dsd-start-head' },
-   el(deps, 'span', { className: 'dsd-start-icon', 'aria-hidden': 'true' }, HERO_GLYPH[kind]),
-   el(deps, 'h1', { 'data-dsd-heading': '', tabIndex: -1 }, deps.t(findPage(page).labelKey)),
+   el(deps, 'div', { className: 'dsd-start-ident' },
+    el(deps, 'span', { className: 'dsd-start-icon', 'aria-hidden': 'true' }, HERO_GLYPH[kind]),
+    el(deps, 'h1', { 'data-dsd-heading': '', tabIndex: -1 }, deps.t(findPage(page).labelKey)),
+   ),
+   el(deps, 'button', { type: 'button', className: 'dsd-glass-btn dsd-glass-btn-primary', onClick: () => deps.store.setNewOpen(true), disabled: state.busy }, state.busy ? deps.t('start.creating') : deps.t('start.new')),
   ),
   state.Inline === null
    ? el(deps, 'p', { className: 'dsd-start-offline' }, deps.t('start.composer.offline'))
    : deps.React.createElement(state.Inline, null),
-  el(deps, 'div', { className: 'dsd-start-actions' },
-   el(deps, 'button', { type: 'button', className: 'dsd-glass-btn dsd-glass-btn-primary', onClick: () => deps.store.setNewOpen(true), disabled: state.busy }, state.busy ? deps.t('start.creating') : deps.t('start.new')),
-  ),
   state.error === '' ? null : el(deps, 'p', { className: 'dsd-error', role: 'alert' }, state.error),
   renderExamples(deps, kind),
   snapshot.newOpen ? deps.React.createElement(Dialog, null) : null,

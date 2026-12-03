@@ -34,9 +34,10 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsd-start-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .dsd-start-examples { display: flex; flex-wrap: wrap; gap: 6px; }
 .dsd-start h2 { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--dsd-text-2); }
-/* 工位开始页：沿用页面原底色，不放背景图；只保留玻璃控件与对话。 */
-.dsd-page-start { max-width: 920px; }
-.dsd-start-head { display: flex; align-items: center; gap: 12px; }
+/* 工位开始页：沿用页面原底色，不放背景图；对话占据主要高度，工具放在页脚。 */
+.dsd-page-start { display: flex; flex-direction: column; gap: 16px; max-width: 920px; min-height: calc(100vh - 150px); }
+.dsd-start-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dsd-start-ident { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .dsd-start-icon { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border-radius: 12px;
   border: 1px solid rgba(27,26,23,.08); background: rgba(255,255,255,.72); backdrop-filter: blur(16px) saturate(150%);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 6px 18px rgba(27,26,23,.06); font-size: 18px; color: var(--dsd-text-2); }
@@ -61,16 +62,18 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
   cursor: pointer; backdrop-filter: blur(12px) saturate(150%);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.9); transition: background .16s ease, transform .16s ease; }
 .dsd-chip-btn:hover { background: rgba(255,255,255,.86); transform: translateY(-1px); }
-/* 内联对话：一层，不再套外层面板；样式只作用于工位内联，绝不外溢到首页对话壳。 */
-.dsdc-inline { display: flex; flex-direction: column; gap: 10px; }
-.dsdc-inline .dsdc-thread { display: flex; flex-direction: column; gap: 8px; max-height: 190px; overflow: auto; }
+/* 内联对话：唯一一层玻璃面板，占满剩余高度；消息区在上，输入与发送在底部。 */
+.dsdc-inline { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 16px;
+  border-radius: 16px; border: 1px solid rgba(27,26,23,.08); background: rgba(255,255,255,.66);
+  backdrop-filter: blur(20px) saturate(150%); box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 12px 30px rgba(27,26,23,.06); }
+.dsdc-inline .dsdc-thread { flex: 1; min-height: 120px; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
 .dsdc-inline .dsdc-turn { display: flex; flex-direction: column; gap: 4px; padding: 9px 12px; border-radius: 12px;
   border: 1px solid rgba(27,26,23,.08); background: rgba(255,255,255,.7); font-size: 12.5px; color: var(--dsd-text-1); }
 .dsdc-inline .dsdc-turn[data-role="user"] { align-self: flex-end; max-width: 82%; background: rgba(244,243,240,.9); }
 .dsdc-inline .dsdc-turn-head { font-size: 11px; color: var(--dsd-text-4); }
 .dsdc-inline .dsdc-turn-body { line-height: 1.55; white-space: pre-wrap; }
-.dsdc-inline .dsdc-input-row { display: flex; align-items: flex-end; gap: 10px; }
-.dsdc-inline .dsdc-input { flex: 1; min-height: 74px; padding: 12px 14px; border-radius: 12px; resize: vertical;
+.dsdc-inline .dsdc-input-row { display: flex; align-items: flex-end; gap: 10px; margin-top: auto; }
+.dsdc-inline .dsdc-input { flex: 1; min-height: 96px; padding: 12px 14px; border-radius: 12px; resize: vertical;
   border: 1px solid rgba(27,26,23,.1); background: rgba(255,255,255,.82); font: inherit; font-size: 13px; color: var(--dsd-text-1); }
 .dsdc-inline .dsdc-input:focus-visible { outline: 2px solid var(--dsd-focus); outline-offset: 1px; }
 .dsdc-inline .dsdc-input-actions { display: flex; }
