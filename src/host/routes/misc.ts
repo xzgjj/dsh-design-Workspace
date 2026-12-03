@@ -3,15 +3,28 @@
  */
 
 import type { Hono } from 'hono'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 
-import { API_PREFIX, type ExampleEntry, type Page } from '../../shared/contract.js'
-import { jsonOk } from '../http.js'
+import { API_PREFIX, type ExampleEntry, type Page, type ProjectKind, type StationWorkspaceView } from '../../shared/contract.js'
+import { jsonFail, jsonOk } from '../http.js'
 import { listExamples, readAsset } from '../services/assets.js'
 import { readCatalog } from '../services/catalog.js'
+
+const STATIONS: readonly ProjectKind[] = ['ppt', 'page', 'card', 'text']
 
 /** 注册只读路由。 */
 export function registerMiscRoutes(app: Hono, dataDir: string): void {
   app.get(`${API_PREFIX}/catalog`, context => jsonOk(readCatalog()))
+  // 工位工作区：目录固定落在 dataDir/workspaces/<kind>，各工位互不共用。
+  app.get(`${API_PREFIX}/station-workspace/:kind`, async context => {
+    const kind = context.req.param('kind') as ProjectKind
+    if (!STATIONS.includes(kind)) return jsonFail('BAD_REQUEST', '未知工位')
+    const path = join(dataDir, 'workspaces', kind)
+    await mkdir(path, { recursive: true })
+    const view: StationWorkspaceView = { kind, path }
+    return jsonOk(view)
+  })
   app.get(`${API_PREFIX}/examples`, context => {
     const page: Page<ExampleEntry> = { items: listExamples(), nextCursor: null }
     return jsonOk(page)

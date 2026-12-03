@@ -64,6 +64,8 @@ export interface SessionsClient {
   search(query: string): Promise<SessionSearchHit[]>
   /** 调系统"选文件夹"；用户取消返回 null。 */
   pickFolder(defaultPath?: string): Promise<string | null>
+  /** 取该工位专属工作区目录；宿主不存在时创建。 */
+  stationWorkspace(kind: 'ppt' | 'page' | 'card' | 'text'): Promise<string>
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -191,6 +193,14 @@ export function createSessionsClient(deps: { fetchImpl: FetchLike }): SessionsCl
       const data = await call(deps.fetchImpl, '/folder/pick', { method: 'POST', ...(defaultPath === undefined || defaultPath === '' ? {} : { body: { defaultPath } }) })
       const path = record(data).path
       return typeof path === 'string' && path !== '' ? path : null
+    },
+    async stationWorkspace(kind) {
+      const response = await deps.fetchImpl(`/des-design/api/station-workspace/${kind}`, { cache: 'no-store' })
+      const payload = (await response.json().catch(() => null)) as { ok?: boolean; data?: unknown; error?: { message?: string } } | null
+      if (!response.ok || payload?.ok !== true) throw new Error(payload?.error?.message ?? `工位工作区读取失败 (${response.status})`)
+      const path = record(payload.data).path
+      if (typeof path !== 'string' || path === '') throw new Error('工位工作区返回空路径')
+      return path
     },
   }
 }

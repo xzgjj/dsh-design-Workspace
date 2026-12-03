@@ -24,6 +24,8 @@
 | `src/client` | unit | node | `tests/unit/conversation-workspace.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/conversation-registry.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/station-workspace-layout.test.mjs` | fast, isolated |
+| `src/client` | unit | node | `tests/unit/station-profile.test.mjs` | fast, isolated |
+| `src/client` | unit | node | `tests/unit/station-workspace-route.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/start-split-layout.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/export-dialog.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/conversation-inline.test.mjs` | fast, isolated |

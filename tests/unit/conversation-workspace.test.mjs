@@ -94,6 +94,7 @@ function mount(overrides = {}) {
   onOpen: overrides.onOpen ?? (id => opened.push(id)),
   onCreated: () => {},
   onDeleted: (view, removedId) => deleted.push(removedId),
+  ...(overrides.defaultWorkspace === undefined ? {} : { defaultWorkspace: overrides.defaultWorkspace }),
  })
  let tree = null
  const render = () => { fake.begin(); tree = comp(); return tree }
@@ -213,4 +214,15 @@ test('新建工作区走系统选目录，取消则不发请求', async () => {
  add.props.onClick()
  await tick()
  assert.deepEqual(box.calls[0], ['addWorkspace', 'D:\\new-proj'])
+})
+
+test('顶部新建默认落到工位工作区，分组行内新建仍可显式改选', async () => {
+ const box = mount({ defaultWorkspace: 'D:\\data\\workspaces\\ppt' })
+ box.runEffects()
+ await tick()
+ box.render()
+ const top = find(box.tree(), node => node.type === 'button' && node.props.className === 'dsdc-ws-new')
+ top.props.onClick()
+ await tick()
+ assert.deepEqual(box.calls[0], ['create', 'D:\\data\\workspaces\\ppt'])
 })

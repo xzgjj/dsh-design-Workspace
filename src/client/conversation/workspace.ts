@@ -30,6 +30,8 @@ export interface WorkspacePanelDeps {
   onOpen: (id: string) => void | Promise<void>
   onCreated: (view: SessionHistory) => void
   onDeleted: (view: SessionHistory, removedId: string) => void
+  /** 工位专属工作区；顶部「新建」默认落到这里。分组行内的＋仍可显式改选。 */
+  defaultWorkspace?: string
 }
 
 type Target = { kind: 'session'; id: string } | { kind: 'workspace'; path: string }
@@ -137,7 +139,8 @@ export function renderWorkspace(deps: WorkspacePanelDeps): unknown {
 
   const createSession = (workspace?: string): void => {
     if (deps.busy) return
-    void guard(() => deps.sessions.create(workspace), view => {
+    const target = workspace ?? deps.defaultWorkspace
+    void guard(() => deps.sessions.create(target), view => {
       if (view !== undefined) deps.onCreated(view)
     })
   }

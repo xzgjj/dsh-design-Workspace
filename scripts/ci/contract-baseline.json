@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T13:26:29.018Z",
+  "generatedAt": "2026-12-03T13:42:06.213Z",
   "routes": [
     "DELETE /des-design/api/annotations",
     "DELETE /des-design/api/library/:param",
@@ -14,6 +14,7 @@
     "GET /des-design/api/canvas/doc/:param",
     "GET /des-design/api/canvas/drawai/bundle.js",
     "GET /des-design/api/canvas/drawai/page",
+    "GET /des-design/api/canvas/drawai/root",
     "GET /des-design/api/canvas/page",
     "GET /des-design/api/catalog",
     "GET /des-design/api/chat/history",
@@ -35,6 +36,7 @@
     "GET /des-design/api/projects/:param/station/preview",
     "GET /des-design/api/settings",
     "GET /des-design/api/skills",
+    "GET /des-design/api/station-workspace/:param",
     "GET /des-design/api/trace/artifacts/:param",
     "GET /des-design/api/trace/events",
     "PATCH /des-design/api/annotations",
@@ -43,6 +45,7 @@
     "PATCH /des-design/api/projects/:param/payload",
     "PATCH /des-design/api/settings",
     "POST /des-design/api/annotations",
+    "POST /des-design/api/canvas/drawai/root",
     "POST /des-design/api/canvas/drawai/save",
     "POST /des-design/api/chat/cancel",
     "POST /des-design/api/chat/stream",

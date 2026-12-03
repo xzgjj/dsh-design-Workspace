@@ -23,6 +23,7 @@ import { PANEL_CSS } from './theme-panels.js'
 const START_CSS = `
 .dsd-start-fill .dsd-ws-pop { top: 58px; right: 0; }
 .dsd-start-fill .dsdc-inline { min-height: 0; }
+.dsd-start-chat .dsdc-inline { justify-content: flex-end; }
 .dsd-start-chat .dsdc-inline .dsdc-thread { min-height: 0; }
 `
 

@@ -112,6 +112,11 @@ export interface StatusView {
 }
 
 export type ProjectKind = 'ppt' | 'page' | 'card' | 'text'
+/** 工位专属工作区：每个工位一个真实目录，首次访问时创建。 */
+export interface StationWorkspaceView {
+  kind: ProjectKind
+  path: string
+}
 export type Aspect = '16:9' | '4:5' | '1:1'
 export type ProjectSource = 'blank' | 'template' | 'example' | 'clone' | 'import'
 export type Actor = 'user' | 'chat' | 'system'

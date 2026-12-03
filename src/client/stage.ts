@@ -19,6 +19,7 @@ import { createWorksDrawer } from './works-drawer.js'
 import { ensureInlineComponent } from './conversation/inline-host.js'
 import { useStationWorkspace } from './station/workspace.js'
 import type { StationWorkspace } from './station/workspace.js'
+import { stationProfile } from './station/profile.js'
 import type { ChatClient } from './conversation/chat-client.js'
 import { screenState } from './states.js'
 import type { PanelStore } from './store.js'
@@ -297,13 +298,14 @@ const HERO_GLYPH: Record<WorkKind, string> = { page: '▤', ppt: '◫', card: '�
 
 function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, state: StartState): unknown {
  const isPpt = kind === 'ppt'
+ const profile = stationProfile(kind)
  const Dialog = state.Dialog
  const Drawer = createWorksDrawer({ React: deps.React, t: deps.t, store: deps.store })
  const snapshot = deps.store.get()
  const railOpen = snapshot.newOpen
  const head = deps.t(isPpt ? 'new.head.ppt' : 'new.head.station')
  const hint = deps.t(isPpt ? 'new.hint.ppt' : 'new.hint.station')
- return el(deps, 'div', { className: 'dsd-page dsd-page-start dsd-start-fill dsd-start-split' },
+ return el(deps, 'div', { className: 'dsd-page dsd-page-start dsd-start-fill dsd-start-split', 'data-station': kind, style: { gridTemplateColumns: profile.columns, maxWidth: profile.maxWidth } },
   el(deps, 'section', { className: 'dsd-start-main' },
    el(deps, 'header', { className: 'dsd-start-head' },
     el(deps, 'div', { className: 'dsd-start-ident' },

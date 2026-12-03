@@ -9,12 +9,24 @@ import type { Translate, ReactApi } from '../types.js'
 import type { InlineSessionView } from '../conversation/inline.js'
 import { workspaceElement } from '../conversation/workspace.js'
 import type { SessionHistory, SessionsClient } from '../conversation/sessions.js'
+import type { ProjectKind } from '../../shared/contract.js'
 
 /** 工位工作区桥的依赖；`sessions` 缺省时整个入口不出现。 */
 export interface StationWorkspaceDeps {
  React: ReactApi
  t: Translate
  sessions?: SessionsClient
+ /** 当前工位；缺省时从 store 的 page 推导。 */
+ stationKey?: ProjectKind
+ /** 只用来读当前 page；桥不持有业务状态。 */
+ store?: { get(): { page: string } }
+}
+
+/** 页面名就是工位名；首页与作品库不算工位。 */
+function stationKeyOf(deps: StationWorkspaceDeps): ProjectKind | null {
+ if (deps.stationKey !== undefined) return deps.stationKey
+ const page = deps.store?.get().page
+ return page === 'ppt' || page === 'page' || page === 'card' || page === 'text' ? page : null
 }
 
 /** 工位工作区的当前状态与渲染结果。 */
@@ -40,7 +52,22 @@ export function useStationWorkspace(deps: StationWorkspaceDeps): StationWorkspac
  const [session, setSession] = React.useState<InlineSessionView | null>(null)
  const [activeId, setActiveId] = React.useState('')
  const [chatBusy, setChatBusy] = React.useState(false)
+ const [defaultWorkspace, setDefaultWorkspace] = React.useState('')
  const close = (): void => setOpen(false)
+ const key = stationKeyOf(deps)
+
+ React.useEffect(() => {
+  if (deps.sessions === undefined || key === null) return undefined
+  let alive = true
+  void deps.sessions.stationWorkspace(key).then(path => {
+   if (!alive) return
+   setDefaultWorkspace(path)
+   return deps.sessions?.addWorkspace(path).catch(() => undefined)
+  }).catch(() => {
+   if (alive) setDefaultWorkspace('')
+  })
+  return () => { alive = false }
+ }, [deps.sessions, key])
 
  const applyHistory = (view: SessionHistory): void => {
   setSession({ id: view.conversationId, turns: view.turns })
@@ -68,6 +95,7 @@ export function useStationWorkspace(deps: StationWorkspaceDeps): StationWorkspac
      onOpen: id => deps.sessions?.history(id).then(applyHistory) ?? Promise.resolve(),
      onCreated: applyHistory,
      onDeleted: (view: SessionHistory) => applyHistory(view),
+     ...(defaultWorkspace === '' ? {} : { defaultWorkspace }),
     }),
    )
 
