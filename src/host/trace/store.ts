@@ -20,9 +20,9 @@ import {
 /** 单次读取的硬上限，避免一条 `limit=999999` 把整月日志读进内存。 */
 const MAX_READ_EVENTS = 5_000
 /** 默认保留天数。 */
-export const TRACE_RETENTION_DAYS = 7
+const TRACE_RETENTION_DAYS = 7
 /** 默认容量上限。 */
-export const TRACE_MAX_BYTES = 64 * 1024 * 1024
+const TRACE_MAX_BYTES = 64 * 1024 * 1024
 
 const DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/
 

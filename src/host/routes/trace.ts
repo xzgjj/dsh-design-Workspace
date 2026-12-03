@@ -16,7 +16,7 @@ import { jsonFail, jsonOk } from '../http.js'
 import { guardMethod } from './guard.js'
 
 /** 调试请求必须带的头；值固定为 `1`。 */
-export const TRACE_HEADER = 'x-dsh-trace'
+const TRACE_HEADER = 'x-dsh-trace'
 
 const BASE = `${API_PREFIX}/trace`
 

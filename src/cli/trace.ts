@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path'
 import { isTraceKind, TraceStore } from '../host/trace/store.js'
 
 /** 支持的子命令。 */
-export const TRACE_COMMANDS = ['tail', 'stats', 'export'] as const
+const TRACE_COMMANDS = ['tail', 'stats', 'export'] as const
 export type TraceCommand = (typeof TRACE_COMMANDS)[number]
 
 /** 解析后的调用参数。 */
