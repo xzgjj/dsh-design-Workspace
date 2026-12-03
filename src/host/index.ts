@@ -25,7 +25,14 @@ import { registerMiscRoutes } from './routes/misc.js'
 import { registerChatRoutes } from './routes/chat.js'
 import { ChatService } from './services/chat.js'
 import type { LlmLike } from './conversation/model-chat.js'
+import { createAgentRuntime, type AgentFactoryLike } from './conversation/agent-bridge.js'
+import { PRESET_ID, PRESET_TOOLS, PRESET_FILE, assertToolSurface, presetDefinition, readPresetRows, toolSurface, type PresetRegistryLike } from './conversation/preset.js'
 import { createEngine, type EngineAdapter } from './adapters/engine.js'
+import { emptyStyles } from './adapters/contract.js'
+import { createWebEngine, inspectWebSkills } from './adapters/web.js'
+import { createPptAdapter } from './adapters/ppt-adapter.js'
+import { createEngineRegistry } from './adapters/registry.js'
+import { registerEngineRoutes } from './routes/engine.js'
 import { PptService } from './services/ppt.js'
 import { registerPptRoutes } from './routes/ppt.js'
 import { StationService } from './services/stations.js'
@@ -39,6 +46,9 @@ import { recoverDataDir } from './storage/recovery.js'
 const OFFLINE_ENGINE = {
  probe: async () => ({ ok: false, capabilities: {}, root: null, packageVersion: null, reason: '未注入 PPT 引擎' }),
  build: async () => { throw new DesDesignError('ENGINE_UNAVAILABLE', 'PPT 引擎未接通') },
+ // 样式目录必须给"不可用 + 原因"，不能让上层遇到 undefined 直接崩。
+ styles: async () => emptyStyles('未注入 PPT 引擎'),
+ importDeck: async () => { throw new DesDesignError('ENGINE_UNAVAILABLE', 'PPT 引擎未接通') },
 } as unknown as EngineAdapter
 
 /** 供契约/集成测试直接引用，避免测试去碰内部文件布局。 */
@@ -60,10 +70,19 @@ export { readAsset, listExamples } from './services/assets.js'
 export { MOTION_TABLE, resolveMotion, flipDelta, staggerDelay } from '../shared/motion.js'
 export { ChatService } from './services/chat.js'
 export { createEngine, findEngineRoot } from './adapters/engine.js'
+export { createWebEngine, inspectWebSkills } from './adapters/web.js'
+export { createPptAdapter } from './adapters/ppt-adapter.js'
+export { createEngineRegistry } from './adapters/registry.js'
+export { createExportQueue } from './jobs/export-queue.js'
+export { PAGE_STYLES, buildPageHtml, auditPage, resolvePageStyle } from '../shared/web-page.js'
 export { PptService, buildFrames } from './services/ppt.js'
 export { StationService, checkPayload } from './services/stations.js'
 export { validateStationPayload, emptyPayload } from '../shared/station-payload.js'
+export { diffParagraphs, chooseSegment } from '../shared/station-diff.js'
 export { runDesignChat, shouldPlan } from './conversation/model-chat.js'
+export { createAgentRuntime } from './conversation/agent-bridge.js'
+export { PRESET_ID, PRESET_TOOLS, PRESET_FILE, presetDefinition, readPresetRows, toolSurface, assertToolSurface } from './conversation/preset.js'
+export { extractPlanBlock } from '../shared/deck-plan.js'
 export { ensureThread, appendTurn, readHistory, newThreadId } from './conversation/thread-store.js'
 export { importFile, IMPORT_LIMIT_BYTES } from './services/imports.js'
 export { encodeEvent, errorEvent } from './routes/sse.js'
@@ -85,12 +104,18 @@ interface HostContext {
 const CAPABILITIES = ['entry', 'status', 'projects', 'library', 'assets', 'examples'] as const
 
 function capabilitiesOf(host: { get(name: string): unknown }): string[] {
+  const base: string[] = [...CAPABILITIES]
   try {
-    return host.get('llm') === undefined ? [...CAPABILITIES] : [...CAPABILITIES, 'chat']
+    if (host.get('llm') !== undefined) base.push('chat')
   } catch {
     // 服务读取异常按"没有模型"处理：状态接口不能因此失败。
-    return [...CAPABILITIES]
   }
+  try {
+    if (host.get('agents') !== undefined) base.push('agent')
+  } catch {
+    // 同上：没有 Agent 也只是少一条能力。
+  }
+  return base
 }
 
 /**
@@ -121,9 +146,19 @@ export function createDataApp(
       }
     },
   }
-  const chat = new ChatService({ dataDir, model, host })
+  // Agent 桥：宿主没有 `agents` 时返回 undefined，对话层自动退回裸模型（旧行为不变）。
+  const agent = createAgentRuntime({
+    agents: host.get('agents') as AgentFactoryLike | undefined,
+    presets: host.get('agentPresets') as PresetRegistryLike | undefined,
+    cwd: dataDir,
+    model: model.selection,
+  })
+  const chat = new ChatService({ dataDir, model, host, ...(agent === undefined ? {} : { agent }) })
   const ppt = new PptService(dataDir, engine)
-  const stations = new StationService(dataDir)
+  const pageEngine = createWebEngine()
+  // 注册表是"按家族取适配器"的唯一入口；PPT 只有真引擎（带 styles）才进表。
+  const engines = createEngineRegistry(typeof (engine as { styles?: unknown }).styles === 'function' ? [createPptAdapter(engine as unknown as Parameters<typeof createPptAdapter>[0]), pageEngine] : [pageEngine])
+  const stations = new StationService(dataDir, pageEngine)
   return createApp({
     status,
     onError: error => metrics.recordError(typeof (error as { code?: unknown }).code === 'string' ? String((error as { code?: unknown }).code) : 'INTERNAL'),
@@ -134,7 +169,9 @@ export function createDataApp(
       registerChatRoutes(instance, chat, dataDir)
       registerPptRoutes(instance, ppt)
       registerStationRoutes(instance, stations)
+      registerEngineRoutes(instance, { pptStyles: () => ppt.styles(), webSkills: () => inspectWebSkills() })
       registerMaintenanceRoutes(instance, dataDir, metrics)
+      void engines
     },
   })
 }

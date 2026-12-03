@@ -167,6 +167,7 @@ test('首页只有对话：大标题、输入器、四个提示，没有作品�
   assert.equal(collect(tree, 'dsd-stage-visual').length, 0)
   assert.equal(collect(tree, 'dsd-tab').length, 0, '首页不应有顶部子标签')
   assert.equal(collect(tree, 'dsd-nav-pill').length, 2, '两组导航各一枚共享胶囊')
+  assert.deepEqual(collect(tree, 'dsd-nav-group-label').map(textOf), ['工作区', '工位'], '组标题走专属类名，避免样式压到胶囊')
   assert.equal(collect(tree, 'dsd-page-enter').length, 1, '页面交接容器只有一层')
   assert.equal(collect(tree, 'dsd-notice').length, 1, '未配置模型时要给提示')
   assert.equal(collect(tree, 'dsd-send')[0].props.disabled, true)
@@ -195,20 +196,28 @@ test('点左侧「作品」进入作品页：顶部五个标签，按类型与�
   assert.match(textOf(searched), /没有匹配/)
 })
 
-test('工位页：顶部标签切换说明内容，且明确标注即将开放', async () => {
+test('工位页：开始页给新建/打开入口，点新建出共用弹窗', async () => {
   const { Panel } = await renderPanel()
   const nav = collect(Panel(), 'dsd-nav-item')
   nav.find(item => textOf(item) === '演示文稿').props.onClick()
   const stage = Panel()
   const tabs = collect(stage, 'dsd-tab')
   assert.equal(tabs.length, 3)
-  assert.match(textOf(stage), /即将开放/)
-  assert.match(textOf(stage), /这个工位还在打磨/)
+  assert.match(textOf(stage), /说一句话，先出计划卡/)
+  assert.match(textOf(stage), /新建/)
+  assert.match(textOf(stage), /打开作品库/)
+
+  const create = collect(stage, 'dsd-btn dsd-btn-primary').find(button => textOf(button) === '新建')
+  assert.notEqual(create, undefined, '开始页必须有新建按钮')
+  create.props.onClick()
+  const dialog = Panel()
+  assert.equal(collect(dialog, 'dsd-new-tab').length, 3, 'PPT 新建弹窗三个来源页签')
+  assert.match(textOf(dialog), /从蓝图/)
+  assert.match(textOf(dialog), /立即生成演示文稿/)
 
   tabs.find(tab => textOf(tab) === '模板').props.onClick()
   const templates = Panel()
   assert.match(textOf(templates), /模板库还没开放/)
-  assert.equal(collect(templates, 'dsd-stage-visual').length, 1)
 })
 
 test('模型就绪时：首页不出提示，顶部胶囊显示 provider · model', async () => {
@@ -319,20 +328,31 @@ test("轨迹与统计页签读同一份 turns，空态有说明", async () => {
   assert.equal(collect(trace, "dsd-composer").length, 0, "轨迹页不重复输入器")
 })
 
-test("设置抽屉：顶部齿轮打开，展示模型/外观/版本并可清空对话", async () => {
-  const status = { ...STATUS, model: { current: { provider: "deepseek", model: "v4" } } }
+test('设置页：顶部齿轮打开全屏三栏，设计偏好与工具面都在', async () => {
+  const status = { ...STATUS, model: { current: { provider: 'deepseek', model: 'v4' } } }
   const { Panel } = await renderChat({ status })
   await flush()
-  const gear = collect(Panel(), "dsd-icon-btn").find(button => textOf(button) === "⚙")
+  const gear = collect(Panel(), 'dsd-icon-btn').find(button => textOf(button) === '⚙')
   gear.props.onClick()
-  const drawer = Panel()
-  assert.equal(collect(drawer, "dsd-set-overlay").length, 1)
-  assert.match(textOf(drawer), /deepseek · v4/)
-  assert.match(textOf(drawer), /淡暖白/)
-  assert.equal(collect(drawer, "dsd-set-action").length, 1)
+  const page = Panel()
+  assert.equal(collect(page, 'dsd-set2').length, 1, '设置是全屏页，不是侧抽屉')
+  assert.equal(collect(page, 'dsd-set2-tab').length, 3)
+  assert.match(textOf(page), /模型助手/)
+  assert.equal(collect(page, 'dsd-set2-action').length, 1, '设置页保留清空对话')
+  collect(page, 'dsd-set2-action')[0].props.onClick()
+  assert.equal(collect(Panel(), 'dsd-set2').length, 0, '清空对话后关闭设置页')
 
-  collect(drawer, "dsd-set-action")[0].props.onClick()
-  assert.equal(collect(Panel(), "dsd-set-overlay").length, 0, "清空后关闭抽屉")
+  collect(Panel(), 'dsd-icon-btn').find(button => textOf(button) === '⚙').props.onClick()
+  const reopened = Panel()
+  collect(reopened, 'dsd-set2-tab').find(tab => textOf(tab) === '设计').props.onClick()
+  const design = Panel()
+  assert.match(textOf(design), /网页默认风格/)
+  assert.match(textOf(design), /默认密度/)
+
+  collect(Panel(), 'dsd-set2-tab').find(tab => textOf(tab) === '模型助手').props.onClick()
+  const agent = Panel()
+  assert.match(textOf(agent), /工具面/)
+  assert.match(textOf(agent), /没有挂任何 mcp__ 工具/)
 })
 
 async function renderChatWith(fetchImpl, { status = STATUS } = {}) {

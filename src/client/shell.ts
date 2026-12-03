@@ -15,12 +15,12 @@ import { createWorks } from './works.js'
 import { renderIcon } from './icons.js'
 import { installShortcuts } from './shortcuts.js'
 import { placePill, prefersReduced } from './motion.js'
-import { forgetThread, type ChatClient } from './chat/controller.js'
-import { initialChat } from './chat/state.js'
+import type { ChatClient } from './chat/controller.js'
+import { createSettingsPage } from './settings/page.js'
 import type { PanelSnapshot, PanelStore } from './store.js'
 import type { ReactApi } from './types.js'
 import type { Translate } from './types.js'
-import type { ClientContext } from './types.js'
+import type { ClientContext, FetchLike } from './types.js'
 
 export interface PanelDeps {
  React: ReactApi
@@ -29,6 +29,7 @@ export interface PanelDeps {
  chat: ChatClient
  ppt: PptClient
  station: StationClient
+ fetchImpl?: FetchLike
  document?: Document
 }
 
@@ -59,12 +60,14 @@ function renderNav(deps: PanelDeps): unknown {
   el(deps, 'span', { className: 'dsd-nav-mark' }, '◈'),
   el(deps, 'span', { className: 'dsd-nav-title' }, deps.t('top.title.home')),
  )
- const workGroup = el(deps, 'div', { className: 'dsd-nav-group' }, el(deps, 'span', null, deps.t('nav.group.work')), el(deps, 'span', { className: 'dsd-nav-pill', 'aria-hidden': true }), ...main.map(page => navItem(deps, page, snapshot.page === page.id)))
+ // 组标题必须带专属类名：`> span` 这类泛化选择器会连胶囊一起命中，
+ // 把绝对定位的胶囊变成流内元素（position/width 双错位）。
+ const workGroup = el(deps, 'div', { className: 'dsd-nav-group' }, el(deps, 'span', { className: 'dsd-nav-group-label' }, deps.t('nav.group.work')), el(deps, 'span', { className: 'dsd-nav-pill', 'aria-hidden': true }), ...main.map(page => navItem(deps, page, snapshot.page === page.id)))
  const stationGroup = el(
   deps,
   'div',
   { className: 'dsd-nav-group' },
-  el(deps, 'span', null, deps.t('nav.group.station')),
+  el(deps, 'span', { className: 'dsd-nav-group-label' }, deps.t('nav.group.station')),
   el(deps, 'span', { className: 'dsd-nav-pill', 'aria-hidden': true }),
   ...station.map(page => navItem(deps, page, snapshot.page === page.id)),
  )
@@ -159,83 +162,6 @@ function renderOffline(deps: PanelDeps): unknown {
  )
 }
 
-function settingRow(deps: PanelDeps, label: string, value: string): unknown {
- return el(deps, 'div', { className: 'dsd-set-row' }, el(deps, 'span', null, label), el(deps, 'strong', null, value))
-}
-
-function settingsSection(deps: PanelDeps, title: string, rows: Array<[string, string]>): unknown {
- return el(
-  deps,
-  'section',
-  { className: 'dsd-set-section' },
-  el(deps, 'h3', null, title),
-  ...rows.map(([label, value]) => settingRow(deps, label, value)),
- )
-}
-
-function onOff(deps: PanelDeps, ok: boolean): string {
- if (ok) return deps.t('settings.on')
- return deps.t('settings.off')
-}
-
-function modelSummary(deps: PanelDeps, status: PanelSnapshot['status']): string {
- const model = status?.model.current
- if (model === null || model === undefined) return deps.t('settings.model.none')
- return `${model.provider} · ${model.model}`
-}
-
-function versionRows(status: PanelSnapshot['status']): Array<[string, string]> {
- return [
-  ['package', status?.packageVersion ?? '—'],
-  ['contract', String(status?.contractVersion ?? '—')],
-  ['adapter', String(status?.adapterVersion ?? '—')],
- ]
-}
-
-function closeOnBackdrop(event: unknown, close: () => void): void {
- const row = event as { target?: unknown; currentTarget?: unknown }
- if (row.target === row.currentTarget) close()
-}
-
-function renderSettings(deps: PanelDeps): unknown {
- const snapshot = deps.store.get()
- if (!snapshot.settingsOpen) return null
- const status = snapshot.status
- const close = (): void => deps.store.setSettings(false)
- const sections = [
-  settingsSection(deps, deps.t('settings.model.title'), [
-   [deps.t('settings.model.current'), modelSummary(deps, status)],
-   [deps.t('settings.model.engine'), onOff(deps, status?.engine.ok === true)],
-  ]),
-  settingsSection(deps, deps.t('settings.appearance.title'), [
-   [deps.t('settings.appearance.theme'), deps.t('settings.appearance.themeValue')],
-   [deps.t('settings.appearance.motion'), prefersReduced() ? deps.t('settings.appearance.reduced') : deps.t('settings.appearance.full')],
-  ]),
-  settingsSection(deps, deps.t('settings.workspace.title'), [
-   [deps.t('settings.workspace.chat'), onOff(deps, status?.capabilities.includes('chat') === true)],
-   [deps.t('settings.workspace.data'), deps.t('settings.workspace.dataValue')],
-  ]),
-  settingsSection(deps, deps.t('settings.version.title'), versionRows(status)),
- ]
- const clear = el(deps, 'button', {
-  className: 'dsd-set-action',
-  type: 'button',
-  onClick: () => {
-   deps.store.setChat(initialChat())
-   forgetThread()
-   close()
-  },
- }, deps.t('settings.chat.clear'))
- const panel = el(
-  deps,
-  'aside',
-  { className: 'dsd-settings', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dsd-settings-title' },
-  el(deps, 'header', { className: 'dsd-set-head' }, el(deps, 'h2', { id: 'dsd-settings-title' }, deps.t('top.settings')), el(deps, 'button', { className: 'dsd-icon-btn', type: 'button', onClick: close, 'aria-label': deps.t('settings.close') }, '×')),
-  el(deps, 'div', { className: 'dsd-set-body' }, ...sections, clear),
- )
- return el(deps, 'div', { className: 'dsd-set-overlay', onClick: (event: unknown) => closeOnBackdrop(event, close) }, panel)
-}
-
 function renderPage(deps: PanelDeps, page: PageDef, Home: unknown, Works: unknown, Stage: unknown): unknown {
  if (page.id === 'home') return el(deps, Home)
  if (page.id === 'works') return el(deps, Works)
@@ -255,12 +181,21 @@ function syncIndicators(doc: Document | undefined, ready: boolean): void {
       const group = groups[index]
       const active = group?.querySelector('[data-active="true"]')
       const pill = group?.querySelector('.dsd-nav-pill')
-      placePill(pill, active, ready)
+      placePill(pill, active, ready, true)
     }
   }
   const tabs = doc?.querySelector?.('.dsd-tabs')
   const activeTab = tabs?.querySelector('.dsd-tab[data-active="true"]')
   placePill(tabs?.querySelector('.dsd-tab-pill'), activeTab, ready)
+}
+
+/** 窗口尺寸变了（含 1180/980 断点换栏宽）胶囊必须重贴，否则宽度停在旧值。 */
+function bindResizeSync(doc: Document | undefined): () => void {
+  const win = globalThis.window
+  if (typeof win?.addEventListener !== 'function') return () => {}
+  const onResize = (): void => syncIndicators(doc, false)
+  win.addEventListener('resize', onResize)
+  return () => win.removeEventListener('resize', onResize)
 }
 
 interface ChromeState {
@@ -296,7 +231,8 @@ function bindScrollMemory(doc: Document | undefined, pageId: string, memory: Map
 export function createPanel(deps: PanelDeps): unknown {
  const Home = createHome(deps)
  const Works = createWorks(deps)
- const Stage = createStage(deps)
+ const Stage = createStage({ React: deps.React, t: deps.t, store: deps.store, ppt: deps.ppt, station: deps.station, chat: deps.chat })
+ const Settings = createSettingsPage({ React: deps.React, t: deps.t, store: deps.store, chat: deps.chat, ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }) })
  const scrollMemory = new Map<string, number>()
  const chrome = { pillsReady: false, mounted: false }
  return function Panel(): unknown {
@@ -313,6 +249,7 @@ export function createPanel(deps: PanelDeps): unknown {
    syncPanelChrome(deps.document ?? globalThis.document, chrome)
   }, [snapshot.page, snapshot.tab[snapshot.page], snapshot.chat.started, snapshot.chat.view])
   deps.React.useEffect(() => bindScrollMemory(deps.document ?? globalThis.document, page.id, scrollMemory), [snapshot.page])
+  deps.React.useEffect(() => bindResizeSync(deps.document ?? globalThis.document), [])
 
   const content = renderPage(deps, page, Home, Works, Stage)
   const body = el(
@@ -327,7 +264,7 @@ export function createPanel(deps: PanelDeps): unknown {
    { className: 'dsd-root', 'data-state': snapshot.online ? 'online' : 'offline' },
    el(deps, 'div', { className: 'dsd-layout' }, renderNav(deps), el(deps, 'section', { className: 'dsd-main' }, renderTopBar(deps, page), body)),
    snapshot.online ? null : renderOffline(deps),
-   renderSettings(deps),
+   deps.store.get().settingsOpen ? deps.React.createElement(Settings, null) : null,
   )
  }
 }

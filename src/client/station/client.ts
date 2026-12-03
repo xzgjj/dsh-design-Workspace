@@ -37,7 +37,27 @@ export function createStationClient(deps: { fetchImpl: FetchLike }) {
    body: JSON.stringify({ kind, title, payload }),
   })
 
- return { load, save, check, exportStation, create }
+ /** S1：一句话 brief → 真渲染单页 HTML；缺依赖时返回 degraded，不伪造。 */
+ const generate = (id: string, brief: { title?: string; goal?: string; audience?: string; sections?: string[]; styleId?: string }): Promise<{ ok: boolean; revision: number; files: string[]; primary: string | null; degraded: string[] }> =>
+  callJson(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/station/generate`, {
+   method: 'POST',
+   headers: { 'content-type': 'application/json' },
+   body: JSON.stringify(brief),
+  })
+
+ /** 读渲染出的单页 HTML（没生成过就 null）。 */
+ const pagePreview = (id: string): Promise<{ available: boolean; html: string | null; degraded: string[]; reason: string | null }> =>
+  callJson(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/station/preview`, { cache: 'no-store' })
+
+ /** 撤销上一步（与 PPT 共用工程撤销语义）。 */
+ const undo = (id: string, baseRevision: number): Promise<{ revision: number }> =>
+  callJson(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/undo`, {
+   method: 'POST',
+   headers: { 'content-type': 'application/json' },
+   body: JSON.stringify({ baseRevision }),
+  })
+
+ return { load, save, check, exportStation, create, generate, pagePreview, undo }
 }
 
 export type StationClient = ReturnType<typeof createStationClient>

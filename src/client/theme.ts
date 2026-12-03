@@ -38,10 +38,12 @@ export const CSS = `
   background: var(--dsd-accent); color: #FFFFFF; font-size: 12px; }
 .dsd-nav-title { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
 .dsd-nav-group { position: relative; display: flex; flex-direction: column; gap: 3px; margin-top: 16px; }
-.dsd-nav-group > span { position: relative; z-index: 1; padding: 0 10px 6px; font-size: 11px; letter-spacing: .08em; color: var(--dsd-text-4); }
-.dsd-nav-pill { position: absolute; left: 0; top: 0; z-index: 0; width: 0; height: 34px; border-radius: 8px;
-  background: var(--dsd-hover); box-shadow: inset 2px 0 0 var(--dsd-accent); pointer-events: none;
-  transition: transform var(--dsd-dur-pill) var(--dsd-ease-expand), width var(--dsd-dur-pill) var(--dsd-ease-expand); }
+.dsd-nav-group-label { position: relative; z-index: 1; padding: 0 10px 6px; font-size: 11px; letter-spacing: .08em; color: var(--dsd-text-4); }
+.dsd-nav-group > .dsd-nav-pill { position: absolute; left: 0; top: 0; z-index: 0; width: 0; height: 34px; padding: 0;
+  border-radius: 8px; visibility: hidden; background: var(--dsd-hover);
+  box-shadow: inset 2px 0 0 rgba(27,26,23,.18); pointer-events: none;
+  transition: transform var(--dsd-dur-pill) var(--dsd-ease-expand), width var(--dsd-dur-pill) var(--dsd-ease-expand),
+    height var(--dsd-dur-pill) var(--dsd-ease-expand); }
 .dsd-nav-item { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px;
   border: 0; border-radius: 8px; background: transparent; color: var(--dsd-text-2); font: inherit;
   font-size: 13px; text-align: left; cursor: pointer;
@@ -59,7 +61,7 @@ export const CSS = `
 .dsd-top-title { font-size: 16px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
 .dsd-tabs { position: relative; display: flex; gap: 2px; padding: 0; background: transparent; border-radius: 0; }
 .dsd-tab-pill { position: absolute; bottom: 0; left: 0; z-index: 0; width: 0; height: 2px; background: var(--dsd-accent);
-  pointer-events: none; transition: transform var(--dsd-dur-pill) var(--dsd-ease-expand), width var(--dsd-dur-pill) var(--dsd-ease-expand); }
+  visibility: hidden; pointer-events: none; transition: transform var(--dsd-dur-pill) var(--dsd-ease-expand), width var(--dsd-dur-pill) var(--dsd-ease-expand); }
 .dsd-tab { position: relative; z-index: 1; height: 27px; padding: 0 12px; border: 0; border-radius: 0; background: transparent;
   color: var(--dsd-text-3); font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap;
   transition: color var(--dsd-dur-nudge) ease-out; }
@@ -303,12 +305,70 @@ export const CSS = `
 .dsd-station-hint { margin: 0; font-size: 11px; color: var(--dsd-text-4); }
 .dsd-station-empty { margin: 0; padding: 24px 0; color: var(--dsd-text-3); font-size: 13px; }
 .dsd-station-diff { grid-column: span 2; display: flex; flex-direction: column; gap: 6px; }
+.dsd-station-preview { width: 100%; max-width: 100%; height: 480px; border: 1px solid var(--dsd-border); border-radius: 8px; background: #fff; }
+.dsd-stage-start { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; padding: 48px 0; }
 .dsd-seg { margin: 0; padding: 8px 10px; border-radius: 6px; font-size: 12px; line-height: 1.6; }
+.dsd-seg p { margin: 0; }
+.dsd-seg-actions { display: flex; gap: 6px; margin-top: 6px; }
+.dsd-seg-actions .dsd-btn { padding: 2px 8px; font-size: 11px; }
 .dsd-seg.is-keep { color: var(--dsd-text-3); }
 .dsd-seg.is-replace { background: var(--dsd-surface-2); color: var(--dsd-text-1); }
 .dsd-seg.is-delete { background: var(--dsd-danger-bg); color: var(--dsd-danger); text-decoration: line-through; }
 .dsd-seg.is-add { background: rgba(22,163,74,.08); color: var(--dsd-success); }
 .dsd-seg-arrow { color: var(--dsd-text-4); }
+/* S3 设计台：分组面板，不再平铺表单 */
+.dsd-design { display: flex; flex-direction: column; gap: 14px; }
+.dsd-design-group { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--dsd-border); border-radius: 8px; background: var(--dsd-surface-1); }
+.dsd-design-group h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--dsd-text-2); letter-spacing: .04em; }
+.dsd-design-value { margin: 0; font-size: 13px; color: var(--dsd-text-1); }
+.dsd-design-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--dsd-text-3); }
+.dsd-design-row strong { color: var(--dsd-text-2); font-weight: 500; }
+.dsd-design-note { margin: 0; font-size: 11px; line-height: 1.6; color: var(--dsd-text-4); }
+.dsd-design-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dsd-mini-chip { padding: 3px 8px; border: 1px solid var(--dsd-border); border-radius: 999px; background: var(--dsd-surface-2); font-size: 11px; color: var(--dsd-text-2); cursor: pointer; }
+.dsd-mini-chip[data-active="true"] { border-color: var(--dsd-accent); color: var(--dsd-accent); background: var(--dsd-accent-weak); }
+.dsd-mini-chip:disabled { opacity: .5; cursor: default; }
+.dsd-job { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--dsd-text-3); }
+.dsd-job[data-state="failed"] { color: var(--dsd-danger); }
+.dsd-job[data-state="done"] { color: var(--dsd-success); }
+/* 生成闭环 */
+.dsd-station-gen { display: flex; flex-direction: column; gap: 8px; padding: 12px; margin-bottom: 12px; border: 1px solid var(--dsd-border); border-radius: 8px; background: var(--dsd-surface-1); }
+/* 五态 */
+.dsd-state { margin: 0; padding: 8px 10px; border-radius: 6px; font-size: 12px; }
+.dsd-state.is-empty { color: var(--dsd-text-3); background: var(--dsd-surface-2); }
+.dsd-state.is-error { color: var(--dsd-danger); background: var(--dsd-danger-bg); }
+.dsd-state.is-degraded { color: #92400e; background: rgba(245,158,11,.12); }
+/* 开始页 */
+.dsd-start { display: flex; flex-direction: column; gap: 18px; max-width: 760px; padding: 56px 0 32px; }
+.dsd-start h1 { margin: 0; font-size: 34px; letter-spacing: -.02em; }
+.dsd-start-lede { margin: 0; font-size: 14px; color: var(--dsd-text-3); }
+.dsd-start .dsd-composer { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--dsd-border); border-radius: 10px; background: var(--dsd-surface-1); }
+.dsd-start .dsd-composer textarea { min-height: 76px; border: 0; outline: none; resize: vertical; background: transparent; font: inherit; color: var(--dsd-text-1); }
+.dsd-start .dsd-composer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dsd-start-actions { display: flex; gap: 8px; }
+.dsd-start-examples { display: flex; flex-wrap: wrap; gap: 6px; }
+.dsd-start h2 { margin: 8px 0 0; font-size: 13px; font-weight: 600; color: var(--dsd-text-2); }
+/* 新建弹窗与抽屉 */
+.dsd-dialog.dsd-new { width: min(760px, 92vw); max-height: 88vh; overflow: auto; }
+.dsd-new-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--dsd-border); padding-bottom: 8px; }
+.dsd-new-body { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
+.dsd-new-body label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--dsd-text-3); }
+.dsd-new-body input, .dsd-new-body select, .dsd-new-body textarea { padding: 6px 8px; border: 1px solid var(--dsd-border); border-radius: 6px; background: var(--dsd-surface-1); font: inherit; font-size: 13px; color: var(--dsd-text-1); }
+.dsd-new-foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; border-top: 1px solid var(--dsd-border); }
+.dsd-drawer { position: absolute; inset: 0; display: flex; justify-content: flex-end; background: rgba(15,23,42,.32); z-index: 40; }
+.dsd-drawer-panel { width: min(420px, 92vw); height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 16px; background: var(--dsd-surface-1); box-shadow: -12px 0 32px rgba(15,23,42,.12); overflow: auto; }
+.dsd-drawer-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--dsd-border); border-radius: 8px; background: var(--dsd-surface-2); text-align: left; cursor: pointer; }
+/* S0.5 全屏设置 */
+.dsd-set2 { display: flex; flex-direction: column; height: 100%; background: var(--dsd-bg); }
+.dsd-set2-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--dsd-border); }
+.dsd-set2-head h2 { margin: 0; font-size: 18px; }
+.dsd-set2-tabs { display: flex; gap: 6px; padding: 10px 20px; border-bottom: 1px solid var(--dsd-border); }
+.dsd-set2-body { flex: 1; overflow: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.dsd-set2-card { display: flex; flex-direction: column; gap: 8px; max-width: 720px; padding: 14px 16px; border: 1px solid var(--dsd-border); border-radius: 10px; background: var(--dsd-surface-1); }
+.dsd-set2-card h3 { margin: 0; font-size: 13px; color: var(--dsd-text-2); }
+.dsd-set2-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+.dsd-set2-note { margin: 0; font-size: 11px; color: var(--dsd-text-4); }
+.dsd-set2-body select, .dsd-set2-body input[type="text"] { padding: 5px 8px; border: 1px solid var(--dsd-border); border-radius: 6px; background: var(--dsd-surface-1); font: inherit; font-size: 12px; color: var(--dsd-text-1); }
 @media (max-width: 1180px) {
   .dsd-nav { width: 176px; flex-basis: 176px; }
   .dsd-search { width: 180px; }
@@ -316,7 +376,7 @@ export const CSS = `
 }
 @media (max-width: 980px) {
   .dsd-nav { width: 56px; flex-basis: 56px; padding: 14px 8px; }
-  .dsd-nav-head .dsd-nav-title, .dsd-nav-group > span, .dsd-nav-label, .dsd-nav-foot { display: none; }
+  .dsd-nav-head .dsd-nav-title, .dsd-nav-group-label, .dsd-nav-label, .dsd-nav-foot { display: none; }
   .dsd-nav-item { justify-content: center; padding: 0; }
   .dsd-nav-mark { display: none; }
   .dsd-grid[data-cols="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }

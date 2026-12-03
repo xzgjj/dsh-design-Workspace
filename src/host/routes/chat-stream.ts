@@ -13,6 +13,9 @@ import { readJsonBody } from '../http.js'
 import type { ChatService } from '../services/chat.js'
 import { encodeEvent, errorEvent } from './sse.js'
 
+/** SSE 注释帧间隔：低于常见 60 s 空闲断开阈值，且不占用业务事件通道。 */
+const SSE_KEEPALIVE_MS = 15_000
+
 const SSE_HEADERS = {
   'content-type': 'text/event-stream; charset=utf-8',
   'cache-control': 'no-store',
@@ -53,18 +56,30 @@ export async function registerChatStream(context: Context, service: ChatService)
   let closed = false
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
+      const keepalive = setInterval(() => {
+        if (closed) return
+        try {
+          controller.enqueue(encoder.encode(': keep-alive\n\n'))
+        } catch {
+          closed = true
+        }
+      }, SSE_KEEPALIVE_MS)
+      const finish = (): void => {
+        clearInterval(keepalive)
+        closed = true
+      }
       const emit = (event: ChatStreamEvent): void => {
         if (closed) return
         try {
           controller.enqueue(encoder.encode(encodeEvent(event)))
         } catch {
           // 客户端已断开时 enqueue 必然失败；这里只标记关闭，不再重试。
-          closed = true
+          finish()
         }
       }
       const close = (): void => {
         if (closed) return
-        closed = true
+        finish()
         try {
           controller.close()
         } catch {

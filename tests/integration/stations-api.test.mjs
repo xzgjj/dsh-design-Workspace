@@ -96,6 +96,7 @@ test('网页导出写出页面文件；卡片导出 HTML 并声明 PNG 降级', 
   const exported = await json(`/des-design/api/projects/${project.meta.id}/station/export`, { method: 'POST' })
   assert.equal(exported.status, 201)
   assert.equal(exported.body.data.files.length, 2)
+  assert.match(exported.body.data.work.entry, /index\.html$/)
   const file = join(dataDir, 'projects', project.meta.id, 'exports', 'page-p1.html')
   assert.match(await readFile(file, 'utf8'), /你好/)
 

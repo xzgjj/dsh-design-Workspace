@@ -86,7 +86,7 @@ function installOnContext(ctx: ClientContext, React: ReactApi, options: { fetchI
   const chat = createChatClient({ fetchImpl, store })
   const ppt = createPptClient({ fetchImpl })
   const station = createStationClient({ fetchImpl })
-  const Panel = createPanel({ React, t, store, chat, ppt, station, document: documentRef })
+  const Panel = createPanel({ React, t, store, chat, ppt, station, fetchImpl, document: documentRef })
   const SidebarIcon = createSidebarIcon(React)
 
   let disposers: Array<() => void> = []

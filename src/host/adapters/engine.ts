@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { DesDesignError } from '../errors.js'
 import type { Deck } from '../../shared/contract.js'
+import { emptyStyles, type StyleCatalog, type StyleItem } from './contract.js'
 
 export interface EngineProbe {
   ok: boolean
@@ -40,6 +41,12 @@ interface EngineModule {
   undoDeck(options: Record<string, unknown>): Promise<Record<string, unknown>>
   renderDeck(options: Record<string, unknown>): Promise<unknown>
   checkDeck(options: Record<string, unknown>): Record<string, unknown>
+  /** 样式目录：引擎暴露才读，读不到就报不可用（不复制数据到本仓库）。 */
+  listThemes?(lang?: string): unknown[]
+  listMasterPresets?(lang?: string): unknown[]
+  listTemplates?(lang?: string): unknown[]
+  /** 旧稿导入（pptx → deck 工程）。 */
+  importPptxDeck?(options: Record<string, unknown>): Promise<Record<string, unknown>>
 }
 
 const ENGINE_FUNCTIONS = ['buildDeckAsync', 'readDeckProject', 'editDeck', 'undoDeck', 'renderDeck', 'checkDeck'] as const
@@ -182,7 +189,47 @@ export function createEngine(options: EngineOptions = {}) {
     return engine.renderDeck({ pptxPath: input.pptxPath, outputDir: input.outputDir, format: input.format, timeoutMs: 120_000 })
   }
 
-  return { probe, build, exportDeck, read: async (deckPath: string) => (await requireModule()).readDeckProject({ deckPath }), edit: async (input: Record<string, unknown>) => (await requireModule()).editDeck(input), undo: async (input: Record<string, unknown>) => (await requireModule()).undoDeck(input) }
+  /**
+   * 运行时读引擎的样式能力：24 主题 / 20 蓝图 / 20 范本由引擎给，本仓库不存副本。
+   *
+   * 缺函数（老版本引擎）时 `available=false`，由界面降级并提示升级，不假装空列表。
+   */
+  const styles = async (): Promise<StyleCatalog> => {
+    const status = await probe()
+    if (!status.ok || module === null) return emptyStyles(status.reason ?? 'PPT 引擎未接通')
+    const pick = (value: unknown): StyleItem[] =>
+      Array.isArray(value)
+        ? value
+            .map((item, index): StyleItem => {
+              const row = asRecord(item)
+              const id = typeof row.id === 'string' && row.id !== '' ? row.id : `auto-${index}`
+              const name = typeof row.name === 'string' && row.name !== '' ? row.name : id
+              const note = typeof row.mood === 'string' ? row.mood : typeof row.sourceStyle === 'string' ? row.sourceStyle : undefined
+              return { id, name, ...(note === undefined ? {} : { note }) }
+            })
+            .slice(0, 64)
+        : []
+    const themes = module.listThemes === undefined ? [] : pick(module.listThemes('zh'))
+    const blueprints = module.listMasterPresets === undefined ? [] : pick(module.listMasterPresets('zh'))
+    const templates = module.listTemplates === undefined ? [] : pick(module.listTemplates('zh'))
+    const available = themes.length > 0 || blueprints.length > 0 || templates.length > 0
+    return {
+      available,
+      themes,
+      blueprints,
+      templates,
+      reason: available ? null : '引擎没有暴露样式清单（需要 dsh-ppt ≥ 1.1）',
+    }
+  }
+
+  /** 旧稿打开：pptx 导入成工作台稿件；引擎缺函数时明确报不可用。 */
+  const importDeck = async (input: { pptxPath: string; outputDir: string }): Promise<Record<string, unknown>> => {
+    const engine = await requireModule()
+    if (engine.importPptxDeck === undefined) throw new DesDesignError('ENGINE_UNAVAILABLE', '引擎不支持旧稿导入')
+    return engine.importPptxDeck({ pptxPath: input.pptxPath, outputDir: input.outputDir, cwd: input.outputDir })
+  }
+
+  return { probe, build, exportDeck, styles, importDeck, read: async (deckPath: string) => (await requireModule()).readDeckProject({ deckPath }), edit: async (input: Record<string, unknown>) => (await requireModule()).editDeck(input), undo: async (input: Record<string, unknown>) => (await requireModule()).undoDeck(input) }
 }
 
 export type EngineAdapter = ReturnType<typeof createEngine>

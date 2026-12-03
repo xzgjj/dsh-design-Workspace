@@ -5,6 +5,7 @@
  */
 
 import type { CardSet, StationPayload, TextDoc, WebProject } from '../../shared/contract.js'
+import { chooseSegment, diffParagraphs as diffText } from '../../shared/station-diff.js'
 import { emptyPayload } from '../../shared/station-payload.js'
 import type { PanelStore } from '../store.js'
 import type { ReactApi, Setter, Translate } from '../types.js'
@@ -21,20 +22,6 @@ export interface StationDeps {
 }
 
 const AUTOSAVE_MS = 600
-
-/** 段落级 diff：相同 keep、改写 replace、仅原文 delete、仅新文 add。 */
-function diffText(source: string, rewritten: string): TextDoc['segments'] {
- const left = source.split(/\n+/).map(value => value.trim()).filter(Boolean)
- const right = rewritten.split(/\n+/).map(value => value.trim()).filter(Boolean)
- const segments: TextDoc['segments'] = []
- for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
-  const before = left[index] ?? ''
-  const after = right[index] ?? ''
-  const kind = before === after ? 'keep' : before === '' ? 'add' : after === '' ? 'delete' : 'replace'
-  segments.push({ id: `seg-${index + 1}`, kind, before, after })
- }
- return segments
-}
 
 /** 载入已有工程；载荷类型不一致时只保留工程正文，不覆盖空载荷。 */
 function useStationLoad(deps: StationDeps, projectId: string, handlers: {
@@ -68,9 +55,19 @@ function useStationProject(deps: StationDeps, projectId: string) {
 
  const fail = (error: unknown): void => setNotice(describeError(error))
 
+ const reload = async (): Promise<void> => {
+  if (projectId === '') return
+  const next = await deps.client.load(projectId)
+  setProject(next)
+  if (next.payload !== undefined && next.payload.kind === deps.kind) {
+   setPayload(next.payload)
+   lastSavedRef.current = JSON.stringify(next.payload)
+  }
+ }
+
  useStationLoad(deps, projectId, { setProject, setPayload, setSelected, lastSavedRef, setNotice })
 
- return { project, setProject, payload, setPayload, selected, setSelected, notice, setNotice, fail, lastSavedRef }
+ return { project, setProject, payload, setPayload, selected, setSelected, notice, setNotice, fail, lastSavedRef, reload }
 }
 
 async function persistStation(deps: StationDeps, projectId: string, project: StationSnapshot, payload: StationPayload, callbacks: {
@@ -190,9 +187,10 @@ function renderPageEditor(React: ReactApi, web: WebProject, pageId: string, onCh
  )
 }
 
-function renderPageView(React: ReactApi, web: WebProject, selected: string, onSelect: Setter<string>, onChange: (next: WebProject) => void): unknown {
+const PAGE_TABS = ['结构', '设计', '页面', '素材', '预览', '交付'] as const
+
+function renderStructureTab(React: ReactApi, web: WebProject, selected: string, onSelect: Setter<string>, onChange: (next: WebProject) => void): unknown {
  const el = (tag: string, props?: Record<string, unknown> | null, ...children: unknown[]): unknown => React.createElement(tag, props ?? null, ...children)
- const active = web.pages.find(page => page.id === selected) ?? web.pages[0]
  const addPage = (): void => {
   const next = appendPage(web)
   onChange(next)
@@ -200,11 +198,91 @@ function renderPageView(React: ReactApi, web: WebProject, selected: string, onSe
  }
  return el('div', { className: 'dsd-station-split' },
   el('div', { className: 'dsd-station-list' },
-   ...web.pages.map(page => el('button', { type: 'button', key: page.id, className: `dsd-station-item${page.id === selected ? ' is-active' : ''}`, onClick: () => onSelect(page.id) },
-    page.id, ' · ', outlineTitle(web, page.id))),
+   ...web.outline.map(item => el('button', { type: 'button', key: item.pageId, className: `dsd-station-item${item.pageId === selected ? ' is-active' : ''}`, onClick: () => onSelect(item.pageId) },
+    item.pageId, ' · ', item.title, ' · ', item.sections.length, ' 节')),
    el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', onClick: addPage }, '加一页'),
   ),
-  renderPageEditor(React, web, active?.id ?? '', onChange),
+  el('div', { className: 'dsd-station-editor' },
+   el('p', { className: 'dsd-station-hint' }, '七步：brief → 结构 → 风格 → 生成 → 精修 → 预览 → 交付；brief 在首页或本页完成。'),
+   el('p', { className: 'dsd-station-hint' }, `目标：${web.brief.goal ?? '未填写'} · 受众：${web.brief.audience ?? '未填写'}`),
+  ),
+ )
+}
+
+function renderDesignTab(React: ReactApi, web: WebProject, onChange: (next: WebProject) => void): unknown {
+ const el = (tag: string, props?: Record<string, unknown> | null, ...children: unknown[]): unknown => React.createElement(tag, props ?? null, ...children)
+ const valueOf = (event: Record<string, unknown>): string => String((event.target as { value?: string } | undefined)?.value ?? '')
+ const setToken = (name: string, value: string): void => onChange({ ...web, style: { ...web.style, tokens: { ...web.style.tokens, [name]: value } } })
+ return el('div', { className: 'dsd-station-editor' },
+  el('div', { className: 'dsd-station-row' },
+   el('span', null, '风格'),
+   el('input', { className: 'dsd-station-title', value: web.style.directionId, 'aria-label': '风格方向',
+    onChange: (event: Record<string, unknown>) => onChange({ ...web, style: { ...web.style, directionId: valueOf(event) } }) }),
+  ),
+  ...Object.entries(web.style.tokens).map(([name, value]) => el('div', { className: 'dsd-station-row', key: name },
+   el('span', null, name),
+   el('input', { className: 'dsd-station-title', value, 'aria-label': `设计令牌 ${name}`, onChange: (event: Record<string, unknown>) => setToken(name, valueOf(event)) }),
+  )),
+ )
+}
+
+function renderAssetsTab(React: ReactApi, web: WebProject, onChange: (next: WebProject) => void): unknown {
+ const el = (tag: string, props?: Record<string, unknown> | null, ...children: unknown[]): unknown => React.createElement(tag, props ?? null, ...children)
+ const valueOf = (event: Record<string, unknown>): string => String((event.target as { value?: string } | undefined)?.value ?? '')
+ const addAsset = (): void => {
+  const id = `a${web.assets.length + 1}`
+  onChange({ ...web, assets: [...web.assets, { id, kind: 'image', path: '', alt: '', usedBy: [] }] })
+ }
+ return el('div', { className: 'dsd-station-editor' },
+  ...web.assets.map(asset => el('div', { className: 'dsd-station-row', key: asset.id },
+   el('span', null, `${asset.id} · ${asset.kind}`),
+   el('input', { className: 'dsd-station-title', value: asset.path, placeholder: '本地路径', 'aria-label': '素材路径',
+    onChange: (event: Record<string, unknown>) => onChange({ ...web, assets: web.assets.map(item => item.id === asset.id ? { ...item, path: valueOf(event) } : item) }) }),
+   el('input', { className: 'dsd-station-title', value: asset.alt ?? '', placeholder: 'alt 文本', 'aria-label': '素材 alt',
+    onChange: (event: Record<string, unknown>) => onChange({ ...web, assets: web.assets.map(item => item.id === asset.id ? { ...item, alt: valueOf(event) } : item) }) }),
+  )),
+  el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', onClick: addAsset }, '登记素材'),
+ )
+}
+
+function renderPreviewTab(React: ReactApi, web: WebProject, selected: string, onSelect: Setter<string>): unknown {
+ const el = (tag: string, props?: Record<string, unknown> | null, ...children: unknown[]): unknown => React.createElement(tag, props ?? null, ...children)
+ const [width, setWidth] = React.useState<number>(1024)
+ const active = web.pages.find(page => page.id === selected) ?? web.pages[0]
+ return el('div', { className: 'dsd-station-editor' },
+  el('div', { className: 'dsd-station-row' },
+   ...web.pages.map(page => el('button', { type: 'button', key: page.id, className: `dsd-btn dsd-btn-quiet${page.id === selected ? ' is-active' : ''}`, onClick: () => onSelect(page.id) }, page.id)),
+   ...[1440, 1024, 768, 390].map(value => el('button', { type: 'button', key: value, className: `dsd-btn dsd-btn-quiet${value === width ? ' is-active' : ''}`, onClick: () => setWidth(value) }, String(value))),
+  ),
+  el('iframe', { className: 'dsd-station-preview', title: '网页预览', sandbox: 'allow-scripts', width: `${width}px`, srcDoc: active?.html ?? '' }),
+ )
+}
+
+function renderDeliveryTab(React: ReactApi, web: WebProject): unknown {
+ const el = (tag: string, props?: Record<string, unknown> | null, ...children: unknown[]): unknown => React.createElement(tag, props ?? null, ...children)
+ const empty = web.pages.filter(page => page.status === 'empty').length
+ const missingAlt = web.assets.filter(asset => (asset.alt ?? '') === '').length
+ return el('div', { className: 'dsd-station-editor' },
+  el('p', { className: 'dsd-station-hint' }, `交付前置：空页面 ${empty}、缺 alt ${missingAlt}。`),
+  el('p', { className: 'dsd-station-hint' }, '输出 HTML / ZIP / PDF；无 LibreOffice 时 PDF 降级，HTML 与 ZIP 不受影响。'),
+ )
+}
+
+function renderPageView(React: ReactApi, web: WebProject, selected: string, onSelect: Setter<string>, onChange: (next: WebProject) => void): unknown {
+ const el = (tag: string, props?: Record<string, unknown> | null, ...children: unknown[]): unknown => React.createElement(tag, props ?? null, ...children)
+ const [tab, setTab] = React.useState<string>('结构')
+ const active = web.pages.find(page => page.id === selected) ?? web.pages[0]
+ const content = tab === '设计' ? renderDesignTab(React, web, onChange)
+  : tab === '素材' ? renderAssetsTab(React, web, onChange)
+   : tab === '预览' ? renderPreviewTab(React, web, selected, onSelect)
+    : tab === '交付' ? renderDeliveryTab(React, web)
+     : tab === '页面' ? renderPageEditor(React, web, active?.id ?? '', onChange)
+      : renderStructureTab(React, web, selected, onSelect, onChange)
+ return el('div', { className: 'dsd-station-editor' },
+  el('div', { className: 'dsd-station-row' },
+   ...PAGE_TABS.map(name => el('button', { type: 'button', key: name, className: `dsd-btn dsd-btn-quiet${name === tab ? ' is-active' : ''}`, onClick: () => setTab(name) }, name)),
+  ),
+  content,
  )
 }
 
@@ -236,17 +314,35 @@ function renderCardView(React: ReactApi, cards: CardSet, onChange: (next: CardSe
  )
 }
 
-function segmentRow(React: ReactApi, segment: TextDoc['segments'][number]): unknown {
+function segmentRow(
+ React: ReactApi,
+ segment: TextDoc['segments'][number],
+ onChoose: (side: 'before' | 'after') => void,
+): unknown {
  const el = (tag: string, props?: Record<string, unknown> | null, ...children: unknown[]): unknown => React.createElement(tag, props ?? null, ...children)
- return el('p', { className: `dsd-seg is-${segment.kind}`, key: segment.id },
-  segment.kind === 'add' ? '' : segment.before,
-  segment.kind === 'replace' ? el('span', { className: 'dsd-seg-arrow' }, ' → ') : null,
-  segment.kind === 'keep' ? '' : segment.after)
+ const primary = segment.kind === 'delete' ? 'before' : 'after'
+ const secondary = primary === 'after' ? 'before' : 'after'
+ return el('div', { className: `dsd-seg is-${segment.kind}`, key: segment.id },
+  el('p', null,
+   segment.kind === 'add' ? '' : segment.before,
+   segment.kind === 'replace' ? el('span', { className: 'dsd-seg-arrow' }, ' → ') : null,
+   segment.kind === 'keep' ? '' : segment.after),
+  segment.kind === 'keep' ? null : el('span', { className: 'dsd-seg-actions' },
+   el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', onClick: () => onChoose(primary) }, primary === 'after' ? '采用' : '删除'),
+   el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', onClick: () => onChoose(secondary) }, secondary === 'after' ? '采用' : '还原')),
+ )
 }
 
-function renderTextDiff(React: ReactApi, segments: TextDoc['segments']): unknown {
+function renderTextDiff(
+ React: ReactApi,
+ segments: TextDoc['segments'],
+ text: TextDoc,
+ onChange: (next: TextDoc) => void,
+): unknown {
  if (segments.length === 0) return null
- return React.createElement('div', { className: 'dsd-station-diff' }, ...segments.map(segment => segmentRow(React, segment)))
+ return React.createElement('div', { className: 'dsd-station-diff' },
+  ...segments.map(segment => segmentRow(React, segment, side => onChange(chooseSegment(text, segment, side))))
+ )
 }
 
 function renderTextView(React: ReactApi, text: TextDoc, onChange: (next: TextDoc) => void): unknown {
@@ -261,7 +357,7 @@ function renderTextView(React: ReactApi, text: TextDoc, onChange: (next: TextDoc
     onChange({ ...text, rewritten: value, segments: diffText(text.source, value) })
    } }),
   el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', onClick: () => onChange({ ...text, segments: diffText(text.source, text.rewritten) }) }, '重新对比'),
-  renderTextDiff(React, text.segments),
+  renderTextDiff(React, text.segments, text, onChange),
   el('p', { className: 'dsd-station-hint' }, `原文 ${text.source.length} / 20000 字 · 段落级 diff`),
  )
 }
@@ -271,13 +367,103 @@ function renderTextView(React: ReactApi, text: TextDoc, onChange: (next: TextDoc
  *
  * @param deps - React、状态仓、HTTP 客户端与工位类型。
  */
+function rollbackNotice(revision: number): string {
+ return `已撤销 · 回到 R${revision}`
+}
+
+/** S1/S4：网页工位的「改 → 生成 → 预览 → 采用 → 撤销」闭环。 */
+function usePageGenerate(deps: StationDeps, projectId: string, state: ReturnType<typeof useStationProject>, save: () => Promise<void>) {
+ const React = deps.React
+ const [title, setTitle] = React.useState<string>('')
+ const [goal, setGoal] = React.useState<string>('')
+ const [audience, setAudience] = React.useState<string>('')
+ const [styleId, setStyleId] = React.useState<string>('editorial')
+ const [busy, setBusy] = React.useState<boolean>(false)
+ const [degraded, setDegraded] = React.useState<string[]>([])
+ const [html, setHtml] = React.useState<string | null>(null)
+ const web = state.payload.kind === 'page' ? state.payload.web : null
+
+ const previewNow = async (): Promise<void> => {
+  if (projectId === '') return
+  const result = await deps.client.pagePreview(projectId)
+  setHtml(result.html)
+  setDegraded(result.degraded)
+  if (result.html === null) state.setNotice(result.reason ?? '还没有渲染结果，请先生成')
+ }
+
+ const generate = async (): Promise<void> => {
+  if (projectId === '') {
+   state.setNotice('先新建一个网页工位工程')
+   return
+  }
+  await runBusy(setBusy, state.fail, async () => {
+   const sections = web?.outline[0]?.sections ?? []
+   const result = await deps.client.generate(projectId, {
+    ...(title === '' ? {} : { title }),
+    ...(goal === '' ? {} : { goal }),
+    ...(audience === '' ? {} : { audience }),
+    sections,
+    styleId,
+   })
+   setDegraded(result.degraded)
+   state.setNotice(result.degraded.length === 0 ? `已生成 ${result.primary ?? 'page.html'} · R${result.revision}` : `已生成 HTML，降级：${result.degraded.join('、')}`)
+   await state.reload()
+   await previewNow()
+  })
+ }
+
+ const undoNow = async (): Promise<void> => {
+  if (state.project === null) return
+  await runBusy(setBusy, state.fail, async () => {
+   const result = await deps.client.undo(projectId, state.project?.meta.revision ?? 0)
+   await state.reload()
+   state.setNotice(rollbackNotice(result.revision))
+  })
+ }
+
+ return { title, setTitle, goal, setGoal, audience, setAudience, styleId, setStyleId, busy, degraded, html, previewNow, generate, adopt: save, undoNow }
+}
+
+function renderGeneratePanel(React: ReactApi, gen: ReturnType<typeof usePageGenerate>): unknown {
+ const el = (tag: string, props?: Record<string, unknown> | null, ...children: unknown[]): unknown => React.createElement(tag, props ?? null, ...children)
+ const valueOf = (event: Record<string, unknown>): string => String((event.target as { value?: string } | undefined)?.value ?? '')
+ const styles = [{ id: 'editorial', label: '编辑排版' }, { id: 'swiss', label: '瑞士网格' }, { id: 'soft', label: '柔光' }]
+ return el('section', { className: 'dsd-station-gen', 'aria-label': '生成' },
+  el('div', { className: 'dsd-station-row' },
+   el('input', { className: 'dsd-station-title', value: gen.title, placeholder: '页面标题', 'aria-label': '页面标题', onChange: (event: Record<string, unknown>) => gen.setTitle(valueOf(event)) }),
+   el('input', { className: 'dsd-station-title', value: gen.goal, placeholder: '一句话 brief：想让读者看完做什么', 'aria-label': 'brief', onChange: (event: Record<string, unknown>) => gen.setGoal(valueOf(event)) }),
+   el('input', { className: 'dsd-station-title', value: gen.audience, placeholder: '受众', 'aria-label': '受众', onChange: (event: Record<string, unknown>) => gen.setAudience(valueOf(event)) }),
+  ),
+  el('div', { className: 'dsd-station-row' },
+   ...styles.map(item => el('button', {
+    key: item.id,
+    type: 'button',
+    className: `dsd-btn dsd-btn-quiet${gen.styleId === item.id ? ' is-active' : ''}`,
+    onClick: () => gen.setStyleId(item.id),
+   }, item.label)),
+  ),
+  el('div', { className: 'dsd-station-row' },
+   el('button', { type: 'button', className: 'dsd-btn dsd-btn-primary', disabled: gen.busy, onClick: () => void gen.generate() }, gen.busy ? '生成中…' : '生成'),
+   el('button', { type: 'button', className: 'dsd-btn', disabled: gen.busy, onClick: () => void gen.previewNow() }, '预览'),
+   el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', disabled: gen.busy, onClick: () => void gen.adopt() }, '采用（保存）'),
+   el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', disabled: gen.busy, onClick: () => void gen.undoNow() }, '撤销'),
+  ),
+  gen.degraded.length === 0 ? null : el('p', { className: 'dsd-state is-degraded', role: 'status' }, `降级：${gen.degraded.join(' · ')}`),
+  gen.html === null ? null : el('iframe', { className: 'dsd-station-preview', title: '生成结果预览', sandbox: '', srcDoc: gen.html }),
+ )
+}
+
 function stationTitle(kind: StationDeps['kind']): string {
  if (kind === 'page') return '网页'
  return kind === 'card' ? '图文卡片' : '文字'
 }
 
-function stationBody(deps: StationDeps, state: ReturnType<typeof useStationProject>): unknown {
- if (state.payload.kind === 'page') return renderPageView(deps.React, state.payload.web, state.selected, state.setSelected, web => state.setPayload({ kind: 'page', web }))
+function stationBody(deps: StationDeps, state: ReturnType<typeof useStationProject>, gen: ReturnType<typeof usePageGenerate> | null): unknown {
+ if (state.payload.kind === 'page') {
+  const view = renderPageView(deps.React, state.payload.web, state.selected, state.setSelected, web => state.setPayload({ kind: 'page', web }))
+  if (gen === null) return view
+  return deps.React.createElement('div', null, renderGeneratePanel(deps.React, gen), view)
+ }
  if (state.payload.kind === 'card') return renderCardView(deps.React, state.payload.cards, cards => state.setPayload({ kind: 'card', cards }))
  return renderTextView(deps.React, state.payload.text, text => state.setPayload({ kind: 'text', text }))
 }
@@ -319,13 +505,14 @@ function renderStation(context: {
  check: ReturnType<typeof useStationCheck>
  exporter: ReturnType<typeof useStationExport>
  work: ReturnType<typeof useSaveAsWork>
+ gen: ReturnType<typeof usePageGenerate> | null
 }): unknown {
- const { deps, state, saver, check, exporter, work } = context
+ const { deps, state, saver, check, exporter, work, gen } = context
  const el = (tag: string, props?: Record<string, unknown> | null, ...children: unknown[]): unknown => deps.React.createElement(tag, props ?? null, ...children)
- const busy = saver.busy || check.checkBusy || exporter.exportBusy
+ const busy = saver.busy || check.checkBusy || exporter.exportBusy || (gen?.busy ?? false)
  return el('div', { className: 'dsd-station', 'data-kind': deps.kind },
   stationBar({ deps, state, busy, onCheck: () => void check.runCheck(), onExport: () => void exporter.runExport(), onSave: () => void work.saveAsWork(), el }),
-  stationBody(deps, state),
+  stationBody(deps, state, gen),
   el('p', { className: 'dsd-station-hint' }, stationHint(deps.kind)),
  )
 }
@@ -344,6 +531,7 @@ export function createStationWorkbench(deps: StationDeps): unknown {
   const check = useStationCheck(deps, projectId, state)
   const exporter = useStationExport(deps, projectId, state, saver.save)
   const work = useSaveAsWork(deps, state, saver.busy, saver.setBusy)
-  return renderStation({ deps, state, saver, check, exporter, work })
+  const gen = usePageGenerate(deps, projectId, state, saver.save)
+  return renderStation({ deps, state, saver, check, exporter, work, gen: deps.kind === 'page' ? gen : null })
  }
 }

@@ -25,6 +25,17 @@ export function registerChatRoutes(app: Hono, service: ChatService, dataDir: str
   app.post(`${BASE}/stream`, context => registerChatStream(context, service))
   app.all(`${BASE}/stream`, () => methodNotAllowed('POST'))
 
+  app.post(`${BASE}/cancel`, async context => {
+    const body = await readJsonBody(context.req.raw).catch(() => null)
+    const threadId = typeof (body as { threadId?: unknown } | null)?.threadId === 'string' ? String((body as { threadId: string }).threadId) : ''
+    return jsonOk({ canceled: service.cancel(threadId) })
+  })
+  app.all(`${BASE}/cancel`, () => methodNotAllowed('POST'))
+
+  // 模型助手页读这一条：预设 id + 恰好四类工具 + 当前模型。
+  app.get(`${API_PREFIX}/agent/info`, async () => jsonOk(service.agentInfo()))
+  app.all(`${API_PREFIX}/agent/info`, () => methodNotAllowed('GET, HEAD'))
+
   app.get(`${BASE}/history`, async context => {
     const threadId = context.req.query('threadId') ?? ''
     return jsonOk(await service.history(threadId, context.req.query('limit')))

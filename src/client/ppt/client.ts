@@ -17,8 +17,34 @@ function postBody(value: unknown): Record<string, unknown> {
 import { callJson, WorkbenchError } from '../http.js'
 
 export { WorkbenchError }
+
+/** 运行时样式目录（S3）：主题 / 蓝图 / 范本由引擎给。 */
+export interface StyleOption { id: string; name: string; note?: string }
+export interface StyleCatalogView {
+ available: boolean
+ themes: StyleOption[]
+ blueprints: StyleOption[]
+ templates: StyleOption[]
+ reason: string | null
+}
+
+/** 异步导出任务（S5）。 */
+export interface ExportJobView {
+ id: string
+ projectId: string
+ state: 'queued' | 'running' | 'done' | 'failed' | 'canceled'
+ enqueuedAt: number
+ startedAt: number | null
+ endedAt: number | null
+ result: unknown
+ error: string | null
+}
+
 /** 工位客户端。 */
 export function createPptClient(deps: { fetchImpl: FetchLike }) {
+ const create = (title: string): Promise<WorkbenchProject> =>
+  callJson<WorkbenchProject>(deps.fetchImpl, `${API}/projects`, postBody({ kind: 'ppt', title }))
+
  const load = (id: string): Promise<WorkbenchProject> =>
   callJson<WorkbenchProject>(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}`, { cache: 'no-store' })
 
@@ -36,6 +62,10 @@ export function createPptClient(deps: { fetchImpl: FetchLike }) {
   callJson<{ items: FrameCandidate[] }>(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/frames`, postBody({ slideId }))
    .then(result => result.items)
 
+ /** 统一 op 事务：改主题/版式/密度都走这里，保证撤销可用。 */
+ const applyOps = (id: string, baseRevision: number, ops: Array<Record<string, unknown>>): Promise<{ revision: number; affected: string[] }> =>
+  callJson<{ revision: number; affected: string[] }>(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/ops`, postBody({ baseRevision, ops }))
+
  const adopt = (id: string, frameId: string, baseRevision: number): Promise<{ revision: number }> =>
   callJson<{ revision: number }>(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/frames/${encodeURIComponent(frameId)}/adopt`, postBody({ baseRevision }))
 
@@ -47,13 +77,30 @@ export function createPptClient(deps: { fetchImpl: FetchLike }) {
 
  const engine = (): Promise<EngineStatusView> => callJson<EngineStatusView>(deps.fetchImpl, `${API}/engine`, { cache: 'no-store' })
 
+ /** S3：读引擎样式目录；不可用时后端返回 available:false，不抛 404。 */
+ const styles = (): Promise<StyleCatalogView> => callJson<StyleCatalogView>(deps.fetchImpl, `${API}/engine/styles`, { cache: 'no-store' })
+
  const preview = async (id: string): Promise<string> => {
   const response = await deps.fetchImpl(`${API}/projects/${encodeURIComponent(id)}/preview`, { cache: 'no-store' })
   if (!response.ok || response.text === undefined) throw new WorkbenchError('PREVIEW_MISSING', '还没有可预览的导出，请先导出')
   return response.text()
  }
 
- return { load, saveSlide, frames, adopt, undo, exportDeck, engine, preview }
+ /** S5：旧稿打开（pptx → 工程）。 */
+ const importPptx = (path: string, title?: string): Promise<{ meta: { id: string; title: string } }> =>
+  callJson<{ meta: { id: string; title: string } }>(deps.fetchImpl, `${API}/projects/import`, postBody({ path, ...(title === undefined ? {} : { title }) }))
+
+ /** S5：异步导出队列。 */
+ const enqueueExport = (id: string): Promise<ExportJobView> =>
+  callJson<ExportJobView>(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/export/jobs`, { method: 'POST' })
+
+ const exportJob = (id: string, jobId: string): Promise<ExportJobView> =>
+  callJson<ExportJobView>(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/export/jobs/${encodeURIComponent(jobId)}`, { cache: 'no-store' })
+
+ const cancelJob = (id: string, jobId: string): Promise<{ canceled: boolean }> =>
+  callJson<{ canceled: boolean }>(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/export/jobs/${encodeURIComponent(jobId)}`, { method: 'DELETE' })
+
+ return { create, load, saveSlide, applyOps, frames, adopt, undo, exportDeck, engine, styles, preview, importPptx, enqueueExport, exportJob, cancelJob }
 }
 
 export type PptClient = ReturnType<typeof createPptClient>

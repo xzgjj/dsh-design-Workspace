@@ -30,6 +30,33 @@ export function registerPptRoutes(app: Hono, service: PptService): void {
  app.get(`${API_PREFIX}/engine`, async () => jsonOk(await service.engineStatus()))
  app.all(`${API_PREFIX}/engine`, () => methodNotAllowed('GET, HEAD'))
 
+ // S3：运行时读引擎样式能力（主题/蓝图/范本），不复制数据。
+ app.get(`${API_PREFIX}/engine/styles`, async () => jsonOk(await service.styles()))
+ app.all(`${API_PREFIX}/engine/styles`, () => methodNotAllowed('GET, HEAD'))
+
+ // S5：旧稿打开（pptx → 可编辑工程）。
+ app.post(`${BASE}/import`, async context => {
+  const body = await readJsonBody(context.req.raw).catch(() => null)
+  if (!isRecord(body) || typeof body.path !== 'string') throw new DesDesignError('BAD_REQUEST', '需要给出 path')
+  const project = await service.importPptx({ path: body.path, ...(typeof body.title === 'string' ? { title: body.title } : {}) })
+  return jsonOk({ meta: project.meta }, 201)
+ })
+ app.all(`${BASE}/import`, () => methodNotAllowed('POST'))
+
+ // S5：异步导出队列。旧同步接口保留（单页快速导出仍走它）。
+ app.post(`${BASE}/:id/export/jobs`, async context => jsonOk(service.enqueueExport(context.req.param('id')), 202))
+ app.all(`${BASE}/:id/export/jobs`, () => methodNotAllowed('POST'))
+
+ app.get(`${BASE}/:id/export/jobs/:jobId`, async context => {
+  const job = service.exportJob(context.req.param('id'), context.req.param('jobId'))
+  if (job === null) throw new DesDesignError('NOT_FOUND', '导出任务不存在或不属于该工程')
+  return jsonOk(job)
+ })
+
+ app.delete(`${BASE}/:id/export/jobs/:jobId`, async context =>
+  jsonOk({ canceled: service.cancelExport(context.req.param('id'), context.req.param('jobId')) }))
+ app.all(`${BASE}/:id/export/jobs/:jobId`, () => methodNotAllowed('GET, HEAD, DELETE'))
+
  app.post(`${BASE}/:id/export`, async context => jsonOk(await service.exportDeck(context.req.param('id'), context.req.raw.signal), 201))
  app.all(`${BASE}/:id/export`, () => methodNotAllowed('POST'))
 

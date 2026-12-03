@@ -10,8 +10,10 @@ import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Deck, Project, ProjectMeta, Slide } from '../../shared/contract.js'
 import { DesDesignError } from '../errors.js'
-import { applyProjectOps, projectDirectory, readProject } from '../repository/project-repo.js'
+import { applyProjectOps, createProject, projectDirectory, readProject } from '../repository/project-repo.js'
 import type { EngineAdapter } from '../adapters/engine.js'
+import type { StyleCatalog } from '../adapters/contract.js'
+import { createExportQueue, type ExportJobView } from '../jobs/export-queue.js'
 
 const FRAME_TTL_MS = 24 * 60 * 60 * 1000
 const FRAME_LIMIT = 4
@@ -77,11 +79,64 @@ function basename(path: string): string {
 
 /** PPT 工位服务；引擎不可用时只降级，不影响作品库。 */
 export class PptService {
+ private readonly queue = createExportQueue((id, signal) => this.exportDeck(id, signal), 1)
+ /** 预览 HTML 缓存：键 `id:revision`，版本一变自然失效（旧键保留一轮，容量有上限）。 */
+ private readonly previewCache = new Map<string, string>()
+
  constructor(private readonly dataDir: string, private readonly engine: EngineAdapter) {}
 
  /** 引擎探测结果；UI 用它决定导出按钮是否可用。 */
  async engineStatus(): Promise<unknown> {
   return this.engine.probe()
+ }
+
+ /** 运行时样式目录：主题 / 蓝图 / 范本由引擎给，界面按能力渲染。 */
+ async styles(): Promise<StyleCatalog> {
+  return this.engine.styles()
+ }
+
+ /**
+  * 旧稿打开：pptx 交给引擎导入，成功则建一个演示文稿工程。
+  *
+  * @param input - pptx 绝对路径与可选标题。
+  */
+ async importPptx(input: { path: string; title?: string }): Promise<Project> {
+  if (input.path.trim() === '') throw new DesDesignError('BAD_REQUEST', '必须给出 pptx 路径')
+  const outputDir = join(this.dataDir, 'imports', `imp-${Date.now()}`)
+  await mkdir(outputDir, { recursive: true })
+  let raw: Record<string, unknown>
+  try {
+   raw = await this.engine.importDeck({ pptxPath: input.path, outputDir })
+  } catch (error) {
+   throw new DesDesignError('OP_UNSUPPORTED', `旧稿导入失败：${error instanceof Error ? error.message : String(error)}`)
+  }
+  const deck = (raw.deck ?? raw) as Partial<Deck>
+  if (!Array.isArray(deck.slides) || deck.slides.length === 0) {
+   throw new DesDesignError('OP_UNSUPPORTED', '引擎返回的不是可编辑稿件（缺 slides）')
+  }
+  return createProject({
+   dataDir: this.dataDir,
+   kind: 'ppt',
+   title: input.title ?? (typeof deck.title === 'string' ? deck.title : '导入的演示文稿'),
+   source: 'import',
+   deck: deck as Deck,
+  })
+ }
+
+ /** 排队导出；返回任务视图（queued 或 running）。 */
+ enqueueExport(id: string): ExportJobView {
+  return this.queue.enqueue(id)
+ }
+
+ /** 查任务：不属于该工程时返回 null，避免跨工程偷看。 */
+ exportJob(id: string, jobId: string): ExportJobView | null {
+  const job = this.queue.get(jobId)
+  return job !== null && job.projectId === id ? job : null
+ }
+
+ cancelExport(id: string, jobId: string): boolean {
+  const job = this.queue.get(jobId)
+  return job !== null && job.projectId === id ? this.queue.cancel(jobId) : false
  }
 
  /**
@@ -126,11 +181,18 @@ export class PptService {
   */
  async previewHtml(id: string): Promise<string | null> {
   const project = (await readProject(this.dataDir, id, 'meta')) as { meta: ProjectMeta }
+  const key = `${id}:${project.meta.revision}`
+  const cached = this.previewCache.get(key)
+  if (cached !== undefined) return cached
   const pointer = join(projectDirectory(this.dataDir, id), 'exports', 'last.json')
   try {
    const record = JSON.parse(await readFile(pointer, 'utf8')) as { revision?: number; html?: string }
    if (record.revision !== project.meta.revision || typeof record.html !== 'string') return null
-   return await readFile(record.html, 'utf8')
+   const html = await readFile(record.html, 'utf8')
+   this.previewCache.set(key, html)
+   // 只留最近 24 份，防止长时间使用把内存顶上去。
+   if (this.previewCache.size > 24) this.previewCache.delete(this.previewCache.keys().next().value as string)
+   return html
   } catch {
    return null
   }

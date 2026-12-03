@@ -14,6 +14,7 @@
 | `src/client` | unit | node | `tests/unit/client-panel.test.mjs` | fast, fake-ctx |
 | `src/client` | unit | node | `tests/unit/client-heartbeat.test.mjs` | fast, fake-ctx |
 | `src/client` | unit | node | `tests/unit/theme.test.mjs` | fast, isolated |
+| `src/client` | unit | node | `tests/unit/client-place-pill.test.mjs` | fast, isolated |
 | `src/shared` | unit | node | `tests/unit/motion.test.mjs` | fast, isolated |
 | `src/host` | unit | node | `tests/unit/thread-store.test.mjs` | fast, tmpdir |
 | `src/host` | unit | node | `tests/unit/model-chat.test.mjs` | fast, fake-ctx |
@@ -30,8 +31,19 @@
 | `src/host` | unit | node | `tests/unit/engine-adapter.test.mjs` | fast, tmpdir |
 | `src/host` | integration | node | `tests/integration/ppt-api.test.mjs` | fast, fake-ctx |
 | `src/shared` | unit | node | `tests/unit/station-payload.test.mjs` | fast, isolated |
+| `src/shared` | unit | node | `tests/unit/station-diff.test.mjs` | fast, isolated |
 | `src/host` | integration | node | `tests/integration/stations-api.test.mjs` | fast, fake-ctx |
 | `src/cli` | integration | node | `tests/integration/cli.test.mjs` | slow, fake-ctx |
 | `locale` | unit | node | `tests/unit/locale-keys.test.mjs` | fast, isolated |
 | `src/host` | unit | node | `tests/unit/recovery.test.mjs` | fast, tmpdir |
+| `src/host` | unit | node | `tests/unit/agent-preset.test.mjs` | fast, isolated |
+| `src/shared` | unit | node | `tests/unit/deck-plan.test.mjs` | fast, isolated |
+| `src/shared` | unit | node | `tests/unit/web-page.test.mjs` | fast, isolated |
+| `src/host` | unit | node | `tests/unit/web-engine.test.mjs` | fast, tmpdir |
+| `src/host` | unit | node | `tests/unit/style-catalog.test.mjs` | fast, isolated |
+| `src/host` | unit | node | `tests/unit/export-queue.test.mjs` | fast, isolated |
+| `src/host` | integration | node | `tests/integration/agent-chat.test.mjs` | fast, fake-ctx |
 
+
+| `src/host` | integration | node | `tests/integration/engine-routes.test.mjs` | fast, tmpdir |
+| `src/client` | unit | node | `tests/unit/client-panel.test.mjs` | fast, DOM stub |

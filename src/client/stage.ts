@@ -1,14 +1,22 @@
 /**
- * 工位页（演示文稿 / 网页 / 图文卡片 / 文字）：顶部标签切换说明面板。
+ * 工位页（演示文稿 / 网页 / 图文卡片 / 文字）。
  *
- * P0/P1 只交付入口与版式：画布区明确标注"即将开放"，不伪造模板或生成结果。
+ * 开始页结构固定为：标题 → 对话框 → 新建 / 打开 → 示例与最近作品。
+ * 三个工位共用同一个 `NewProjectDialog`（同一壳、字段按 kind 切换），
+ * 打开走作品库抽屉（复用 `/projects` 列表），不另写页面。
  */
 
 import { findPage, type PageId } from './nav.js'
+import { emptyPayload } from '../shared/station-payload.js'
 import { createPptWorkbench } from './ppt/view.js'
 import type { PptClient } from './ppt/client.js'
 import { createStationWorkbench } from './station/view.js'
 import type { StationClient } from './station/client.js'
+import { readPrefs } from './design-prefs.js'
+import { createNewProjectDialog, type NewProjectRequest } from './new-project.js'
+import { createWorksDrawer } from './works-drawer.js'
+import { screenState } from './states.js'
+import type { ChatClient } from './chat/controller.js'
 import type { PanelStore } from './store.js'
 import type { ReactApi } from './types.js'
 import type { Translate } from './types.js'
@@ -19,22 +27,177 @@ export interface StageDeps {
  store: PanelStore
  ppt: PptClient
  station: StationClient
+ chat: ChatClient
 }
 
 function el(deps: StageDeps, tag: string, props?: Record<string, unknown> | null, ...children: unknown[]): unknown {
  return deps.React.createElement(tag, props ?? null, ...children)
 }
 
-function renderVisual(deps: StageDeps, page: PageId): unknown {
- const badge = el(deps, 'span', { className: 'dsd-badge-solid' }, deps.t('stage.badge'))
- const frame = el(deps, 'div', { className: 'dsd-stage-frame' }, el(deps, 'div', { className: 'dsd-stage-bar' }), el(deps, 'div', { className: 'dsd-stage-lines' }))
- return el(deps, 'div', { className: 'dsd-stage-visual', 'data-page': page }, frame, badge)
+const STATION_TITLE: Record<string, string> = { ppt: '演示文稿', page: '网页', card: '图文卡片', text: '文字工坊' }
+
+const EXAMPLES: Record<string, string[]> = {
+ ppt: ['把上周的评审结论整理成 8 页复盘', '给新品做一份 12 页发布方案', '把这份季报拆成高管汇报版'],
+ page: ['做一页新品落地页，瑞士网格风格', '把这段介绍做成可截图的长图', '给活动做一页报名页'],
+ card: ['把这篇长文拆成 6 张卡片', '给课程做一组知识点卡片', '把数据结论做成 3 张对比卡'],
+ text: ['把这段口语稿改成书面表达', '把这段话压到 300 字以内', '把公告改成更亲和的语气'],
+}
+
+/** 把新项目请求落成载荷：网页记录 brief 与分节，卡片取第一张，文字放原文。 */
+function payloadOf(request: NewProjectRequest) {
+ const base = emptyPayload(request.kind === 'text' ? 'text' : request.kind === 'ppt' ? 'page' : request.kind, request.title)
+ if (base.kind === 'page') {
+  return {
+   ...base,
+   web: {
+    ...base.web,
+    brief: { title: request.title, goal: request.brief === '' ? undefined : request.brief },
+    outline: [{ pageId: 'p1', title: request.title, path: 'index.html', sections: request.outline }],
+    style: { ...base.web.style, directionId: request.styleId },
+   },
+  }
+ }
+ if (base.kind === 'card') {
+  return {
+   ...base,
+   cards: {
+    ...base.cards,
+    aspect: (request.aspect === '1:1' || request.aspect === '21:9' ? request.aspect : '3:4') as '3:4' | '1:1' | '21:9',
+    cards: [{ id: 'c1', title: request.title, body: request.brief.slice(0, 120), status: 'draft' as const }],
+   },
+  }
+ }
+ return { kind: 'text' as const, text: { source: request.brief === '' ? request.outline.join('\n') : request.brief, rewritten: '', segments: [] } }
+}
+
+/** 建工程：PPT 走 deck 创建，其余三工位走载荷创建。 */
+async function createFrom(deps: StageDeps, request: NewProjectRequest): Promise<string> {
+ if (request.kind === 'ppt') {
+  if (request.source !== 'blueprint' && request.file !== null) {
+   const imported = await deps.ppt.importPptx(request.file, request.title)
+   return imported.meta.id
+  }
+  const project = await deps.ppt.create(request.title)
+  const slide = project.deck.slides[0]
+  if (slide !== undefined && request.outline.length > 0) {
+   const [head, ...rest] = request.outline
+   const next = { ...slide, title: head ?? request.title, items: rest.map(text => ({ text })) }
+   await deps.ppt.saveSlide({ id: project.meta.id, revision: project.meta.revision, slide: next, title: head ?? request.title })
+  }
+  return project.meta.id
+ }
+ const payload = payloadOf(request) as Parameters<StationClient['create']>[2]
+ const created = await deps.station.create(request.kind as 'page' | 'card' | 'text', request.title, payload)
+ return created.meta.id
+}
+
+/** 开始页：标题 → 对话框 → 新建/打开 → 示例与最近作品。 */
+function renderStart(deps: StageDeps, page: PageId): unknown {
+ const [busy, setBusy] = deps.React.useState(false)
+ const [error, setError] = deps.React.useState('')
+ const [draft, setDraft] = deps.React.useState('')
+ const snapshot = deps.store.get()
+ const prefs = readPrefs()
+ const title = STATION_TITLE[page] ?? '未命名作品'
+ const kind = page === 'text' || page === 'card' || page === 'page' ? page : 'ppt'
+ const recent = snapshot.works.filter(work => work.kind === kind).slice(0, 4)
+ const recentState = screenState({ loading: snapshot.worksLoading, hasData: recent.length > 0, error: null })
+
+ const send = (): void => {
+  const text = draft.trim()
+  if (text === '') return
+  deps.store.setDraft(text)
+  deps.store.setPage('home')
+  setDraft('')
+  void deps.chat.send()
+ }
+
+ const openDialog = (): void => deps.store.setNewOpen(true)
+ const onCreate = (request: NewProjectRequest): void => {
+  setBusy(true)
+  setError('')
+  void createFrom(deps, request)
+   .then(id => {
+    deps.store.setSelectedProject(id)
+    void deps.store.loadWorks()
+    deps.store.setNewOpen(false)
+   })
+   .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)))
+   .finally(() => setBusy(false))
+ }
+
+ const Dialog = createNewProjectDialog({ React: deps.React, t: deps.t, kind, prefs, onCreate, onClose: () => deps.store.setNewOpen(false) })
+ const Drawer = createWorksDrawer({ React: deps.React, t: deps.t, store: deps.store })
+
+ return el(deps, 'div', { className: 'dsd-page dsd-page-start' },
+  el(deps, 'header', { className: 'dsd-start-head' },
+   el(deps, 'h1', { 'data-dsd-heading': '', tabIndex: -1 }, deps.t(findPage(page).labelKey)),
+   el(deps, 'p', { className: 'dsd-start-lede' }, deps.t(`start.lede.${kind}`)),
+  ),
+  el(deps, 'div', { className: 'dsd-start-composer' },
+   el(deps, 'textarea', {
+    className: 'dsd-composer-input',
+    rows: 3,
+    value: draft,
+    placeholder: deps.t('start.placeholder'),
+    'aria-label': deps.t('start.placeholder'),
+    onChange: (event: Record<string, unknown>) => setDraft(String((event.target as { value?: string } | undefined)?.value ?? '')),
+    onKeyDown: (event: Record<string, unknown>) => {
+     if (event.key === 'Enter' && event.shiftKey !== true) {
+      (event as { preventDefault?: () => void }).preventDefault?.()
+      send()
+     }
+    },
+   }),
+   el(deps, 'div', { className: 'dsd-composer-actions' },
+    el(deps, 'span', { className: 'dsd-composer-hint' }, deps.t('start.composer.hint')),
+    el(deps, 'button', { type: 'button', className: 'dsd-btn dsd-btn-primary', onClick: send, disabled: draft.trim() === '' }, deps.t('start.send')),
+   ),
+  ),
+  el(deps, 'div', { className: 'dsd-start-actions' },
+   el(deps, 'button', { type: 'button', className: 'dsd-btn dsd-btn-primary', onClick: openDialog, disabled: busy }, busy ? deps.t('start.creating') : deps.t('start.new')),
+   el(deps, 'button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', onClick: () => deps.store.setWorksOpen(true) }, deps.t('start.open')),
+  ),
+  error === '' ? null : el(deps, 'p', { className: 'dsd-error', role: 'alert' }, error),
+  el(deps, 'section', { className: 'dsd-start-examples' },
+   el(deps, 'h2', null, deps.t('start.examples.title')),
+   el(deps, 'div', { className: 'dsd-chips' },
+    ...(EXAMPLES[kind] ?? []).map((example, index) => el(deps, 'button', {
+     key: `example-${index}`,
+     type: 'button',
+     className: 'dsd-chip-btn',
+     onClick: () => { setDraft(example); deps.store.setDraft(example); deps.store.setPage('home'); void deps.chat.send() },
+    }, example)),
+   ),
+  ),
+  el(deps, 'section', { className: 'dsd-start-recent' },
+   el(deps, 'h2', null, deps.t('start.recent.title')),
+   recentState === 'loading'
+    ? el(deps, 'p', { className: 'dsd-muted' }, deps.t('state.loading.title'))
+    : recentState === 'empty'
+     ? el(deps, 'p', { className: 'dsd-muted' }, deps.t('start.recent.empty'))
+     : el(deps, 'div', { className: 'dsd-recent-grid' },
+         ...recent.map(work => el(deps, 'button', {
+          key: work.id,
+          type: 'button',
+          className: 'dsd-recent-card',
+          onClick: () => { deps.store.setSelectedProject(work.id); deps.store.setPage(page) },
+         },
+         el(deps, 'span', { className: 'dsd-recent-kind' }, deps.t(`kind.${work.kind}`)),
+         el(deps, 'span', { className: 'dsd-recent-title' }, work.title),
+         el(deps, 'time', { className: 'dsd-recent-time' }, new Date(work.updatedAt).toLocaleDateString()),
+         )),
+       ),
+  ),
+  snapshot.newOpen ? deps.React.createElement(Dialog, null) : null,
+  deps.React.createElement(Drawer, null),
+ )
 }
 
 /**
  * 创建工位页组件。
  *
- * @param deps - React、翻译与状态仓。
+ * @param deps - React、翻译、状态仓与 HTTP 客户端。
  */
 export function createStage(deps: StageDeps): unknown {
  const Ppt = createPptWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.ppt })
@@ -50,17 +213,16 @@ export function createStage(deps: StageDeps): unknown {
   if (page.id === 'card' && snapshot.selectedProject !== null) return deps.React.createElement(Card, null)
   if (page.id === 'text') return deps.React.createElement(Text, null)
   const tab = snapshot.tab[page.id]
+  if (snapshot.selectedProject === null && (tab === undefined || tab === 'start')) return renderStart(deps, page.id)
   const tabDef = page.tabs.find(item => item.id === tab) ?? page.tabs[0]
   const head = el(
    deps,
    'div',
    { className: 'dsd-page-head' },
    el(deps, 'h1', { 'data-dsd-heading': '', tabIndex: -1 }, deps.t(page.labelKey)),
-   el(deps, 'span', { className: 'dsd-badge-inline' }, deps.t('stage.badge')),
   )
   const body = el(deps, 'p', { className: 'dsd-stage-body' }, deps.t(`stage.body.${tabDef?.id ?? 'start'}`))
   const note = el(deps, 'p', { className: 'dsd-stage-note' }, deps.t('stage.note'))
-  return el(deps, 'div', { className: 'dsd-page dsd-page-stage' }, head, renderVisual(deps, page.id), body, note)
+  return el(deps, 'div', { className: 'dsd-page dsd-page-stage' }, head, body, note)
  }
 }
-

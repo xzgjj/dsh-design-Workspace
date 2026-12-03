@@ -5,11 +5,13 @@
  * 都以 `available:false` 明确降级，而不是 500。
  */
 
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { CardSet, Project, StationPayload, TextDoc, WebProject } from '../../shared/contract.js'
 import { DesDesignError } from '../errors.js'
-import { projectDirectory, readProject } from '../repository/project-repo.js'
+import { addLibraryItem } from '../repository/library-repo.js'
+import { projectDirectory, readProject, replaceProjectPayload } from '../repository/project-repo.js'
+import type { EngineAdapter } from '../adapters/contract.js'
 
 /** 检查项：错误阻断导出，警告提示可继续。 */
 export interface CheckIssue {
@@ -92,13 +94,85 @@ function markdownOf(text: TextDoc): string {
 
 /** 三工位服务。 */
 export class StationService {
- constructor(private readonly dataDir: string) {}
+ /** 最近一次生成留下的降级原因；预览要如实展示，不能只回一份"干净"的 HTML。 */
+ private readonly degradedById = new Map<string, string[]>()
+
+ constructor(private readonly dataDir: string, private readonly pageEngine?: EngineAdapter) {}
 
  private async load(id: string): Promise<Project> {
-  const project = (await readProject(this.dataDir, id, 'full')) as Project
+  let project: Project
+  try {
+   project = (await readProject(this.dataDir, id, 'full')) as Project
+  } catch (error) {
+   // 仓储抛 `PROJECT_NOT_FOUND:<id>` 字符串错误；翻成对外错误码，别把内部 id 漏进响应。
+   const message = error instanceof Error ? error.message : String(error)
+   if (message.startsWith('PROJECT_NOT_FOUND')) throw new DesDesignError('PROJECT_NOT_FOUND', '工程不存在或已删除')
+   throw error
+  }
   if (project.meta.kind === 'ppt') throw new DesDesignError('OP_UNSUPPORTED', '演示文稿请走 PPT 工位')
   if (project.payload === undefined) throw new DesDesignError('BAD_REQUEST', '该工程还没有工位载荷')
   return project
+ }
+
+ /**
+  * 网页真渲染（S1）：把 brief 交给网页引擎落成单页 HTML，回写首屏并升版本。
+  *
+  * 引擎缺失时不抛 500：返回 `degraded` 让界面显示"未接通"，载荷保持原样。
+  *
+  * @param id - 工程 id。
+  * @param brief - 可选的本次 brief 覆盖（标题/目标/受众/分节）。
+  */
+ async generatePage(id: string, brief?: { title?: string; goal?: string; audience?: string; sections?: string[]; styleId?: string }): Promise<unknown> {
+  const project = await this.load(id)
+  const payload = project.payload as StationPayload
+  if (payload.kind !== 'page') throw new DesDesignError('OP_UNSUPPORTED', '只有网页工位支持真渲染')
+  if (this.pageEngine === undefined) {
+   return { ok: false, revision: project.meta.revision, degraded: ['page-engine-missing'], reason: '网页引擎未注入' }
+  }
+  const root = projectDirectory(this.dataDir, id)
+  const outputDir = join(root, 'exports')
+  const first = payload.web
+  const firstPage = first.pages[0]
+  const sections = brief?.sections ?? first.outline[0]?.sections ?? []
+  const result = await this.pageEngine.generate({
+   projectId: id,
+   outputDir,
+   brief: {
+    title: brief?.title ?? first.brief.title,
+    goal: brief?.goal ?? first.brief.goal,
+    audience: brief?.audience ?? first.brief.audience,
+    sections: sections.length > 0 ? sections : ['目标与背景', '方案要点', '下一步'],
+    styleId: brief?.styleId ?? first.style.directionId,
+   },
+  })
+  this.degradedById.set(id, result.degraded)
+  if (result.ok && firstPage !== undefined) {
+   const html = result.primary === null ? firstPage.html : await readFile(result.primary, 'utf8')
+   const next: StationPayload = {
+    ...payload,
+    web: {
+     ...first,
+     pages: first.pages.map((page, index) => (index === 0 ? { ...page, html, status: 'ready' as const } : page)),
+    },
+   }
+   const saved = await replaceProjectPayload(this.dataDir, id, project.meta.revision, next)
+   return {
+    ok: result.ok,
+    revision: saved.revision,
+    files: result.files,
+    primary: result.primary,
+    degraded: result.degraded,
+   }
+  }
+  return { ok: result.ok, revision: project.meta.revision, files: result.files, primary: result.primary, degraded: result.degraded }
+ }
+
+ /** 网页预览：直接读渲染出的 HTML；没生成过就 `available:false`。 */
+ async pagePreview(id: string): Promise<unknown> {
+  const project = await this.load(id)
+  if (this.pageEngine === undefined) return { available: false, html: null, degraded: ['page-engine-missing'], reason: '网页引擎未注入' }
+  const preview = await this.pageEngine.preview({ projectId: id, outputDir: join(projectDirectory(this.dataDir, id), 'exports') })
+  return { ...preview, degraded: this.degradedById.get(id) ?? preview.degraded ?? [] }
  }
 
  /** 只读检查；不写盘。 */
@@ -126,6 +200,7 @@ export class StationService {
   await mkdir(dir, { recursive: true })
   const payload = project.payload as StationPayload
   const files: ExportFileInfo[] = []
+  const root = projectDirectory(this.dataDir, id)
   if (payload.kind === 'page') {
    for (const page of payload.web.pages) {
     files.push(await writeArtifact(dir, `page-${page.id}.html`, page.html === '' ? '<!doctype html><meta charset="utf-8"><p>空白页</p>' : page.html))
@@ -136,6 +211,14 @@ export class StationService {
   } else {
    files.push(await writeArtifact(dir, 'document.md', markdownOf(payload.text)))
   }
-  return { revision: project.meta.revision, files, issues: report.issues, degraded: ['卡片 PNG 需外部截图', '网页 PDF 需 LibreOffice'] }
+  const entry = payload.kind === 'page' ? 'index.html' : payload.kind === 'card' ? 'cards.html' : 'document.md'
+  const work = await addLibraryItem(this.dataDir, {
+   root,
+   entry: join('exports', entry),
+   kind: payload.kind === 'text' ? 'file' : 'html',
+   title: project.meta.title,
+   skill: 'des-design',
+  })
+  return { revision: project.meta.revision, files, issues: report.issues, work, degraded: ['卡片 PNG 需外部截图', '网页 PDF 需 LibreOffice'] }
  }
 }

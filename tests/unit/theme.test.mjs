@@ -46,3 +46,18 @@ test('四级文字灰对页面底全部满足 WCAG AA（≥4.5:1）', async () =
     assert.ok(ratio >= 4.5, `${color} 对 ${background} 只有 ${ratio.toFixed(2)}:1，低于 AA 4.5:1`)
   }
 })
+
+/**
+ * 回归：`.dsd-nav-group > span`（0,1,1）曾压过 `.dsd-nav-pill`（0,1,0），
+ * 把胶囊变成流内元素 —— 尺寸错位、每组还多占 34px、无选中组露出黑色括号。
+ */
+test('导航胶囊：专属组标题类名、绝对定位、无选中项时隐藏、指示条不再是墨黑粗边', async () => {
+  const source = await readFile(BUNDLE, 'utf8')
+
+  assert.doesNotMatch(source, /\.dsd-nav-group > span/, '泛化 `> span` 选择器会把胶囊拉回文档流')
+  assert.match(source, /\.dsd-nav-group-label\s*\{/, '组标题必须有专属类名')
+  assert.match(source, /\.dsd-nav-group > \.dsd-nav-pill\s*\{[^}]*position: absolute/)
+  assert.match(source, /\.dsd-nav-group > \.dsd-nav-pill\s*\{[^}]*visibility: hidden/)
+  assert.doesNotMatch(source, /inset 2px 0 0 var\(--dsd-accent\)/, '胶囊指示条不得再用墨黑实色')
+  assert.match(source, /inset 2px 0 0 rgba\(27,26,23,\.18\)/)
+})
