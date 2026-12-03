@@ -12,6 +12,9 @@ import { createConversationShell } from './shell.js'
 import { createFilesClient } from './files.js'
 import { createQuestionsClient } from './questions.js'
 import { createWorksClient } from './works.js'
+import { listModels } from './models.js'
+import { listSkills } from './skills.js'
+import { cancelSubagent, listSubagents } from './subagents.js'
 import { CONVERSATION_CSS as SHELL_CSS } from './style.js'
 import type { ChatClient } from './chat-client.js'
 import type { FetchLike, ReactApi, Translate } from '../types.js'
@@ -43,6 +46,10 @@ export function createConversationPage(deps: ConversationDeps): unknown {
     files: createFilesClient({ fetchImpl: upstream }),
     questions: createQuestionsClient({ fetchImpl: upstream }),
     works: createWorksClient({ fetchImpl: upstream }),
+    models: () => listModels(upstream),
+    skills: () => listSkills(upstream),
+    subagents: conversationId => listSubagents(upstream, conversationId),
+    cancelSubagent: sessionId => cancelSubagent(upstream, sessionId),
     ...(deps.openWorks === undefined ? {} : { openWorks: deps.openWorks }),
   })
 }

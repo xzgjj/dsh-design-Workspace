@@ -29,6 +29,7 @@ import type { LlmLike } from './conversation/model-chat.js'
 import type { AgentFactoryLike } from './host-seam.js'
 import { createReaDeps, disposeRea, mountReaRoutes } from './conversation/rea-mount.js'
 import { designFactory } from './conversation/design-agent.js'
+import { mountDesignSkills } from './conversation/design-skills.js'
 import { readModelProviders, type LlmCatalogLike } from './conversation/model-catalog.js'
 import { AnnotationService } from './services/annotations.js'
 import { registerAnnotationRoutes } from './routes/annotations.js'
@@ -99,6 +100,8 @@ export { diffParagraphs, chooseSegment } from '../shared/station-diff.js'
 export { runDesignChat, shouldPlan } from './conversation/model-chat.js'
 export { PRESET_ID, PRESET_TOOLS, PRESET_FILE, presetDefinition, presetOrder, readPresetRows, toolSurface, assertToolSurface, ensurePreset, DEFAULT_PRESET_ORDER } from './conversation/preset.js'
 export { readModelProviders } from './conversation/model-catalog.js'
+export { mountDesignSkills, createDesignSkillProvider } from './conversation/design-skills.js'
+export { EffortRelay } from './conversation/rea-mount.js'
 export { DEFAULT_SETTINGS, normalizeSettings, cloneSettings } from '../shared/settings.js'
 export type { PluginSettings } from '../shared/settings.js'
 export { extractPlanBlock } from '../shared/deck-plan.js'
@@ -233,6 +236,8 @@ function hostSkillsAvailable(ctx: HostContext): boolean {
 export function apply(ctx: HostContext, rawConfig?: Record<string, unknown>): void {
   const config = resolveConfig(rawConfig)
   const host = { get: (name: string): unknown => ctx.get(name) }
+  // 技能白名单走只读 provider，不改 profile：设计技能从原目录登记进来。
+  const disposeSkills = mountDesignSkills(host)
   const metrics = createMetrics()
   const engine = hostSkillsAvailable(ctx) ? createEngine() : OFFLINE_ENGINE
   const status = async (): Promise<import('../shared/contract.js').StatusView> => {
@@ -252,6 +257,7 @@ export function apply(ctx: HostContext, rawConfig?: Record<string, unknown>): vo
   })
 
   ctx.effect?.(() => () => {
+    disposeSkills()
     dispose()
     void disposeRea()
   })

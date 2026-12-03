@@ -66,8 +66,53 @@ type StreamRequest = Parameters<RouteDeps['chatStream']>[0]
 /** 模型选择器缺省时返回 null，调用方据此报 NO_MODEL 而不是假装有默认模型。 */
 type Selection = () => { provider: string; model: string } | null
 
+/**
+ * 思考档中继（reasoning effort relay）。
+ *
+ * vendor 的 `parseChatRequest` 只认 `model.provider/model`，不解析
+ * `reasoningEffort`；而 `AgentRunInput` 支持该字段。挂载层在转发前把请求体里的
+ * 档位记在会话上，组装回合时取走一次，既不修改 vendor，也不把它变成全局状态。
+ *
+ * 键是 conversationId；新会话用空串占位，宿主分配 id 之前只有一条待跑回合。
+ */
+export class EffortRelay {
+  private readonly pending = new Map<string, string>()
+
+  /** 记下一次档位；非字符串、空白或过长一律忽略。 */
+  remember(conversationId: unknown, effort: unknown): void {
+    if (typeof effort !== 'string') return
+    const value = effort.trim()
+    if (value === '' || value.length > 32) return
+    const key = typeof conversationId === 'string' ? conversationId : ''
+    this.pending.set(key, value)
+  }
+
+  /** 取走并清除；没有则返回 undefined。 */
+  take(conversationId: string | undefined): string | undefined {
+    const key = conversationId ?? ''
+    let value = this.pending.get(key)
+    let used = key
+    // 新会话在宿主分配 id 之前用空串占位；首轮取不到时回落到它一次。
+    if (value === undefined && key !== '') {
+      value = this.pending.get('')
+      used = ''
+    }
+    if (value !== undefined) this.pending.delete(used)
+    return value
+  }
+}
+
+/** 进程内中继：一个挂载实例一份，避免跨插件共享。 */
+const EFFORT_RELAY = new EffortRelay()
+
 /** 把可选项拼进 Agent 回合入参；缺省字段不写，让 vendor 走自己的默认。 */
-function agentTurnInput(conversationId: string, request: StreamRequest, hooks: StreamHooks, model: { provider: string; model: string } | null | undefined) {
+function agentTurnInput(
+  conversationId: string,
+  request: StreamRequest,
+  hooks: StreamHooks,
+  model: { provider: string; model: string } | null | undefined,
+  reasoningEffort: string | undefined,
+) {
   return {
     conversationId,
     message: request.message,
@@ -75,6 +120,9 @@ function agentTurnInput(conversationId: string, request: StreamRequest, hooks: S
     signal: hooks.signal,
     ...(hooks.workspace === undefined ? {} : { cwd: hooks.workspace }),
     ...(model == null ? {} : { model }),
+    ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
+    ...(request.profile === undefined ? {} : { profile: request.profile }),
+    ...(request.replay === undefined ? {} : { replay: request.replay }),
     ...(hooks.priorTurns === undefined ? {} : { priorTurns: hooks.priorTurns }),
     ...(hooks.priorStats === undefined ? {} : { priorStats: hooks.priorStats }),
     ...(hooks.onEvent === undefined ? {} : { onEvent: hooks.onEvent }),
@@ -127,7 +175,8 @@ async function streamTurn(deps: ReaHostDeps, agents: AgentFactoryLike | undefine
   }
   const conversationId = hooks.conversationId ?? request.conversationId
   if (conversationId === undefined) throw new ReaError(ERROR_CODES.INVALID_REQUEST, 'conversationId is required')
-  return traced(deps.trace, 'rea.agent', route, () => runAgentTurn(agents, agentTurnInput(conversationId, request, hooks, route)), turnUsage)
+  const effort = EFFORT_RELAY.take(conversationId)
+  return traced(deps.trace, 'rea.agent', route, () => runAgentTurn(agents, agentTurnInput(conversationId, request, hooks, route, effort)), turnUsage)
 }
 
 /** 模型目录：没有 providers 时只回当前选择，不假装有提供方。 */
@@ -237,12 +286,24 @@ export function mountReaRoutes(app: Hono, routeDeps: RouteDeps): void {
     const abort = (): void => controller.abort()
     context.req.raw.signal.addEventListener('abort', abort, { once: true })
     try {
+      // 思考档只对真正跑 agent 的流式回合有意义；在转发前记下，避免 vendor 丢字段。
+      if (suffix.startsWith('/chat/stream')) {
+        const body = read.body
+        if (typeof body === 'object' && body !== null && !Array.isArray(body)) {
+          const record = body as Record<string, unknown>
+          EFFORT_RELAY.remember(record.conversationId, record.reasoningEffort)
+        }
+      }
       return await forwardRoute(context, target, read.body, controller, routeDeps)
     } catch (error) {
       const { status, payload } = errorPayloadOf(error)
       return context.json({ ok: false, error: payload }, status as 400)
     } finally {
       context.req.raw.signal.removeEventListener('abort', abort)
+      // 没走到 agent 分支（裸模型/失败）时不能把档位留到下一轮。
+      EFFORT_RELAY.take(typeof (read.body as { conversationId?: string } | undefined)?.conversationId === 'string'
+        ? String((read.body as { conversationId?: string }).conversationId)
+        : '')
     }
   })
 }

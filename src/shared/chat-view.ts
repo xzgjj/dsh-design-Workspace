@@ -149,6 +149,14 @@ function normalizeTrace(value: unknown): TraceView[] {
   })
 }
 
+/** 上游把这一段的展示名写死成 `rea-workbench`；设计域里统一显示为实际生效的段名。 */
+const PERSONA_LABEL = 'design-workbench'
+const UPSTREAM_PERSONA_LABEL = 'rea-workbench'
+
+function relabel(value: string): string {
+  return value.split(UPSTREAM_PERSONA_LABEL).join(PERSONA_LABEL)
+}
+
 function normalizeContext(value: unknown): ContextView[] {
   if (!Array.isArray(value)) return []
   return value.map((item, index) => {
@@ -156,7 +164,7 @@ function normalizeContext(value: unknown): ContextView[] {
     return {
       id: text(source.id, `ctx-${index}`),
       label: text(source.label, 'context'),
-      detail: typeof source.detail === 'string' ? source.detail : null,
+      detail: typeof source.detail === 'string' ? relabel(source.detail) : null,
     }
   })
 }
@@ -174,7 +182,7 @@ function normalizeActivity(value: unknown): ActivityView[] {
       id: text(source.id, `act-${rows.length}`),
       kind,
       label: text(source.label, kind),
-      text: text(source.text),
+      text: relabel(text(source.text)),
       at: count(source.at),
       state,
       ...(typeof source.name === 'string' ? { name: source.name } : {}),

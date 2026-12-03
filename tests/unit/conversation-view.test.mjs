@@ -61,6 +61,17 @@ test('回合缺字段时给默认值，不抛错', () => {
   assert.equal(turn.stats, null)
 })
 
+test('上游 REA 段名在视图里显示为 design-workbench', () => {
+  const turn = normalizeTurn({
+    id: 't2',
+    role: 'assistant',
+    context: [{ id: 'system', label: '系统提示', detail: 'rea-workbench' }],
+    activity: [{ id: 'context-system', kind: 'context', label: '上下文注入', text: '系统提示 · rea-workbench' }],
+  })
+  assert.equal(turn.context[0].detail, 'design-workbench')
+  assert.equal(turn.activity[0].text, '系统提示 · design-workbench')
+})
+
 test('统计缺百分比时保留 null，其余按 0', () => {
   assert.deepEqual(normalizeStats({ turns: 2 }), {
     turns: 2,

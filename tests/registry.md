@@ -67,4 +67,9 @@
 | `src/client/conversation` | unit | node | `tests/unit/conversation-questions.test.mjs` | fast, isolated |
 | `src/client/conversation` | unit | node | `tests/unit/conversation-files.test.mjs` | fast, isolated |
 | `src/client/conversation` | unit | node | `tests/unit/conversation-works.test.mjs` | fast, isolated |
+| `src/client/conversation` | unit | node | `tests/unit/conversation-models.test.mjs` | fast, isolated |
+| `src/client/conversation` | unit | node | `tests/unit/conversation-skills.test.mjs` | fast, isolated |
+| `src/client/conversation` | unit | node | `tests/unit/conversation-subagents.test.mjs` | fast, isolated |
 | `src/host/conversation` | unit | node | `tests/unit/design-agent.test.mjs` | fast, isolated |
+| `src/host/conversation` | unit | node | `tests/unit/design-skills.test.mjs` | fast, tmpdir |
+| `src/host/conversation` | unit | node | `tests/unit/effort-relay.test.mjs` | fast, isolated |

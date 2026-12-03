@@ -42,6 +42,11 @@ import type { DirEntryView, FilesClient } from './files.js'
 import { readFileAsBase64, MAX_DROP_FILE_BYTES } from './files.js'
 import type { WorksClient, WorkSummary } from './works.js'
 import type { QuestionsClient } from './questions.js'
+import type { ModelView, ProviderView } from './models.js'
+import { findModel } from './models.js'
+import type { SkillRow } from './skills.js'
+import type { SubagentList, SubagentRow } from './subagents.js'
+import { readPrefs, writePrefs } from '../design-prefs.js'
 import type { ReactApi, Translate } from '../types.js'
 
 /** 三个页签。 */
@@ -72,6 +77,13 @@ export interface ConversationShellDeps {
   questions?: QuestionsClient
   /** 作品列表；缺省时右侧面板只显示占位。 */
   works?: WorksClient
+  /** 模型与思考档目录；缺省时只显示"默认模型"。 */
+  models?: () => Promise<ProviderView[]>
+  /** 技能清单（`/` 菜单）；缺省时只列固定命令。 */
+  skills?: () => Promise<SkillRow[]>
+  /** 子代理列表与取消；缺省时统计页显示"未启用"。 */
+  subagents?: (conversationId: string) => Promise<SubagentList>
+  cancelSubagent?: (sessionId: string) => Promise<boolean>
   /** 打开作品库（整页面板注入）。 */
   openWorks?: () => void
 }
@@ -264,6 +276,8 @@ function useDialogue(deps: ConversationShellDeps) {
         // 用户回合先在本地出现，宿主回写时用同一 id 去重。
         sink.setDialogue(previous => ({ ...previous, turns: appendTurn(previous.turns, localTurn('user', message)) }))
         setDraft('')
+        // 附件已经拼进这一轮消息；不清空会让下一轮重复带上同一批文件。
+        setAttachments([])
       },
     })
   }
@@ -291,6 +305,12 @@ function useDialogue(deps: ConversationShellDeps) {
     })
   }
 
+  /** 点作品即开对话：把作品标识写进草稿，用户可继续补指令。 */
+  const startFromWork = (work: WorkSummary): void => {
+    setDraft(`接着改作品「${work.title}」（projectId: ${work.id}）：`)
+    setPhase('chat')
+  }
+
   return {
     dialogue,
     draft,
@@ -308,6 +328,7 @@ function useDialogue(deps: ConversationShellDeps) {
     removeAttachment,
     pendingQuestions,
     answerQuestions,
+    startFromWork,
     send,
     stop,
   }
@@ -580,6 +601,16 @@ interface ComposerDeps {
   dragActive: boolean
   /** 选择卡组件（由工厂创建一次，避免每次渲染重挂）。 */
   card: unknown
+  /** `/` 菜单里的技能清单。 */
+  skills: SkillRow[]
+  /** 模型/思考档菜单状态。 */
+  modelMenu: boolean
+  catalog: ProviderView[] | null
+  route: { provider: string; model: string } | null
+  effort: string | null
+  onToggleModel: () => void
+  onPickModel: (provider: ProviderView, model: ModelView) => void
+  onPickEffort: (effort: string | null) => void
   onOpenMention: () => void
   onOpenSlash: () => void
   onImport: (files: FileList | File[]) => void
@@ -606,6 +637,20 @@ function renderPicker(props: ComposerDeps): unknown {
         },
         React.createElement('span', { className: 'dsdc-picker-name' }, `/${item.label}`),
         React.createElement('span', { className: 'dsdc-picker-hint' }, item.text === '@' ? deps.t('chat.picker.file') : item.text),
+      )),
+      ...props.skills.map(skill => React.createElement(
+        'button',
+        {
+          key: `skill-${skill.name}`,
+          type: 'button',
+          className: 'dsdc-picker-item',
+          onClick: () => {
+            props.state.setDraft(`${props.state.draft}/${skill.name} `)
+            setPicker(null)
+          },
+        },
+        React.createElement('span', { className: 'dsdc-picker-name' }, `/${skill.name}`),
+        React.createElement('span', { className: 'dsdc-picker-hint' }, skill.label === skill.name ? '' : skill.label),
       )),
     )
   }
@@ -657,11 +702,63 @@ function renderPicker(props: ComposerDeps): unknown {
   )
 }
 
+function renderModelMenu(props: ComposerDeps): unknown {
+  const { deps, catalog, modelMenu, route, effort } = props
+  const React = deps.React
+  if (!modelMenu) return null
+  const current = catalog === null ? null : findModel(catalog, route)
+  return React.createElement(
+    'div',
+    { className: 'dsdc-picker dsdc-model-menu' },
+    React.createElement('div', { className: 'dsdc-picker-head' }, deps.t('chat.model.menu')),
+    catalog === null
+      ? React.createElement('p', { className: 'dsdc-picker-empty' }, deps.t('chat.picker.loading'))
+      : React.createElement('div', { className: 'dsdc-picker-list' },
+        ...catalog.flatMap(provider => provider.models.map(model => React.createElement(
+          'button',
+          {
+            key: `${provider.id}/${model.id}`,
+            type: 'button',
+            className: 'dsdc-picker-item',
+            'data-active': String(route !== null && route.provider === provider.id && route.model === model.id),
+            onClick: () => props.onPickModel(provider, model),
+          },
+          React.createElement('span', { className: 'dsdc-picker-name' }, model.name),
+          React.createElement('span', { className: 'dsdc-picker-hint' }, provider.name),
+        )))),
+    current === null || current.efforts.length === 0
+      ? null
+      : React.createElement(
+          'div',
+          { className: 'dsdc-efforts' },
+          React.createElement('div', { className: 'dsdc-chain-section' }, deps.t('chat.model.effort')),
+          ...current.efforts.map(level => React.createElement(
+            'button',
+            {
+              key: level.id,
+              type: 'button',
+              className: 'dsdc-example',
+              'data-active': String((effort ?? current.defaultEffort) === level.id),
+              title: level.description ?? undefined,
+              onClick: () => props.onPickEffort(level.id),
+            },
+            level.name,
+          )),
+        ),
+  )
+}
+
 function renderComposer(props: ComposerDeps): unknown {
   const { deps, state, dragActive } = props
   const React = deps.React
   const failures = state.failure
   const questions = renderQuestionBlock(props)
+  const current = props.catalog === null ? null : findModel(props.catalog, props.route)
+  const effortId = props.effort ?? current?.defaultEffort ?? null
+  const effort = effortId === null ? null : current?.efforts.find(level => level.id === effortId) ?? null
+  const modelLabel = current === null
+    ? deps.t('chat.model.default')
+    : `${current.name}${effort === null ? '' : ` · ${effort.name}`}`
   return React.createElement(
     'div',
     { className: 'dsdc-composer' },
@@ -719,7 +816,13 @@ function renderComposer(props: ComposerDeps): unknown {
         ),
         React.createElement('button', { type: 'button', className: 'dsdc-tool', onClick: props.onOpenMention }, deps.t('chat.tool.mention')),
         React.createElement('button', { type: 'button', className: 'dsdc-tool', onClick: props.onOpenSlash }, deps.t('chat.tool.slash')),
-        React.createElement('span', { className: 'dsdc-model' }, deps.t('chat.model.chip')),
+        React.createElement('button', {
+          type: 'button',
+          className: 'dsdc-model',
+          'data-active': String(props.modelMenu),
+          'aria-expanded': String(props.modelMenu),
+          onClick: props.onToggleModel,
+        }, modelLabel),
         React.createElement('button', {
           type: 'button',
           className: 'dsdc-send',
@@ -730,6 +833,7 @@ function renderComposer(props: ComposerDeps): unknown {
         }, deps.t(state.busy ? 'chat.stop' : 'chat.send')),
       ),
     ),
+    renderModelMenu(props),
     renderPicker(props),
     React.createElement('div', { className: 'dsdc-foot' },
       React.createElement('span', { className: 'dsdc-stats-line' }, statsLine(deps.t, state.stats)),
@@ -750,7 +854,13 @@ function renderQuestionBlock(props: ComposerDeps): unknown {
 // 整页
 // ---------------------------------------------------------------------------
 
-function renderStats(deps: ConversationShellDeps, stats: StatsView | null, turns: number): unknown {
+function renderStats(
+  deps: ConversationShellDeps,
+  stats: StatsView | null,
+  turns: number,
+  subagents: SubagentList | null,
+  onCancelSubagent: (id: string) => void,
+): unknown {
   const React = deps.React
   const rows: Array<[string, string]> = stats === null
     ? [[deps.t('chat.stat.turns'), String(turns)]]
@@ -767,13 +877,54 @@ function renderStats(deps: ConversationShellDeps, stats: StatsView | null, turns
       ]
   return React.createElement(
     'div',
-    { className: 'dsdc-stats' },
-    ...rows.map(([label, value]) => React.createElement(
+    { className: 'dsdc-stats-wrap' },
+    React.createElement(
       'div',
-      { className: 'dsdc-stat-row', key: label },
-      React.createElement('span', { className: 'dsdc-stat-label' }, label),
-      React.createElement('span', { className: 'dsdc-stat-value' }, value),
-    )),
+      { className: 'dsdc-stats' },
+      ...rows.map(([label, value]) => React.createElement(
+        'div',
+        { className: 'dsdc-stat-row', key: label },
+        React.createElement('span', { className: 'dsdc-stat-label' }, label),
+        React.createElement('span', { className: 'dsdc-stat-value' }, value),
+      )),
+    ),
+    renderSubagents(deps, subagents, onCancelSubagent),
+  )
+}
+
+/** 子代理栏：支持则列树（缩进表示深度），每行可中止；不支持则显式说明。 */
+function renderSubagents(
+  deps: ConversationShellDeps,
+  view: SubagentList | null,
+  onCancel: (id: string) => void,
+): unknown {
+  const React = deps.React
+  if (view === null) return null
+  const rows: SubagentRow[] = view.rows
+  return React.createElement(
+    'section',
+    { className: 'dsdc-subagents' },
+    React.createElement('div', { className: 'dsdc-side-head' }, deps.t('chat.subagent.title')),
+    !view.supported
+      ? React.createElement('p', { className: 'dsdc-side-empty' }, view.reason === null
+          ? deps.t('chat.subagent.off')
+          : deps.t('chat.subagent.error', { reason: view.reason }))
+      : rows.length === 0
+        ? React.createElement('p', { className: 'dsdc-side-empty' }, deps.t('chat.subagent.empty'))
+        : React.createElement(
+            'div',
+            { className: 'dsdc-side-list' },
+            ...rows.map(row => React.createElement(
+              'div',
+              { key: row.id, className: 'dsdc-subagent', style: { paddingLeft: `${(row.depth - 1) * 14}px` } },
+              React.createElement('span', { className: 'dsdc-subagent-name' }, row.name),
+              React.createElement('span', { className: 'dsdc-subagent-state', 'data-state': row.status }, deps.t(`chat.subagent.state.${row.status}`)),
+              row.status === 'running'
+                ? React.createElement('button', { type: 'button', className: 'dsdc-tool', onClick: () => onCancel(row.id) }, deps.t('chat.subagent.cancel'))
+                : null,
+            )),
+          ),
+    React.createElement('p', { className: 'dsdc-hint' }, deps.t('chat.subagent.policy', { depth: String(view.maxDepth), parallel: String(view.maxParallel) })),
   )
 }
 
@@ -816,6 +967,7 @@ function renderTrace(deps: ConversationShellDeps, events: RunEventView[]): unkno
 function renderWorksPanel(
   deps: ConversationShellDeps,
   works: WorkSummary[] | null,
+  onPick: (work: WorkSummary) => void,
 ): unknown {
   const React = deps.React
   return React.createElement(
@@ -830,7 +982,7 @@ function renderWorksPanel(
             key: work.id,
             type: 'button',
             className: 'dsdc-work',
-            onClick: () => deps.openWorks?.(),
+            onClick: () => onPick(work),
             title: work.title,
           },
           React.createElement('span', { className: 'dsdc-work-title' }, work.title),
@@ -868,6 +1020,11 @@ export function createConversationShell(deps: ConversationShellDeps): unknown {
     const [works, setWorks] = React.useState<WorkSummary[] | null>(null)
     const [picker, setPicker] = React.useState<PickerState | null>(null)
     const [dragActive, setDragActive] = React.useState(false)
+    const [skillRows, setSkillRows] = React.useState<SkillRow[]>([])
+    const [catalog, setCatalog] = React.useState<ProviderView[] | null>(null)
+    const [modelMenu, setModelMenu] = React.useState(false)
+    const [prefs, setPrefs] = React.useState(readPrefs())
+    const [subagentView, setSubagentView] = React.useState<SubagentList | null>(null)
     const state = useDialogue(deps)
     const scrollRef = React.useRef<HTMLElement | null>(null)
 
@@ -884,6 +1041,39 @@ export function createConversationShell(deps: ConversationShellDeps): unknown {
         alive = false
       }
     }, [panelOpen, works, deps.works])
+
+    // 模型目录只在第一次打开菜单时拉；失败就停在"默认模型"，不反复重试。
+    React.useEffect(() => {
+      if (!modelMenu || catalog !== null || deps.models === undefined) return
+      let alive = true
+      void deps.models().then(list => {
+        if (alive) setCatalog(list)
+      }).catch(() => {
+        if (alive) setCatalog([])
+      })
+      return () => {
+        alive = false
+      }
+    }, [modelMenu, catalog, deps.models])
+
+    // 子代理栏只在统计页轮询；切走立即停。
+    React.useEffect(() => {
+      const client = deps.subagents
+      if (tab !== 'stats' || client === undefined) return
+      let alive = true
+      const tick = (): void => {
+        if (!alive) return
+        void client(state.dialogue.conversationId).then(view => {
+          if (alive) setSubagentView(view)
+        })
+      }
+      tick()
+      const timer = setInterval(tick, 2000)
+      return () => {
+        alive = false
+        clearInterval(timer)
+      }
+    }, [tab, deps.subagents, state.dialogue.conversationId])
 
     // 消息贴底：只在用户已经在底部附近时自动滚动，避免打断向上翻阅。
     React.useEffect(() => {
@@ -970,8 +1160,21 @@ export function createConversationShell(deps: ConversationShellDeps): unknown {
     const liveRows = state.liveActivity
     const liveRunning = liveRows.some(item => item.state === 'running')
     const body = tab === 'trace' ? renderTrace(deps, state.events)
-      : tab === 'stats' ? renderStats(deps, state.stats, state.dialogue.turns.length)
+      : tab === 'stats' ? renderStats(deps, state.stats, state.dialogue.turns.length, subagentView, id => void deps.cancelSubagent?.(id))
         : null
+
+    const openSlash = (): void => {
+      setPicker({ mode: 'slash', root: '', entries: [], loading: false })
+      if (deps.skills !== undefined && skillRows.length === 0) {
+        void deps.skills().then(setSkillRows).catch(() => setSkillRows([]))
+      }
+    }
+
+    const applyPrefs = (next: Partial<typeof prefs>): void => {
+      const merged = { ...prefs, ...next }
+      setPrefs(merged)
+      writePrefs(merged)
+    }
 
     const composer = tab === 'chat'
       ? renderComposer({
@@ -981,8 +1184,19 @@ export function createConversationShell(deps: ConversationShellDeps): unknown {
           setPicker,
           dragActive,
           card: QuestionCard,
+          skills: skillRows,
+          modelMenu,
+          catalog,
+          route: prefs.modelRoute,
+          effort: prefs.reasoningEffort,
+          onToggleModel: () => setModelMenu(open => !open),
+          onPickModel: (provider, model) => {
+            applyPrefs({ modelRoute: { provider: provider.id, model: model.id }, reasoningEffort: null })
+            setModelMenu(false)
+          },
+          onPickEffort: effort => applyPrefs({ reasoningEffort: effort }),
           onOpenMention: openMention,
-          onOpenSlash: () => setPicker({ mode: 'slash', root: '', entries: [], loading: false }),
+          onOpenSlash: openSlash,
           onImport: files => void importFiles(files),
         })
       : null
@@ -1056,7 +1270,11 @@ export function createConversationShell(deps: ConversationShellDeps): unknown {
                 ),
                 body,
               ),
-              panelOpen ? renderWorksPanel(deps, works) : null,
+              panelOpen ? renderWorksPanel(deps, works, work => {
+                state.startFromWork(work)
+                setTab('chat')
+                setPanelOpen(false)
+              }) : null,
             ),
             composer,
           ),

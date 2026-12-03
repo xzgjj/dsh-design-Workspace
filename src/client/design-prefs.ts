@@ -20,9 +20,11 @@ export interface DesignPrefs {
   motion: MotionPref
   /** 对话默认模型路由；`null` 表示交给宿主默认模型。 */
   modelRoute: { provider: string; model: string } | null
+  /** 思考档 id（由宿主适配器声明）；`null` 表示跟随模型默认。 */
+  reasoningEffort: string | null
 }
 
-const DEFAULT_PREFS: DesignPrefs = { pageStyle: 'editorial', pptTheme: 'default', density: 'balanced', motion: 'full', modelRoute: null }
+const DEFAULT_PREFS: DesignPrefs = { pageStyle: 'editorial', pptTheme: 'default', density: 'balanced', motion: 'full', modelRoute: null, reasoningEffort: null }
 
 const KEY = 'dsd.design.prefs'
 
@@ -51,6 +53,7 @@ export function readPrefs(storage?: Storage): DesignPrefs {
       density: raw.density === 'airy' || raw.density === 'compact' ? raw.density : 'balanced',
       motion: raw.motion === 'reduced' ? 'reduced' : 'full',
       modelRoute: routeOf(raw.modelRoute),
+      reasoningEffort: typeof raw.reasoningEffort === 'string' && raw.reasoningEffort !== '' ? raw.reasoningEffort : null,
     }
   } catch {
     return { ...DEFAULT_PREFS }

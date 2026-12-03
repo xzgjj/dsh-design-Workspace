@@ -40,3 +40,30 @@ test('注册表读不出来时返回空清单而不是抛', async () => {
   const llm = { listProviders: () => { throw new Error('registry down') } }
   assert.deepEqual(await readModelProviders(llm), [])
 })
+
+test('思考档来自 resolveModelInfo，缺失或失败时该模型不带档位', async () => {
+  const llm = {
+    listProviders: () => [{ id: 'xiaomi' }],
+    listModels: async () => [{ id: 'mimo' }, { id: 'plain' }],
+    resolveModelInfo: async (_provider, model) => {
+      if (model === 'plain') throw new Error('not supported')
+      return { reasoning: { efforts: [{ id: 'low', name: '低' }, { id: 'off' }], defaultEffort: 'low' } }
+    },
+  }
+  const providers = await readModelProviders(llm)
+  assert.deepEqual(providers[0].models[0].reasoning, {
+    efforts: [{ id: 'low', name: '低', description: null }, { id: 'off', name: 'off', description: null }],
+    defaultEffort: 'low',
+  })
+  assert.equal(providers[0].models[1].reasoning, undefined)
+})
+
+test('适配器不声明档位时不写 reasoning 字段', async () => {
+  const llm = {
+    listProviders: () => [{ id: 'deepseek' }],
+    listModels: async () => [{ id: 'v4' }],
+    resolveModelInfo: async () => ({ reasoning: { efforts: [] } }),
+  }
+  const providers = await readModelProviders(llm)
+  assert.deepEqual(providers[0].models, [{ id: 'v4', name: 'v4' }])
+})

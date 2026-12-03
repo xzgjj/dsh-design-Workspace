@@ -7,7 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { DENIED_REASON, allowsDesignTool, designFactory, designGuard, mountDesignScope } from '../../lib/design-agent.js'
+import { DENIED_REASON, allowsDesignTool, designFactory, designGuard, designScopedContext, mountDesignScope } from '../../lib/design-agent.js'
 
 /** 记录 setup 调用顺序的假 scope。 */
 function fakeScope() {
@@ -44,18 +44,26 @@ test('文件、计划、技能、ppt_*、联网与提问放行；未知普通工
   }
 })
 
-test('mountDesignScope 先挂人格段再挂守卫，人格段排在 rea-workbench 之前', () => {
+test('mountDesignScope 先挂人格段再挂守卫，人格段排在 rea-workbench 之后', () => {
   const scope = fakeScope()
   mountDesignScope(scope)
   assert.deepEqual(scope.calls.map(call => call[0]), ['section', 'guard'])
   const section = scope.calls[0][1]
   assert.equal(section.name, 'design-workbench')
-  assert.ok(section.order < 90)
-  assert.match(section.text, /以本段为准/)
+  assert.ok(section.order > 90)
+  assert.match(section.text, /唯一/)
 
   const guard = scope.calls[1][1]
   assert.equal(guard({ name: 'bash' }), DENIED_REASON)
   assert.equal(guard({ name: 'read_file' }), undefined)
+})
+
+test('designScopedContext 只吞 rea-workbench，其它 section 原样转发', () => {
+  const scope = fakeScope()
+  const scoped = designScopedContext(scope)
+  scoped.systemPrompt.section({ name: 'rea-workbench', order: 90, text: '逆向' })
+  scoped.systemPrompt.section({ name: 'custom', order: 20, text: '保留' })
+  assert.deepEqual(scope.calls.map(call => call[1].name), ['custom'])
 })
 
 test('工厂包装保留原 setup 且 create / resume 都套同一层', async () => {

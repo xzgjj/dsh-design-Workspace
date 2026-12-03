@@ -41,12 +41,18 @@ export function createChatClient(deps: { fetchImpl: FetchLike }): ChatClient {
     onFrame: (frame: StreamFrame) => void,
     signal: AbortSignal,
   ): Promise<void> => {
-    // 模型助手选择的默认路由随每回合下发；未选就交给宿主默认模型。
-    const route = readPrefs().modelRoute
+    // 模型路由与思考档随每回合下发；未选就交给宿主默认。
+    const prefs = readPrefs()
+    const route = prefs.modelRoute
     const response = await deps.fetchImpl(`${PREFIX}/chat/stream`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ message, conversationId, ...(route === null ? {} : { model: route }) }),
+      body: JSON.stringify({
+        message,
+        conversationId,
+        ...(route === null ? {} : { model: route }),
+        ...(prefs.reasoningEffort === null ? {} : { reasoningEffort: prefs.reasoningEffort }),
+      }),
       signal,
     })
     if (!response.ok) {
