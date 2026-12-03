@@ -14,8 +14,6 @@ import type { PptClient, StyleCatalogView } from './ppt/client.js'
 import { createStationWorkbench } from './station/view.js'
 import type { StationClient } from './station/client.js'
 import webDawn from './assets/web-dawn.jpg'
-import pptDawn from './assets/ppt-dawn.jpg'
-import cardDawn from './assets/card-dawn.jpg'
 import { readPrefs } from './design-prefs.js'
 import { createNewProjectDialog, type NewProjectRequest } from './new-project.js'
 import { createWorksDrawer } from './works-drawer.js'
@@ -270,21 +268,8 @@ function renderExamples(deps: StageDeps, kind: WorkKind): unknown {
  )
 }
 
-/** 最近作品：三态文案与"我的文件"共用同一套空态词。 */
-function renderRecent(deps: StageDeps, page: PageId, kind: WorkKind): unknown {
- const snapshot = deps.store.get()
- const recent = snapshot.works.filter(work => work.kind === kind).slice(0, 4)
- const state = screenState({ loading: snapshot.worksLoading, hasData: recent.length > 0, error: null })
- const body = state === 'loading'
-  ? el(deps, 'p', { className: 'dsd-muted' }, deps.t('state.loading.title'))
-  : state === 'empty'
-   ? el(deps, 'p', { className: 'dsd-muted' }, deps.t('start.recent.empty'))
-   : el(deps, 'div', { className: 'dsd-recent-grid' }, ...recent.map(work => renderWorkCard(deps, work, page)))
- return el(deps, 'section', { className: 'dsd-start-recent' }, el(deps, 'h2', null, deps.t('start.recent.title')), body)
-}
-
-/** 开始页背景：网页沿用参考图的雪山黄昏，演示文稿与图文卡片各自一张同族画面。 */
-const HERO_ART: Record<WorkKind, string> = { page: webDawn, ppt: pptDawn, card: cardDawn, text: cardDawn }
+/** 四个工位共用同一张雪山黄昏背景：只换标题与对话，不动画面。 */
+const HERO_ART = webDawn
 
 /** 工位标记，压在标题左侧的玻璃小方块里。 */
 const HERO_GLYPH: Record<WorkKind, string> = { page: '▤', ppt: '◫', card: '▭', text: '¶' }
@@ -297,7 +282,7 @@ function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, prefs: R
   el(deps, 'section', {
    className: 'dsd-start-hero',
    'data-kind': kind,
-   style: { backgroundImage: `url(${HERO_ART[kind]})` },
+   style: { backgroundImage: `url(${HERO_ART})` },
   },
    el(deps, 'div', { className: 'dsd-start-veil' }),
    el(deps, 'div', { className: 'dsd-start-hero-inner' },
@@ -319,7 +304,6 @@ function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, prefs: R
     renderExamples(deps, kind),
    ),
   ),
-  renderRecent(deps, page, kind),
   snapshot.newOpen ? deps.React.createElement(Dialog, null) : null,
   deps.React.createElement(Drawer, null),
  )

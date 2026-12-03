@@ -39,7 +39,7 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsd-start-hero { position: relative; border-radius: 20px; overflow: hidden; padding: 30px 28px 26px;
   background-size: cover; background-position: center 32%; color: #fff;
   box-shadow: 0 26px 64px rgba(24,22,42,.24), inset 0 1px 0 rgba(255,255,255,.24); }
-.dsd-start-veil { position: absolute; inset: 0; background: rgba(20,18,34,.46); backdrop-filter: blur(2px); pointer-events: none; }
+.dsd-start-veil { position: absolute; inset: 0; background: rgba(20,18,34,.34); backdrop-filter: blur(2px); pointer-events: none; }
 .dsd-start-hero-inner { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 16px; max-width: 800px; }
 .dsd-start-head { display: flex; align-items: center; gap: 14px; }
 .dsd-start-icon { width: 46px; height: 46px; flex: 0 0 46px; display: grid; place-items: center; border-radius: 13px;
@@ -52,8 +52,7 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsd-start-error { margin: 0; font-size: 12px; color: #FFD9D4; }
 .dsd-start-hero .dsd-start-examples { flex-direction: column; gap: 8px; margin-top: 2px; }
 .dsd-start-hero .dsd-start-examples h2 { margin: 0; font-size: 11px; letter-spacing: .06em; color: rgba(255,255,255,.6); }
-.dsd-start-recent { margin-top: 26px; }
-/* 液态玻璃按钮：白灰玻璃为主，主操作按参考图用同一族紫蓝强调。 */
+/* 液态玻璃按钮：白灰玻璃，不用紫色；主操作只是更亮的白玻璃。 */
 .dsd-glass-btn { padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,.42);
   background: rgba(255,255,255,.2); color: #fff; font: inherit; font-size: 12.5px; cursor: pointer;
   backdrop-filter: blur(14px) saturate(160%); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 6px 16px rgba(20,18,42,.14);
@@ -61,9 +60,9 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsd-glass-btn:hover { background: rgba(255,255,255,.3); transform: translateY(-1px); }
 .dsd-glass-btn:active { transform: scale(.97); }
 .dsd-glass-btn:disabled { opacity: .5; transform: none; cursor: not-allowed; }
-.dsd-glass-btn-primary { background: rgba(128,106,255,.92); border-color: rgba(173,155,255,.85);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 10px 26px rgba(108,82,255,.38); }
-.dsd-glass-btn-primary:hover { background: rgba(140,120,255,.98); }
+.dsd-glass-btn-primary { background: rgba(255,255,255,.86); border-color: rgba(255,255,255,.96); color: #1B1A17;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 10px 26px rgba(20,18,42,.26); }
+.dsd-glass-btn-primary:hover { background: rgba(255,255,255,.96); }
 .dsd-chip-btn { padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.34);
   background: rgba(255,255,255,.14); color: rgba(255,255,255,.9); font: inherit; font-size: 12px; text-align: left;
   cursor: pointer; backdrop-filter: blur(12px) saturate(150%);
@@ -99,8 +98,8 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsd-start-hero .dsdc-input::placeholder { color: rgba(255,255,255,.55); }
 .dsd-start-hero .dsdc-btn { border-color: rgba(255,255,255,.4); background: rgba(255,255,255,.18); color: #fff;
   backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 rgba(255,255,255,.4); }
-.dsd-start-hero .dsdc-btn[data-primary="true"] { background: rgba(128,106,255,.94); border-color: rgba(173,155,255,.9);
-  box-shadow: 0 10px 26px rgba(108,82,255,.38), inset 0 1px 0 rgba(255,255,255,.35); }
+.dsd-start-hero .dsdc-btn[data-primary="true"] { background: rgba(255,255,255,.92); border-color: rgba(255,255,255,.98); color: #1B1A17;
+  box-shadow: 0 10px 26px rgba(20,18,42,.26), inset 0 1px 0 rgba(255,255,255,.9); }
 /* 新建弹窗与抽屉 */
 .dsd-dialog.dsd-new { width: min(760px, 92vw); max-height: 88vh; overflow: auto; }
 .dsd-new-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--dsd-border); padding-bottom: 8px; }
