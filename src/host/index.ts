@@ -210,7 +210,7 @@ export function createDataApp(
       registerAnnotationRoutes(instance, annotations)
       registerPageAssetRoutes(instance, dataDir)
       // drawai 画布先注册：旧画布的方法栅栏是 `/canvas/*`，晚注册会把 `/canvas/drawai/*` 一起 405。
-      registerDrawaiCanvasRoutes(instance, drawaiCanvas)
+      registerDrawaiCanvasRoutes(instance, drawaiCanvas, () => host.get('directoryPicker') as NativeDirectoryPicker | undefined)
       registerCanvasRoutes(instance, canvas)
       registerSettingsRoutes(instance, settings)
   registerMediaRoutes(instance, media)

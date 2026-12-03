@@ -24,10 +24,9 @@ const INDENT = '    '
 const CLIENT_BODY_START = '/* drawai-style-kernel'
 const CLIENT_SOURCE_START = "const React = require('react')"
 
-/** 端点的唯一一处改写（W-2）。工程 id 由页面注入到 window，这里只把端点拼上它。 */
+/** 端点的唯一一处改写（W-2）。身份是路径，不再拼工程 id。 */
 const SAVE_ENDPOINT_SOURCE = "const SAVE_ENDPOINT = '/drawai/api/save'"
-const SAVE_ENDPOINT_TARGET =
-  "const SAVE_ENDPOINT = '/des-design/api/canvas/drawai/save?projectId=' + encodeURIComponent((window && window.__DSD_CANVAS_PROJECT__) || '')"
+const SAVE_ENDPOINT_TARGET = "const SAVE_ENDPOINT = '/des-design/api/canvas/drawai/save'"
 
 function normalizeNewlines(text) {
   return text.replace(/\r\n/g, '\n')
@@ -210,13 +209,16 @@ __mod.__setClient({
 })
 
 const __root = document.getElementById('root')
-const __projectId = (window && window.__DSD_CANVAS_PROJECT__) || ''
-const __address = 'dsh-resource://file/' + __projectId + '.drawai'
-if (__root !== null && __projectId !== '') {
+// 目标路径由宿主页面注入；空串表示"还没有文档"，此时画布显示新建/打开的空态，而不是卡住。
+const __target = (window && window.__DSD_CANVAS_TARGET__) || ''
+const __address = __target === '' ? '' : 'dsh-resource://file/' + encodeURI(__target)
+if (__root !== null) {
   createRoot(__root).render(
     React.createElement(__canvas.CanvasBody, {
       sessionId: 'des-design-canvas',
-      useTabInfo: () => ({ tab: { navigation: { address: __address }, contentId: __address } }),
+      useTabInfo: () => (__address === ''
+        ? { tab: { navigation: { address: '' }, contentId: '' } }
+        : { tab: { navigation: { address: __address }, contentId: __address } }),
     }),
   )
 }

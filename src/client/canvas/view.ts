@@ -1,8 +1,8 @@
 /**
- * 画布工位（P8）：iframe 里跑 Excalidraw。
+ * 画布工位（P19）：iframe 里跑 drawai 画布。
  *
- * 画布引擎单独打包（`lib/canvas.js`），由 `/des-design/api/canvas/page` 直出；
- * 这里只负责把 iframe 放进工位、给出刷新入口，并把"没选工程"的提示交给调用方。
+ * 画布不再"必须跟着工程走"：没选工程也能直接新建（画布页显示新建/打开空态），
+ * 有工程时默认打开该工程的画布。这里只负责摆放 iframe、给刷新入口、给保存位置入口。
  */
 
 import type { PanelStore } from '../store.js'
@@ -15,15 +15,19 @@ export interface CanvasDeps {
   store: PanelStore
 }
 
-/** 画布页的 iframe 地址；工程 id 由调用方保证来自 store。 */
+/** 内置画布（Excalidraw）的 iframe 地址，保留给已有工程回看。 */
 export function canvasSrc(projectId: string): string {
   return `/des-design/api/canvas/page?projectId=${encodeURIComponent(projectId)}`
 }
 
-/** drawai 画布页（P19）：点开即画布，不再经过右侧栏标签。 */
-export function drawaiCanvasSrc(projectId: string): string {
-  return `/des-design/api/canvas/drawai/page?projectId=${encodeURIComponent(projectId)}`
+/** drawai 画布页：带工程就打开工程画布；不带工程就是空画布（可新建/打开）。 */
+export function drawaiCanvasSrc(projectId: string | null): string {
+  const base = '/des-design/api/canvas/drawai/page'
+  return projectId === null ? base : `${base}?projectId=${encodeURIComponent(projectId)}`
 }
+
+/** 保存位置的读写地址。 */
+export const CANVAS_ROOT_ENDPOINT = '/des-design/api/canvas/drawai/root'
 
 /** 构建画布工位组件。 */
 export function createCanvasWorkbench(deps: CanvasDeps): () => unknown {
@@ -32,12 +36,25 @@ export function createCanvasWorkbench(deps: CanvasDeps): () => unknown {
     const snapshot = deps.store.get()
     const projectId = snapshot.selectedProject
     const [nonce, setNonce] = React.useState(0)
+    const [where, setWhere] = React.useState('')
 
-    if (projectId === null) {
-      return React.createElement('div', { className: 'dsd-page dsd-page-stage' },
-        React.createElement('p', { className: 'dsd-stage-body' }, deps.t('canvas.pick')),
-        React.createElement('p', { className: 'dsd-stage-note' }, deps.t('canvas.drawai')),
-      )
+    const pickWhere = async (): Promise<void> => {
+      try {
+        const response = await fetch(CANVAS_ROOT_ENDPOINT, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: '{}',
+        })
+        const payload = await response.json() as { ok?: boolean; data?: { root?: string }; error?: { message?: string } }
+        if (payload.ok === true && typeof payload.data?.root === 'string') {
+          setWhere(payload.data.root)
+          setNonce(value => value + 1)
+          return
+        }
+        setWhere(payload.error?.message ?? '选择保存位置失败')
+      } catch (error) {
+        setWhere(error instanceof Error ? error.message : String(error))
+      }
     }
 
     return React.createElement('div', { className: 'dsd-canvas-stage' },
@@ -46,12 +63,19 @@ export function createCanvasWorkbench(deps: CanvasDeps): () => unknown {
         React.createElement('button', {
           type: 'button',
           className: 'dsd-btn dsd-btn-quiet',
+          onClick: () => void pickWhere(),
+          title: deps.t('canvas.whereHint'),
+        }, deps.t('canvas.where')),
+        React.createElement('button', {
+          type: 'button',
+          className: 'dsd-btn dsd-btn-quiet',
           onClick: () => setNonce(value => value + 1),
         }, deps.t('canvas.reload')),
       ),
-      React.createElement('p', { className: 'dsd-stage-note' }, deps.t('canvas.drawai')),
+      React.createElement('p', { className: 'dsd-stage-note' },
+        where.length === 0 ? deps.t('canvas.drawai') : `${deps.t('canvas.whereHint')} ${where}`),
       React.createElement('iframe', {
-        key: `${projectId}:${String(nonce)}`,
+        key: `${projectId ?? 'new'}:${String(nonce)}`,
         className: 'dsd-canvas-frame',
         src: drawaiCanvasSrc(projectId),
         title: deps.t('canvas.title'),

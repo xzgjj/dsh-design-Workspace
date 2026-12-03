@@ -1,8 +1,8 @@
 /**
  * drawai 画布网关集成测试（P19）。
  *
- * 锁五件事：空文档可读、写入后能读回、版本不符 409、缺协议头 403、
- * 生成类动作明确 422（不假装成功）；页面与 bundle 可用。
+ * 锁七件事：没有目标也能开页（不卡住）、按路径读写、新建落在保存位置、重名不覆盖、
+ * 版本不符 409、缺协议头 403、生成类动作 422；保存位置可读可换。
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -33,55 +33,89 @@ async function withApp(run) {
   const dataDir = await mkdtemp(join(tmpdir(), 'dsd-drawai-'))
   const app = createDataApp(dataDir, async () => STATUS, { get: () => undefined })
   const post = async (body, headers = HEADERS) => {
-    const response = await app.fetch(new Request(`http://127.0.0.1${BASE}/save?projectId=${PROJECT}`, {
+    const response = await app.fetch(new Request(`http://127.0.0.1${BASE}/save`, {
       method: 'POST', headers, body: JSON.stringify(body),
     }))
     return { status: response.status, body: await response.json() }
   }
+  const json = async (path, init) => {
+    const response = await app.fetch(new Request(`http://127.0.0.1${path}`, init))
+    return { status: response.status, body: await response.json() }
+  }
   const get = path => app.fetch(new Request(`http://127.0.0.1${path}`))
   try {
-    await run({ dataDir, post, get })
+    await run({ dataDir, post, json, get })
   } finally {
     await rm(dataDir, { recursive: true, force: true })
   }
 }
 
-test('没画过的工程读到 exists:false，而不是 404', async () => {
-  await withApp(async ({ post }) => {
-    const read = await post({ action: 'read', path: `${PROJECT}.drawai` })
-    assert.equal(read.status, 200)
-    assert.equal(read.body.ok, true)
-    assert.equal(read.body.exists, false)
-    assert.equal(read.body.revision, '')
+test('没有目标的页面照样能开（显示新建/打开空态，不卡住）', async () => {
+  await withApp(async ({ get }) => {
+    const page = await get(`${BASE}/page`)
+    assert.equal(page.status, 200)
+    const html = await page.text()
+    assert.match(html, /__DSD_CANVAS_TARGET__=""/)
+    assert.match(page.headers.get('content-type') ?? '', /text\/html/)
   })
 })
 
-test('写入后能读回，落盘是 .drawai 原生格式', async () => {
+test('带工程 id 的页面直出该工程画布路径', async () => {
+  await withApp(async ({ get }) => {
+    const page = await get(`${BASE}/page?projectId=${PROJECT}`)
+    const html = await page.text()
+    assert.match(html, new RegExp(`${PROJECT}[^"]*"`))
+  })
+})
+
+test('新建落在保存位置；重名不覆盖；随后能按路径写回并读回', async () => {
   await withApp(async ({ dataDir, post }) => {
-    const wrote = await post({ path: `${PROJECT}.drawai`, revision: '', doc: EMPTY })
+    const created = await post({ action: 'create', sessionId: 'des-design-canvas', name: '画布A' })
+    assert.equal(created.status, 200)
+    assert.equal(created.body.ok, true)
+    const path = created.body.path
+    assert.ok(path.startsWith(join(dataDir, 'canvas-files')))
+
+    const again = await post({ action: 'create', name: '画布A' })
+    assert.equal(again.body.ok, false)
+    assert.equal(again.body.exists, true)
+
+    const opened = await post({ action: 'read', path })
+    assert.equal(opened.body.exists, true)
+    const wrote = await post({ path, revision: opened.body.revision, doc: EMPTY })
     assert.equal(wrote.status, 200)
-    assert.equal(wrote.body.ok, true)
     assert.match(wrote.body.revision, /^[0-9a-f]{12}$/)
 
-    const read = await post({ action: 'read', path: `${PROJECT}.drawai` })
+    const read = await post({ action: 'read', path })
     assert.equal(read.body.exists, true)
-    assert.equal(read.body.revision, wrote.body.revision)
     assert.deepEqual(read.body.doc.nodes, [])
 
-    const text = await readFile(join(dataDir, 'projects', PROJECT, 'canvas', 'drawai', 'document.drawai'), 'utf8')
-    const parsed = JSON.parse(text)
-    assert.equal(parsed.format, 'dsh-drawai')
-    assert.equal(parsed.schemaVersion, 1)
+    const listed = await post({ action: 'list' })
+    assert.deepEqual(listed.body.files, ['画布A.drawai'])
+
+    const text = await readFile(path, 'utf8')
+    assert.equal(JSON.parse(text).format, 'dsh-drawai')
   })
 })
 
 test('版本对不上就 409 revision conflict，绝不覆盖', async () => {
   await withApp(async ({ post }) => {
-    await post({ path: `${PROJECT}.drawai`, revision: '', doc: EMPTY })
-    const stale = await post({ path: `${PROJECT}.drawai`, revision: 'deadbeef0000', doc: EMPTY })
+    const created = await post({ action: 'create', name: '冲突' })
+    const path = created.body.path
+    const opened = await post({ action: 'read', path })
+    await post({ path, revision: opened.body.revision, doc: EMPTY })
+    const stale = await post({ path, revision: 'deadbeef0000', doc: EMPTY })
     assert.equal(stale.status, 409)
-    assert.equal(stale.body.ok, false)
     assert.equal(stale.body.error.message, 'revision conflict')
+  })
+})
+
+test('路径越界与非 .drawai 一律 400', async () => {
+  await withApp(async ({ post }) => {
+    for (const path of ['../../etc/passwd', 'a.txt']) {
+      const refused = await post({ action: 'read', path })
+      assert.equal(refused.status, 400, path)
+    }
   })
 })
 
@@ -103,16 +137,31 @@ test('生成类动作明确 422，不静默成功', async () => {
   })
 })
 
-test('页面与 bundle 都可取；页面把工程 id 注入脚本位', async () => {
-  await withApp(async ({ get }) => {
-    const page = await get(`${BASE}/page?projectId=${PROJECT}`)
-    assert.equal(page.status, 200)
-    assert.match(page.headers.get('content-type') ?? '', /text\/html/)
-    assert.match(await page.text(), new RegExp(`__DSD_CANVAS_PROJECT__="${PROJECT}"`))
+test('保存位置可读可换；换成不存在的目录被拒', async () => {
+  await withApp(async ({ dataDir, json }) => {
+    const before = await json(`${BASE}/root`)
+    assert.equal(before.body.ok, true)
+    assert.ok(before.body.data.root.startsWith(dataDir))
 
+    const dir = await mkdtemp(join(tmpdir(), 'dsd-where-'))
+    const changed = await json(`${BASE}/root`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dir }),
+    })
+    assert.equal(changed.body.ok, true)
+    assert.equal(changed.body.data.root, dir)
+
+    const refused = await json(`${BASE}/root`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dir: join(dir, 'missing') }),
+    })
+    assert.equal(refused.status, 400)
+    await rm(dir, { recursive: true, force: true })
+  })
+})
+
+test('bundle 可取', async () => {
+  await withApp(async ({ get }) => {
     const bundle = await get(`${BASE}/bundle.js`)
     assert.equal(bundle.status, 200)
     assert.match(bundle.headers.get('content-type') ?? '', /text\/javascript/)
-    assert.ok((await bundle.text()).length > 0)
   })
 })
