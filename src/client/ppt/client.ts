@@ -64,8 +64,11 @@ export function createPptClient(deps: { fetchImpl: FetchLike }) {
  const undo = (id: string, baseRevision: number): Promise<{ revision: number }> =>
   callJson<{ revision: number }>(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/undo`, postBody({ baseRevision }))
 
- const exportDeck = (id: string): Promise<ExportView> =>
-  callJson<ExportView>(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/export`, { method: 'POST' })
+ const exportDeck = (id: string, dest = ''): Promise<ExportView> =>
+  callJson<ExportView>(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/export`, {
+   method: 'POST',
+   ...(dest === '' ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dest }) }),
+  })
 
  const engine = (): Promise<EngineStatusView> => callJson<EngineStatusView>(deps.fetchImpl, `${API}/engine`, { cache: 'no-store' })
 
@@ -83,8 +86,11 @@ export function createPptClient(deps: { fetchImpl: FetchLike }) {
   callJson<{ meta: { id: string; title: string } }>(deps.fetchImpl, `${API}/projects/import`, postBody({ path, ...(title === undefined ? {} : { title }) }))
 
  /** S5：异步导出队列。 */
- const enqueueExport = (id: string): Promise<ExportJobView> =>
-  callJson<ExportJobView>(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/export/jobs`, { method: 'POST' })
+ const enqueueExport = (id: string, dest = ''): Promise<ExportJobView> =>
+  callJson<ExportJobView>(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/export/jobs`, {
+   method: 'POST',
+   ...(dest === '' ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dest }) }),
+  })
 
  const exportJob = (id: string, jobId: string): Promise<ExportJobView> =>
   callJson<ExportJobView>(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/export/jobs/${encodeURIComponent(jobId)}`, { cache: 'no-store' })

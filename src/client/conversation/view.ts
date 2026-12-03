@@ -11,8 +11,7 @@ import { bindFetch } from '../fetch.js'
 import { createConversationShell } from './shell.js'
 import { createFilesClient } from './files.js'
 import { createQuestionsClient } from './questions.js'
-import { createWorksClient } from './works.js'
-import { listModels } from './models.js'
+import { createSessionsClient } from './sessions.js'
 import { listSkills } from './skills.js'
 import { cancelSubagent, listSubagents } from './subagents.js'
 import { CONVERSATION_CSS as SHELL_CSS } from './style.js'
@@ -26,8 +25,6 @@ export interface ConversationDeps {
   fetchImpl?: FetchLike | undefined
   /** 与工位共用的对话客户端；缺省时按 fetch 新建一个。 */
   chat?: ChatClient | undefined
-  /** 打开作品库（整页面板注入）；缺省时面板只列不跳。 */
-  openWorks?: () => void
 }
 
 /**
@@ -43,14 +40,12 @@ export function createConversationPage(deps: ConversationDeps): unknown {
     React: deps.React,
     t: deps.t,
     chat: deps.chat ?? createChatClient({ fetchImpl: upstream }),
+    sessions: createSessionsClient({ fetchImpl: upstream }),
     files: createFilesClient({ fetchImpl: upstream }),
     questions: createQuestionsClient({ fetchImpl: upstream }),
-    works: createWorksClient({ fetchImpl: upstream }),
-    models: () => listModels(upstream),
     skills: () => listSkills(upstream),
     subagents: conversationId => listSubagents(upstream, conversationId),
     cancelSubagent: sessionId => cancelSubagent(upstream, sessionId),
-    ...(deps.openWorks === undefined ? {} : { openWorks: deps.openWorks }),
   })
 }
 

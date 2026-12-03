@@ -27,8 +27,11 @@ export function createStationClient(deps: { fetchImpl: FetchLike }) {
  const check = (id: string): Promise<{ ok: boolean; issues: Array<{ level: string; code: string; message: string }> }> =>
   callJson(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/check`, { method: 'POST' })
 
- const exportStation = (id: string): Promise<{ revision: number; files: Array<{ name: string; path: string; bytes: number }>; issues: Array<{ level: string; message: string }>; degraded: string[] }> =>
-  callJson(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/station/export`, { method: 'POST' })
+ const exportStation = (id: string, dest = ''): Promise<{ revision: number; files: Array<{ name: string; path: string; bytes: number }>; issues: Array<{ level: string; message: string }>; degraded: string[] }> =>
+  callJson(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/station/export`, {
+   method: 'POST',
+   ...(dest === '' ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dest }) }),
+  })
 
  const create = (kind: 'page' | 'card' | 'text', title: string, payload: StationPayload): Promise<{ meta: { id: string } }> =>
   callJson(deps.fetchImpl, `${API}/projects`, {

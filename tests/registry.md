@@ -17,6 +17,8 @@
 | `src/client` | unit | node | `tests/unit/theme.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/client-place-pill.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/nav-mode.test.mjs` | fast, isolated |
+| `src/client` | unit | node | `tests/unit/conversation-composer.test.mjs` | fast, isolated |
+| `src/client` | unit | node | `tests/unit/conversation-sessions.test.mjs` | fast, isolated |
 | `src/host` | unit | node | `tests/unit/export-dest.test.mjs` | fast, tmpdir |
 | `src/shared` | unit | node | `tests/unit/motion.test.mjs` | fast, isolated |
 | `src/host` | unit | node | `tests/unit/thread-store.test.mjs` | fast, tmpdir |
