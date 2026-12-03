@@ -1,17 +1,49 @@
 /**
- * `/` 允许清单：只列设计相关技能。
+ * `/` 菜单的设计技能目录（design skill catalog）。
  *
- * 宿主 `skills.list()` 返回的是技能摘要（名字/标题），这里按名字过滤，
- * 不把普通工具、MCP 工具或无关技能倒给用户（`SPEC-P2` §4.1）。
+ * 唯一来源是宿主 `ctx.skills` 注册表：`snapshot()` 带 `cwd` 读取，按
+ * `userInvocable` 过滤，再按显式设计白名单收窄。这样与 DeepSeek Harness 的
+ * `skill/list` 语义一致：菜单只展示用户能直接 `/name` 调用的技能。
+ *
+ * 与旧实现的差别：不再用名字子串猜设计技能，也不再丢弃 `complete` 标志；
+ * 首拉失败返回 `complete=false`，由客户端重试，避免菜单永久为空。
  */
 
-import type { SkillOption } from '../../shared/chat-contract.js'
-import { readSkillRows } from '../skill-rows.js'
+import type { SkillCatalog, SkillOption } from '../../shared/chat-contract.js'
 
 interface SkillHost {
   get(name: string): unknown
 }
 
+/** 设计域显式白名单；顺序即菜单顺序。名字必须是技能 frontmatter 的 `name`。 */
+export const DESIGN_SKILL_NAMES: readonly string[] = [
+  'design-core',
+  'guizang-page-skill',
+  'guizang-ppt-skill',
+  'guizang-social-card-skill',
+  'magazine-web-ppt',
+  'web-design',
+  'web-design-guidelines',
+  'emil-design-eng',
+  'humanizer-zh',
+  'dsh-ppt',
+]
+
+const ORDER = new Map(DESIGN_SKILL_NAMES.map((name, index) => [name, index]))
+
+/** 宿主技能服务的结构面；只声明用到的入口。 */
+interface SkillServiceLike {
+  snapshot?(options?: { cwd?: string; signal?: AbortSignal }): Promise<{ skills?: unknown[]; complete?: boolean }>
+  list?(options?: { cwd?: string; signal?: AbortSignal }): Promise<unknown[]>
+}
+
+export interface SkillCatalogOptions {
+  /** 会话工作目录；有它才能看到工程级技能。 */
+  cwd?: string
+  signal?: AbortSignal
+}
+
+/** 兼容旧调用：从任意摘要里取名字。 */
 export function skillNameOf(item: unknown): string {
   if (typeof item === 'string') return item
   if (typeof item !== 'object' || item === null) return ''
@@ -22,29 +54,75 @@ export function skillNameOf(item: unknown): string {
   return ''
 }
 
-const DESIGN_KEYS = ['ppt', 'deck', 'page', 'card', 'humanizer', 'de-ai', 'guizang'] as const
-
-/** 是否允许出现在 `/` 菜单里。 */
-function isDesignSkill(name: string): boolean {
-  const lower = name.toLowerCase()
-  return DESIGN_KEYS.some(key => lower.includes(key)) || lower.startsWith('design-')
+function textOf(value: unknown): string {
+  return typeof value === 'string' ? value.replaceAll(/\s+/g, ' ').trim() : ''
 }
 
-function toOption(item: unknown): SkillOption | null {
+function invocationOf(item: unknown): { modelInvocable: boolean; userInvocable: boolean } {
+  if (typeof item !== 'object' || item === null) return { modelInvocable: true, userInvocable: true }
+  const invocation = (item as { invocation?: unknown }).invocation
+  if (typeof invocation !== 'object' || invocation === null) return { modelInvocable: true, userInvocable: true }
+  const row = invocation as { modelInvocable?: unknown; userInvocable?: unknown }
+  return {
+    modelInvocable: row.modelInvocable !== false,
+    userInvocable: row.userInvocable !== false,
+  }
+}
+
+/** 把注册表摘要投影成菜单项；不在白名单或不可用户调用时返回 null。 */
+export function toSkillOption(item: unknown): SkillOption | null {
   const name = skillNameOf(item)
-  if (name === '') return null
-  return isDesignSkill(name) ? { name, label: name } : null
-}
-
-function pickDesignSkills(rows: unknown[]): SkillOption[] {
-  return rows.map(toOption).filter((row): row is SkillOption => row !== null).slice(0, 20)
+  const rank = ORDER.get(name)
+  if (rank === undefined) return null
+  const invocation = invocationOf(item)
+  if (!invocation.userInvocable) return null
+  const description = textOf((item as { description?: unknown }).description)
+  return {
+    name,
+    label: name,
+    ...(description === '' ? {} : { description: description.slice(0, 160) }),
+    modelInvocable: invocation.modelInvocable,
+  }
 }
 
 /**
- * 读取允许清单；宿主缺失或抛错时返回空数组（入口仍可用）。
+ * 读取设计技能目录。
+ *
+ * 宿主缺失返回空且 `complete=false`——菜单会重试，而不是把“不可用”缓存成“没有”。
+ * 注册表抛错同样降级：`/skills` 不能拖垮对话入口；错误由客户端重试与日志观察。
  *
  * @param host - 提供 `skills` 的宿主上下文。
+ * @param options - 会话 `cwd` 与取消信号。
  */
-export async function listDesignSkills(host: SkillHost): Promise<SkillOption[]> {
-  return pickDesignSkills(await readSkillRows(host))
+export async function listDesignSkills(host: SkillHost, options: SkillCatalogOptions = {}): Promise<SkillCatalog> {
+  const service = host.get('skills') as SkillServiceLike | undefined
+  if (service === undefined) return { items: [], complete: false }
+  try {
+    const request = {
+      ...(options.cwd === undefined || options.cwd === '' ? {} : { cwd: options.cwd }),
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
+    }
+    let rows: unknown[] = []
+    let complete = true
+    if (typeof service.snapshot === 'function') {
+      const snapshot = await service.snapshot(request)
+      rows = snapshot.skills ?? []
+      complete = snapshot.complete !== false
+    } else if (typeof service.list === 'function') {
+      rows = await service.list(request)
+    }
+    const seen = new Set<string>()
+    const items: SkillOption[] = []
+    for (const row of rows) {
+      const option = toSkillOption(row)
+      if (option === null || seen.has(option.name)) continue
+      seen.add(option.name)
+      items.push(option)
+    }
+    items.sort((left, right) => (ORDER.get(left.name) ?? 0) - (ORDER.get(right.name) ?? 0))
+    return { items, complete }
+  } catch {
+    // provider 来自第三方插件；这里只做菜单降级，错误通过 complete=false 暴露给重试。
+    return { items: [], complete: false }
+  }
 }

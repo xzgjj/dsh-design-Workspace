@@ -10,9 +10,10 @@
  * 私装的所有技能都倒进设计工作台。
  */
 
-import { readFile, stat } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+
+import { resolveDshHome } from '../config.js'
 
 /** 一个技能候选；字段名与宿主 `skills` 的摘要一致。 */
 export interface DesignSkillCandidate {
@@ -27,18 +28,20 @@ export interface DesignSkillCandidate {
 
 /** 白名单：技能目录与展示名。 */
 interface SkillSource {
-  /** 相对 DSH 根或 profile 的路径段。 */
+  /** 相对 DSH 根或歸藏包 `skills/` 的路径段。 */
   segments: readonly string[]
+  /** 目录根：DSH 主目录，或探测到的 `dsh-guizang-design/skills`。 */
+  base: 'home' | 'guizang'
   /** 缺少目录时的回退名（一般与目录名一致）。 */
   fallbackName: string
 }
 
 const SOURCES: readonly SkillSource[] = [
-  { segments: ['.dsh', 'skills', 'design-core'], fallbackName: 'design-core' },
-  { segments: ['.dsh', 'profiles', 'desktop', 'node_modules', 'dsh-guizang-design', 'skills', 'guizang-page-skill'], fallbackName: 'guizang-page-skill' },
-  { segments: ['.dsh', 'profiles', 'desktop', 'node_modules', 'dsh-guizang-design', 'skills', 'guizang-ppt-skill'], fallbackName: 'guizang-ppt-skill' },
-  { segments: ['.dsh', 'profiles', 'desktop', 'node_modules', 'dsh-guizang-design', 'skills', 'guizang-social-card-skill'], fallbackName: 'guizang-social-card-skill' },
-  { segments: ['.dsh', 'profiles', 'desktop', 'node_modules', 'dsh-guizang-design', 'skills', 'humanizer-zh'], fallbackName: 'humanizer-zh' },
+  { base: 'home', segments: ['skills', 'design-core'], fallbackName: 'design-core' },
+  { base: 'guizang', segments: ['guizang-page-skill'], fallbackName: 'guizang-page-skill' },
+  { base: 'guizang', segments: ['guizang-ppt-skill'], fallbackName: 'guizang-ppt-skill' },
+  { base: 'guizang', segments: ['guizang-social-card-skill'], fallbackName: 'guizang-social-card-skill' },
+  { base: 'guizang', segments: ['humanizer-zh'], fallbackName: 'humanizer-zh' },
 ]
 
 /** SKILL.md 的 YAML frontmatter 只需 name/description 两个字段。 */
@@ -81,9 +84,34 @@ async function readable(path: string): Promise<boolean> {
   }
 }
 
+/**
+ * 在任意 profile 的 `node_modules` 里找歸藏技能目录。
+ *
+ * 用户可能同时装 desktop / web / verify 多个 profile；包只装在其中之一。
+ * 先探测 `desktop`（最常见），再按目录名排序，保证同一台机器结果稳定。
+ *
+ * @param root - DSH 根目录。
+ */
+async function discoverGuizangRoot(root: string): Promise<string | null> {
+  const profiles = join(root, 'profiles')
+  let names: string[] = []
+  try {
+    const entries = await readdir(profiles, { withFileTypes: true })
+    names = entries.filter(entry => entry.isDirectory()).map(entry => entry.name).sort()
+  } catch {
+    return null
+  }
+  if (names.includes('desktop')) names = ['desktop', ...names.filter(name => name !== 'desktop')]
+  for (const name of names) {
+    const dir = join(profiles, name, 'node_modules', 'dsh-guizang-design', 'skills')
+    if (await readable(dir)) return dir
+  }
+  return null
+}
+
 /** 读一个技能的摘要；目录不存在时返回 null。 */
-async function readCandidate(root: string, source: SkillSource): Promise<DesignSkillCandidate | null> {
-  const dir = join(root, ...source.segments)
+async function readCandidate(base: string, source: SkillSource): Promise<DesignSkillCandidate | null> {
+  const dir = join(base, ...source.segments)
   if (!(await readable(dir))) return null
   const file = join(dir, 'SKILL.md')
   try {
@@ -115,9 +143,9 @@ export interface SkillProviderHost {
 /**
  * 创建只读提供方。
  *
- * @param root - DSH 根目录；测试可传临时目录。
+ * @param root - DSH 根目录（含 `skills/` 与 `profiles/`）；测试可传临时目录。
  */
-export function createDesignSkillProvider(root: string = homedir()): {
+export function createDesignSkillProvider(root: string = resolveDshHome()): {
   name: string
   list(): Promise<DesignSkillCandidate[]>
   get(candidate: DesignSkillCandidate, options: { signal?: AbortSignal }): Promise<DesignSkillCandidate & { content: string }>
@@ -125,8 +153,11 @@ export function createDesignSkillProvider(root: string = homedir()): {
   const candidates = new Map<string, DesignSkillCandidate>()
   const load = async (): Promise<DesignSkillCandidate[]> => {
     const rows: DesignSkillCandidate[] = []
+    const guizang = await discoverGuizangRoot(root)
     for (const source of SOURCES) {
-      const candidate = await readCandidate(root, source)
+      const base = source.base === 'home' ? root : guizang
+      if (base === null) continue
+      const candidate = await readCandidate(base, source)
       if (candidate !== null) {
         candidates.set(candidate.name, candidate)
         rows.push(candidate)

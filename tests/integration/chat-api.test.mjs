@@ -40,7 +40,17 @@ function fakeHost(plan = '{"kind":"ppt","title":"季度复盘","outline":["封�
     get(name) {
       if (name === 'llm') return llm
       if (name === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'deepseek', model: 'v4' }) }
-      if (name === 'skills') return { list: async () => [{ name: 'dsh-ppt' }, { name: 'guizang-page' }, { name: 'random-tool' }] }
+      if (name === 'skills') return {
+        snapshot: async () => ({
+          complete: true,
+          skills: [
+            { name: 'dsh-ppt', description: '演示文稿', invocation: { userInvocable: true } },
+            { name: 'guizang-page-skill', description: '网页', invocation: { userInvocable: true } },
+            { name: 'office-pptx', description: '通用办公', invocation: { userInvocable: true } },
+            { name: 'random-tool' },
+          ],
+        }),
+      }
       return undefined
     },
   }
@@ -90,10 +100,12 @@ test('POST /chat/stream：先 run、再 delta、再 plan、最后 done 并落库
   })
 })
 
-test('GET /skills：只返回设计相关技能', async () => {
+test('GET /skills：只返回设计白名单内、且用户可调用的技能', async () => {
   await withApp(async ({ call }) => {
     const body = await (await call('/des-design/api/skills')).json()
-    assert.deepEqual(body.data.items.map(item => item.name), ['dsh-ppt', 'guizang-page'])
+    assert.deepEqual(body.data.items.map(item => item.name), ['guizang-page-skill', 'dsh-ppt'])
+    assert.equal(body.data.complete, true)
+    assert.equal(body.data.items[0].description, '网页')
   })
 })
 

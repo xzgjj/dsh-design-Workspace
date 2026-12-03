@@ -12,7 +12,7 @@ import type {
   ChatRequest,
   ChatStreamEvent,
   ChatTurn,
-  SkillOption,
+  SkillCatalog,
 } from '../../shared/chat-contract.js'
 import type { ProjectKind } from '../../shared/contract.js'
 import { isRecord } from '../../shared/guards.js'
@@ -29,6 +29,8 @@ export interface ChatServiceDeps {
   dataDir: string
   model: ModelDeps
   host: { get(name: string): unknown }
+  /** 把会话 id 解析成工作目录；没有会话或未指定工作区时返回 undefined。 */
+  cwdOf?: (conversationId: string) => Promise<string | undefined>
   /** 旁路追踪；缺省关闭，不影响对话主链路。 */
   trace?: TraceRecorder
 }
@@ -179,8 +181,17 @@ export class ChatService {
     }
   }
 
-  /** `/` 允许清单。 */
-  async skills(): Promise<SkillOption[]> {
-    return listDesignSkills(this.deps.host)
+  /**
+   * `/` 设计技能目录。
+   *
+   * @param options - `conversationId` 用于解析会话工作目录；`cwd` 为显式覆盖。
+   */
+  async skills(options: { conversationId?: string; cwd?: string } = {}): Promise<SkillCatalog> {
+    const conversationId = options.conversationId
+    let cwd = options.cwd
+    if (cwd === undefined && conversationId !== undefined && conversationId !== '') {
+      cwd = await this.deps.cwdOf?.(conversationId).catch(() => undefined)
+    }
+    return listDesignSkills(this.deps.host, cwd === undefined ? {} : { cwd })
   }
 }

@@ -73,14 +73,14 @@ test('工厂包装保留原 setup 且 create / resume 都套同一层', async ()
     create: async options => {
       order.push('create')
       const scope = fakeScope()
-      options.setup?.(scope)
+      await options.setup?.(scope)
       scopes.push(scope)
       return { agent: {}, dispose: async () => {} }
     },
     resume: async options => {
       order.push('resume')
       const scope = fakeScope()
-      options.setup?.(scope)
+      await options.setup?.(scope)
       scopes.push(scope)
       return { agent: {}, dispose: async () => {} }
     },
@@ -94,4 +94,47 @@ test('工厂包装保留原 setup 且 create / resume 都套同一层', async ()
     assert.equal(scope.calls[0][1].name, 'design-workbench')
     assert.equal(scope.calls[1][0], 'guard')
   }
+})
+
+test('工厂在 setup 内挂载 des-design preset，create/resume 都挂且只登记一次', async () => {
+  const mounted = []
+  let resolves = 0
+  const presets = {
+    resolve: async () => {
+      resolves += 1
+      return { id: 'des-design' }
+    },
+    register: async () => async () => {},
+    mount: async (_ctx, id) => {
+      mounted.push(id)
+    },
+  }
+  const factory = {
+    create: async options => {
+      await options.setup?.({ on: () => () => {}, systemPrompt: { section: () => () => {} } })
+      return { agent: {}, dispose: async () => {} }
+    },
+    resume: async options => {
+      await options.setup?.({ on: () => () => {}, systemPrompt: { section: () => () => {} } })
+      return { agent: {}, dispose: async () => {} }
+    },
+  }
+  const wrapped = designFactory(factory, presets)
+  await wrapped.create({ sessionId: 's1' })
+  await wrapped.resume({ resumeSessionId: 's1' })
+  assert.deepEqual(mounted, ['des-design', 'des-design'])
+  assert.equal(resolves, 1)
+})
+
+test('preset 不可挂载时保持旧装配（不阻塞 create）', async () => {
+  const factory = {
+    create: async options => {
+      const scope = fakeScope()
+      await options.setup?.(scope)
+      assert.deepEqual(scope.calls.map(call => call[0]), ['section', 'guard'])
+      return { agent: {}, dispose: async () => {} }
+    },
+  }
+  const wrapped = designFactory(factory, { resolve: async () => ({ id: 'des-design' }), register: async () => async () => {} })
+  await wrapped.create({ sessionId: 's1' })
 })

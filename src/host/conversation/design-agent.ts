@@ -14,6 +14,7 @@
  */
 
 import type { AgentFactoryLike, AgentHandleLike, AgentSetupContext } from '../../vendor/rea/host/agent.js'
+import { ensurePreset, type PresetRegistryLike } from './preset.js'
 
 /** 上游逆向人格段的 section 名；在设计域里被替换，而不是叠加。 */
 export const SUPPRESSED_SECTION = 'rea-workbench'
@@ -82,19 +83,34 @@ export function mountDesignScope(context: AgentSetupContext): void {
 }
 
 /**
- * 包装上游 agent 工厂：原 setup 先跑（保留问题通道与联网工具），再挂设计域。
+ * 包装上游 agent 工厂：原 setup 先跑（保留问题通道与联网工具），再挂设计域，
+ * 最后把 Agent 挂到 `des-design` preset 上。
+ *
+ * 最后一步是技能链路的前提：`tool-skill` 注册在 preset 层，没有 `mount` 就只有
+ * 人格与守卫，`/技能名` 永远不会被识别。`ensurePreset` 在同一个工厂里只跑一次，
+ * create 与 resume 共用同一份登记结果。
  *
  * @param factory - 宿主 `agents` 服务。
+ * @param presets - 宿主 `agentPresets` 服务；没有 `mount` 时保持旧装配（技能不可用）。
  * @returns 同形工厂；`create`/`resume` 都套同一层。
  */
-export function designFactory(factory: AgentFactoryLike): AgentFactoryLike {
-  const decorate = (setup: ((context: AgentSetupContext) => void) | undefined) => (context: AgentSetupContext): void => {
-    const scoped = designScopedContext(context)
-    setup?.(scoped)
-    mountDesignScope(scoped)
+export function designFactory(factory: AgentFactoryLike, presets?: PresetRegistryLike): AgentFactoryLike {
+  const mountable = presets?.mount === undefined ? undefined : presets
+  let ready: Promise<string> | undefined
+  const mountPreset = async (context: AgentSetupContext): Promise<void> => {
+    if (mountable === undefined) return
+    ready ??= ensurePreset(mountable)
+    await mountable.mount?.(context, await ready)
   }
+  const decorate = (setup: ((context: AgentSetupContext) => void) | undefined) =>
+    async (context: AgentSetupContext): Promise<void> => {
+      const scoped = designScopedContext(context)
+      await setup?.(scoped)
+      mountDesignScope(scoped)
+      await mountPreset(context)
+    }
   return {
-    create: (options): Promise<AgentHandleLike> => factory.create({ ...options, setup: decorate(options.setup) }),
-    resume: (options): Promise<AgentHandleLike> => factory.resume({ ...options, setup: decorate(options.setup) }),
+    create: (options): Promise<AgentHandleLike> => factory.create({ ...options, setup: decorate(options.setup) as unknown as (context: AgentSetupContext) => void }),
+    resume: (options): Promise<AgentHandleLike> => factory.resume({ ...options, setup: decorate(options.setup) as unknown as (context: AgentSetupContext) => void }),
   }
 }

@@ -84,10 +84,19 @@ export type ChatStreamEvent =
   | { type: 'done'; threadId: string; turn: ChatTurn }
   | { type: 'error'; code: string; message: string; canceled?: boolean }
 
-/** `/skills` 返回项：只列设计相关允许清单。 */
+/** `/skills` 返回项：只列设计相关、且用户可 `/name` 调用的技能。 */
 export interface SkillOption {
   name: string
   label: string
+  description?: string
+  /** 是否允许模型通过 `skill` 工具加载；用户手势不受它限制。 */
+  modelInvocable?: boolean
+}
+
+/** `/skills` 的完整目录；`complete=false` 表示注册表尚未扫完，客户端应重试。 */
+export interface SkillCatalog {
+  items: SkillOption[]
+  complete: boolean
 }
 
 /** 拖入文件落盘结果。 */

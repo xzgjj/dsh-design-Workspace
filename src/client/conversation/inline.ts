@@ -12,7 +12,7 @@
 import type { StreamFrame, TurnView } from '../../shared/chat-view.js'
 import type { ChatClient } from './chat-client.js'
 import type { FilesClient } from './files.js'
-import type { SkillRow } from './skills.js'
+import type { SkillCatalogView, SkillRow } from './skills.js'
 import { appendTurn } from './sse.js'
 import { useSendRunner } from './send-loop.js'
 import { replaceToken, quoteMention, type TokenHit } from './composer-token.js'
@@ -47,15 +47,16 @@ export interface InlineChatDeps {
  stationKey?: string
  /** 文件引用、拖入与技能清单；缺省时 `@` 只有空列表。 */
  files?: FilesClient
- skills?: () => Promise<SkillRow[]>
+ skills?: (conversationId?: string) => Promise<SkillCatalogView>
  /**
   * 受控草稿的读取函数（不是快照值）。
   *
-  * 工位组件由外壳在每次状态变化时重渲染，草稿必须"读最新"，
-  * 否则示例卡填进去的字会被上一帧的旧值盖掉。
+  * 只在挂载时读一次；之后以组件内的本地状态为准，`onDraft` 负责跨帧持久化。
   */
  readonly readDraft: () => string
  onDraft: (value: string) => void
+ /** 外部写草稿（示例卡、切换工位）时通知组件；缺省时只在挂载时读一次。 */
+ subscribeDraft?: (listener: (value: string) => void) => () => void
  /** 当前会话变化时通知外层（工作区面板据此高亮当前行）。 */
  onSession?: (id: string) => void
  /** 每回合完成后回调，工位据此判断要不要建工程。 */
@@ -120,6 +121,27 @@ function useInline(deps: InlineChatDeps, controlled: InlineSessionView | null) {
  const runner = useSendRunner(React, deps.chat)
  const idRef = React.useRef(conversationId)
  idRef.current = conversationId
+ /** 输入框的唯一状态源；受控组件必须由它驱动，不能直接读外部 Map。 */
+ const [draft, setDraft] = React.useState(deps.readDraft())
+ const draftRef = React.useRef(draft)
+ draftRef.current = draft
+
+ const writeDraft = (value: string): void => {
+  if (draftRef.current === value) return
+  draftRef.current = value
+  setDraft(value)
+  deps.onDraft(value)
+ }
+
+ React.useEffect(() => {
+  const subscribe = deps.subscribeDraft
+  if (subscribe === undefined) return undefined
+  return subscribe(value => {
+   if (value === draftRef.current) return
+   draftRef.current = value
+   setDraft(value)
+  })
+ }, [])
 
  React.useEffect(() => {
   if (controlled !== null) {
@@ -177,7 +199,7 @@ function useInline(deps: InlineChatDeps, controlled: InlineSessionView | null) {
  const stop = (): void => runner.stop(conversationId)
 
  const send = (): void => {
-  const message = deps.readDraft().trim()
+  const message = draftRef.current.trim()
   if (message === '') return
   runner.start({
    message,
@@ -188,12 +210,12 @@ function useInline(deps: InlineChatDeps, controlled: InlineSessionView | null) {
     setFailure('')
     setStreaming('')
     sink.append(localTurn('user', message))
-    deps.onDraft('')
+    writeDraft('')
    },
   })
  }
 
- return { conversationId, turns, streaming, busy: runner.busy, failure, send, stop, setFailure }
+ return { conversationId, turns, streaming, busy: runner.busy, failure, send, stop, setFailure, draft, writeDraft }
 }
 
 function renderRows(deps: InlineChatDeps, state: ReturnType<typeof useInline>): unknown[] {
@@ -257,9 +279,9 @@ export function createInlineChat(deps: InlineChatDeps): unknown {
    skills: skillRows,
    boxRef,
    onInsert: (insert: string, token: TokenHit) => {
-    const next = replaceToken(deps.readDraft(), token, insert)
+    const next = replaceToken(state.draft, token, insert)
     caretRef.current = next.caret
-    deps.onDraft(next.text)
+    state.writeDraft(next.text)
    },
   })
 
@@ -268,20 +290,22 @@ export function createInlineChat(deps: InlineChatDeps): unknown {
    const caret = caretRef.current
    caretRef.current = null
    restoreCaret(inputRef, caret)
-  }, [deps.readDraft()])
+  }, [state.draft])
 
+  // 每次 `/` 菜单展开都拉一次：安装/更新技能后无需重启，失败也能下次重试。
   React.useEffect(() => {
-   if (picker.view?.kind !== 'slash' || skillRows.length > 0 || deps.skills === undefined) return
+   if (picker.view?.kind !== 'slash' || deps.skills === undefined) return
    let alive = true
-   void deps.skills().then(list => {
-    if (alive) setSkillRows(list)
+   void deps.skills(state.conversationId).then(catalog => {
+    if (alive) setSkillRows(catalog.rows)
    }).catch(() => {
+    // 目录失败只影响菜单：保留空列表，下次展开重试，输入本身不受影响。
     if (alive) setSkillRows([])
    })
    return () => {
     alive = false
    }
-  }, [picker.view?.kind, skillRows.length, deps.skills])
+  }, [picker.view?.kind, state.conversationId, deps.skills])
 
   const importFiles = async (files: FileList | File[]): Promise<void> => {
    if (deps.files === undefined) return
@@ -292,8 +316,8 @@ export function createInlineChat(deps: InlineChatDeps): unknown {
     }
     try {
      const saved = await deps.files.importFile(file.name, await readFileAsBase64(file))
-     const draft = deps.readDraft()
-     deps.onDraft(`${draft}${draft === '' ? '' : ' '}${quoteMention(saved.path)} `)
+     const draft = state.draft
+     state.writeDraft(`${draft}${draft === '' ? '' : ' '}${quoteMention(saved.path)} `)
     } catch (error) {
      state.setFailure(error instanceof Error ? error.message : String(error))
     }
@@ -342,14 +366,14 @@ export function createInlineChat(deps: InlineChatDeps): unknown {
      React.createElement('textarea', {
       className: 'dsdc-input',
       rows: 3,
-      value: deps.readDraft(),
+      value: state.draft,
       placeholder: deps.t('chat.placeholder'),
       'aria-label': deps.t('chat.placeholder'),
       ref: inputRef,
       onKeyDown: (event: unknown) => {
-       const key = event as { key?: string; shiftKey?: boolean; preventDefault?: () => void }
+       const key = event as { key?: string; shiftKey?: boolean; isComposing?: boolean; preventDefault?: () => void }
        if (picker.onKey(key)) return
-       if (key.key !== 'Enter' || key.shiftKey === true) return
+       if (key.key !== 'Enter' || key.shiftKey === true || key.isComposing === true) return
        key.preventDefault?.()
        picker.close()
        stickRef.current = true
@@ -357,7 +381,7 @@ export function createInlineChat(deps: InlineChatDeps): unknown {
       },
       onChange: (event: unknown) => {
        const input = event as { target: { value: string; selectionStart?: number | null } }
-       deps.onDraft(input.target.value)
+       state.writeDraft(input.target.value)
        picker.sync(input.target.value, input.target.selectionStart ?? input.target.value.length)
       },
       onKeyUp: (event: unknown) => {
@@ -379,7 +403,7 @@ export function createInlineChat(deps: InlineChatDeps): unknown {
        type: 'button',
        className: 'dsdc-btn',
        'data-primary': 'true',
-       disabled: state.busy ? false : deps.readDraft().trim() === '',
+       disabled: state.busy ? false : state.draft.trim() === '',
        onClick: () => {
         picker.close()
         if (state.busy) state.stop()

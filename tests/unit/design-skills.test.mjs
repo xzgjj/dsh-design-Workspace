@@ -21,10 +21,10 @@ async function makeSkill(root, segments, body) {
 
 test('只收白名单目录，解析 name/description 并读取正文', async () => {
   const root = await mkdtemp(join(tmpdir(), 'dsd-skill-'))
-  const core = await makeSkill(root, ['.dsh', 'skills', 'design-core'], '---\nname: design-core\ndescription: 设计核心方法\n---\n# Body\n')
-  await makeSkill(root, ['.dsh', 'profiles', 'desktop', 'node_modules', 'dsh-guizang-design', 'skills', 'humanizer-zh'], '---\nname: humanizer-zh\ndescription: >\n  去 AI 味\n  改写\n---\n正文\n')
+  const core = await makeSkill(root, ['skills', 'design-core'], '---\nname: design-core\ndescription: 设计核心方法\n---\n# Body\n')
+  await makeSkill(root, ['profiles', 'desktop', 'node_modules', 'dsh-guizang-design', 'skills', 'humanizer-zh'], '---\nname: humanizer-zh\ndescription: >\n  去 AI 味\n  改写\n---\n正文\n')
   // 不在白名单的目录不应出现。
-  await makeSkill(root, ['.dsh', 'skills', 'random-skill'], '---\nname: random-skill\ndescription: x\n---\n')
+  await makeSkill(root, ['skills', 'random-skill'], '---\nname: random-skill\ndescription: x\n---\n')
 
   const provider = createDesignSkillProvider(root)
   const rows = await provider.list()
@@ -35,6 +35,13 @@ test('只收白名单目录，解析 name/description 并读取正文', async ()
   const detail = await provider.get(rows[0], {})
   assert.equal(detail.content.includes('# Body'), true)
   await assert.rejects(() => provider.get({ ...rows[0], name: 'nope' }, {}), /unknown design skill/)
+})
+
+test('歸藏技能可从任意 profile 探测到，不写死 desktop', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'dsd-skill-profile-'))
+  await makeSkill(root, ['profiles', 'web', 'node_modules', 'dsh-guizang-design', 'skills', 'guizang-page-skill'], '---\nname: guizang-page-skill\ndescription: 网页\n---\n')
+  const rows = await createDesignSkillProvider(root).list()
+  assert.deepEqual(rows.map(row => row.name), ['guizang-page-skill'])
 })
 
 test('目录全缺时返回空列表，不抛错', async () => {

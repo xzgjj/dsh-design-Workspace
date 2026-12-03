@@ -7,6 +7,7 @@ import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { DESIGN_PERSONA } from '../../lib/host/index.js'
 import { PRESET_FILE, PRESET_TOOLS, assertToolSurface, presetDefinition, presetOrder, readPresetRows, ensurePreset } from '../../lib/host/index.js'
 
 test('有花名册时「设计模式」排在已有条目之后', async () => {
@@ -43,12 +44,37 @@ test('四类工具：file / goal / plan / skill，且包名不带 mcp', () => {
   assert.ok(PRESET_TOOLS.every(row => !row.name.startsWith('mcp__')))
 })
 
-test('声明行 = persona + 四类工具，顺序固定', () => {
+test('plan-mode 行必须带非空 section，否则挂载即抛', () => {
+  const plan = presetDefinition().plugins.find(row => row.id === 'planning')
+  assert.equal(plan.name, 'cordis:group')
+  assert.deepEqual(plan.isolate, { planMode: true })
+  assert.equal(typeof plan.config[0].config.section, 'string')
+  assert.ok(plan.config[0].config.section.trim().length > 0)
+})
+
+test('persona 只用宿主已注册变量，避免运行期未知变量报错', () => {
+  assert.equal(typeof DESIGN_PERSONA, 'string')
+  assert.ok(!DESIGN_PERSONA.includes('{{cwd}}'))
+  assert.ok(!/\{\{/.test(DESIGN_PERSONA))
+})
+
+test('声明行 = file/goal + plan 组 + 技能发现器 + skill，身份不重复挂', () => {
   const definition = presetDefinition()
   assert.equal(definition.id, 'des-design')
-  assert.equal(definition.plugins.length, 5)
-  assert.equal(definition.plugins[0].id, 'persona')
-  assert.deepEqual(definition.plugins.slice(1).map(row => row.id), PRESET_TOOLS.map(row => row.id))
+  assert.deepEqual(definition.plugins.map(row => row.id), [
+    'tool-str-replace-editor',
+    'tool-goal',
+    'planning',
+    'skill-filesystem',
+    'tool-skill',
+  ])
+  assert.ok(definition.plugins.every(row => row.id !== 'persona'))
+})
+
+test('技能发现器不占工具位，工具面仍是四类', () => {
+  const skillRows = presetDefinition().plugins.filter(row => row.id.includes('skill'))
+  assert.deepEqual(skillRows.map(row => row.id), ['skill-filesystem', 'tool-skill'])
+  assert.equal(PRESET_TOOLS.length, 4)
 })
 
 test('工具面被污染时断言必须失败', () => {

@@ -15,7 +15,7 @@ import type { ChatClient } from './chat-client.js'
 import type { SessionHistory, SessionsClient } from './sessions.js'
 import type { FilesClient } from './files.js'
 import type { QuestionsClient } from './questions.js'
-import type { SkillRow } from './skills.js'
+import type { SkillCatalogView, SkillRow } from './skills.js'
 import type { SubagentList } from './subagents.js'
 import { useDialogue } from './dialogue.js'
 import { renderComposer, restoreCaret } from './composer.js'
@@ -43,8 +43,8 @@ export interface ConversationShellDeps {
   files?: FilesClient
   /** `ask_user_question` 轮询；缺省时不显示选择卡。 */
   questions?: QuestionsClient
-  /** `/` 菜单里的技能清单。 */
-  skills?: () => Promise<SkillRow[]>
+  /** `/` 菜单里的技能清单；带会话 id 以便宿主解析工作目录。 */
+  skills?: (conversationId?: string) => Promise<SkillCatalogView>
   /** 子代理列表与取消；缺省时统计页显示"未启用"。 */
   subagents?: (conversationId: string) => Promise<SubagentList>
   cancelSubagent?: (sessionId: string) => Promise<boolean>
@@ -100,19 +100,20 @@ export function createConversationShell(deps: ConversationShellDeps): unknown {
       restoreCaret(inputRef, caret)
     }, [state.draft])
 
-    // `/` 第一次展开时拉技能清单；失败就只留内置命令。
+    // 每次 `/` 菜单展开都拉一次：安装/更新技能后无需重启，失败也能下次重试。
     React.useEffect(() => {
-      if (picker.view?.kind !== 'slash' || skillRows.length > 0 || deps.skills === undefined) return
+      if (picker.view?.kind !== 'slash' || deps.skills === undefined) return
       let alive = true
-      void deps.skills().then(list => {
-        if (alive) setSkillRows(list)
+      void deps.skills(state.dialogue.conversationId).then(catalog => {
+        if (alive) setSkillRows(catalog.rows)
       }).catch(() => {
+        // 目录失败只影响菜单：保留空列表，下次展开重试，输入本身不受影响。
         if (alive) setSkillRows([])
       })
       return () => {
         alive = false
       }
-    }, [picker.view?.kind, skillRows.length, deps.skills])
+    }, [picker.view?.kind, state.dialogue.conversationId, deps.skills])
 
     // 子代理栏只在统计页轮询；切走立即停。
     React.useEffect(() => {

@@ -50,7 +50,7 @@ function find(node, predicate) {
  return null
 }
 
-function mount() {
+function mount(options = {}) {
  const fake = fakeReact()
  const calls = []
  let draft = ''
@@ -74,6 +74,7 @@ function mount() {
   chat,
   readDraft: () => draft,
   onDraft: value => { draft = value },
+  ...(options.subscribeDraft === undefined ? {} : { subscribeDraft: options.subscribeDraft }),
  })
  let tree = null
  const render = () => { fake.begin(); tree = comp(); return tree }
@@ -84,6 +85,7 @@ function mount() {
   tree: () => tree,
   runEffects: () => fake.effects.forEach(effect => effect()),
   setDraft: value => { draft = value },
+  persisted: () => draft,
  }
 }
 
@@ -175,4 +177,25 @@ test('受控 session 直接渲染历史，发送沿用该会话 id', async () =>
  textarea.props.onKeyDown({ key: 'Enter', shiftKey: false, preventDefault: () => {} })
  await tick()
  assert.deepEqual(calls, [{ message: '继续', conversationId: 'c9' }])
+})
+
+test('输入由组件本地状态驱动：外部 readDraft 不更新也不回弹', () => {
+ const box = mount()
+ const textarea = find(box.tree(), node => node.type === 'textarea')
+ // 只模拟浏览器输入，不调用 box.setDraft：旧实现会在这里回弹到空串。
+ textarea.props.onChange({ target: { value: '继续输入', selectionStart: 4 } })
+ box.render()
+ const next = find(box.tree(), node => node.type === 'textarea')
+ assert.equal(next.props.value, '继续输入')
+ assert.equal(box.persisted(), '继续输入')
+})
+
+test('外部写草稿（示例卡/切工位）通过订阅同步进输入框', () => {
+ let listener = null
+ const box = mount({ subscribeDraft: fn => { listener = fn; return () => {} } })
+ box.runEffects()
+ listener('来自示例卡')
+ box.render()
+ const textarea = find(box.tree(), node => node.type === 'textarea')
+ assert.equal(textarea.props.value, '来自示例卡')
 })

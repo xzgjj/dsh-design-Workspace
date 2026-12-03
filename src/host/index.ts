@@ -9,7 +9,7 @@
  */
 
 import pkg from '../../package.json' with { type: 'json' }
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { API_PREFIX } from '../shared/contract.js'
 import { createApp } from './app.js'
 import { resolveConfig, resolveDshHome } from './config.js'
@@ -28,7 +28,7 @@ import { ChatService } from './services/chat.js'
 import type { LlmLike } from './conversation/model-chat.js'
 import type { AgentFactoryLike } from './host-seam.js'
 import { createReaDeps, disposeRea, mountReaRoutes } from './conversation/rea-mount.js'
-import { designFactory } from './conversation/design-agent.js'
+import { DESIGN_PERSONA, designFactory } from './conversation/design-agent.js'
 import { mountDesignSkills } from './conversation/design-skills.js'
 import { readModelProviders, type LlmCatalogLike } from './conversation/model-catalog.js'
 import { AnnotationService } from './services/annotations.js'
@@ -101,6 +101,7 @@ export { validateStationPayload, emptyPayload } from '../shared/station-payload.
 export { diffParagraphs, chooseSegment } from '../shared/station-diff.js'
 export { runDesignChat, shouldPlan } from './conversation/model-chat.js'
 export { PRESET_ID, PRESET_TOOLS, PRESET_FILE, presetDefinition, presetOrder, readPresetRows, toolSurface, assertToolSurface, ensurePreset, DEFAULT_PRESET_ORDER } from './conversation/preset.js'
+export { DESIGN_PERSONA }
 export { readModelProviders } from './conversation/model-catalog.js'
 export { mountDesignSkills, createDesignSkillProvider } from './conversation/design-skills.js'
 export { EffortRelay } from './conversation/rea-mount.js'
@@ -174,18 +175,32 @@ export function createDataApp(
     },
   }
   // Agent 桥：宿主没有 `agents` 时返回 undefined，对话层自动退回裸模型（旧行为不变）。
-  const chat = new ChatService({ dataDir, model, host, trace: recorder })
   // 对话工作台的宿主依赖：失败/缺席都在 rea-mount 里降级，不阻断设计域路由。
   const agentFactory = host.get('agents') as AgentFactoryLike | undefined
   const reaDeps = createReaDeps({
     dataDir,
     llm: model.llm,
     selection: model.selection,
-    agents: agentFactory === undefined ? undefined : designFactory(agentFactory),
+    agents: agentFactory === undefined ? undefined : designFactory(agentFactory, host.get('agentPresets') as PresetRegistryLike | undefined),
     subagents: host.get('subagents'),
     directoryPicker: host.get('directoryPicker') as NativeDirectoryPicker | undefined,
     providers: () => readModelProviders(host.get('llm') as LlmCatalogLike | undefined),
     trace: recorder,
+  })
+  const chat = new ChatService({
+    dataDir,
+    model,
+    host,
+    trace: recorder,
+    cwdOf: async conversationId => {
+      try {
+        const view = await reaDeps.history.read(conversationId)
+        return view.workspace !== '' && isAbsolute(view.workspace) ? view.workspace : undefined
+      } catch {
+        // 会话不存在或历史读取失败：技能目录退回全局层，不阻断 `/skills`。
+        return undefined
+      }
+    },
   })
   const ppt = new PptService(dataDir, engine, recorder)
   const pageEngine = createWebEngine()

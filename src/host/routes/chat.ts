@@ -43,7 +43,10 @@ export function registerChatRoutes(app: Hono, service: ChatService, dataDir: str
   })
   guardMethod(app, `${BASE}/history`, 'GET, HEAD')
 
-  app.get(`${API_PREFIX}/skills`, async context => jsonOk({ items: await service.skills() }))
+  app.get(`${API_PREFIX}/skills`, async context => {
+    const conversationId = context.req.query('conversation')
+    return jsonOk(await service.skills(conversationId === undefined || conversationId === '' ? {} : { conversationId }))
+  })
   guardMethod(app, `${API_PREFIX}/skills`, 'GET, HEAD')
 
   app.post(`${API_PREFIX}/files/import`, async context => jsonOk(await importFile(dataDir, await readJsonBody(context.req.raw)), 201))

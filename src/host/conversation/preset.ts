@@ -23,16 +23,27 @@ const PRESET_NAME = '设计助手'
 
 const PRESET_DESCRIPTION = '设计工作台内嵌助手：文件 / 目标 / 计划 / 技能四类工具，不含 MCP 与终端。'
 
-/** 身份段（persona 行）。`{{cwd}}` 由宿主替换。 */
-const PRESET_PERSONA = [
-  '你是 DeepSeek Harness「设计工作台」的助手，工作目录 {{cwd}}。',
-  '只做设计相关的事：演示文稿、网页、图文卡片、文字改写、版式与视觉建议。',
-  '可用工具恰好四类：str_replace_editor（读改写文件）、goal（盯目标与验收）、plan（出计划）、skill（加载设计技能）。',
-  '没有联网工具、没有终端、没有子代理；需要外部事实时说明"当前无法核实"，不要编造。',
-  '先给结论，再给可执行步骤；涉及数值时标注口径与来源；不虚构用户没给的数据。',
-  '用户要求"做一份…"时，先给一版结构化计划，再等确认；不要声称已经落盘。',
-  '中文技术名词首次出现同时给中文与英文，例如"客户端模块图（client module graph）"。',
+/**
+ * 身份段不在这里：`design-agent.ts` 的 `DESIGN_PERSONA` 已经挂到 Agent 的
+ * `design-workbench` section。再挂一行 preset persona 会出现两套口径（尤其
+ * “能不能联网”相反），所以 preset 只负责工具组合。
+ */
+
+/**
+ * 计划模式身份段（`plan-mode` 的 `config.section`，非空是宿主要求）。
+ *
+ * 只描述"在计划模式里怎么工作"，不替换 persona；措辞与 DSH 基础 bundle 对齐，
+ * 避免两套规则冲突。
+ */
+const PLAN_SECTION = [
+  'You are in plan mode. Stay in plan mode until exit_plan_mode succeeds or the user switches the session mode.',
+  'Imperative language to implement changes means plan the implementation, not execute it.',
+  'Explore first with non-mutating reads; do not edit files, change configuration, commit, or carry out the plan.',
+  'When ready, call exit_plan_mode with the complete plan markdown, starting with a # title; make it the only and final tool call in that response.',
 ].join('\n')
+
+/** 计划模式组：`planMode` 服务是 per-agent 生命周期，必须放进 entry-local realm。 */
+export const PLAN_GROUP_ID = 'planning'
 
 /** 一类工具 = 一行声明。`family` 只用于界面分类与测试断言。 */
 export interface PresetToolRow {
@@ -55,11 +66,32 @@ export const PRESET_TOOLS: readonly PresetToolRow[] = [
   { family: 'skill', id: 'tool-skill', name: '@deepseek-ai/dsh-tool-skill' },
 ]
 
+/** 计划模式组行：group + isolate，内部才是 `plan-mode` 本体。 */
+export function planGroupRow(): {
+  id: string
+  name: 'cordis:group'
+  group: true
+  isolate: { planMode: true }
+  config: Array<{ id: string; name: string; config: { section: string } }>
+} {
+  return {
+    id: PLAN_GROUP_ID,
+    name: 'cordis:group',
+    group: true,
+    isolate: { planMode: true },
+    config: [{ id: 'plan-mode', name: '@deepseek-ai/dsh-plan-mode', config: { section: PLAN_SECTION } }],
+  }
+}
+
 /** 声明文件的路径（相对 DSH 根）。 */
 export const PRESET_FILE = join('.agent-presets', PRESET_ID, 'agent.cordis.yml')
 
-/** 声明行：persona 在前，工具行在后。 */
+/** 声明行：persona 在前，工具行在后（plan 以组行出现，skill 先挂文件系统发现器）。 */
 export const DEFAULT_PRESET_ORDER = 7
+
+type PresetPluginRow =
+  | { id: string; name: string; config?: Record<string, unknown> }
+  | ReturnType<typeof planGroupRow>
 
 /** 声明快照；`order` 由注册表规模算出，缺省回落 `DEFAULT_PRESET_ORDER`。 */
 export function presetDefinition(order: number = DEFAULT_PRESET_ORDER): {
@@ -67,20 +99,24 @@ export function presetDefinition(order: number = DEFAULT_PRESET_ORDER): {
   name: string
   description: string
   order: number
-  plugins: Array<{ id: string; name: string; config?: Record<string, unknown> }>
+  plugins: PresetPluginRow[]
 } {
+  const skillRow = PRESET_TOOLS.find(row => row.family === 'skill')
+  const flatRows = PRESET_TOOLS.filter(row => row.family !== 'plan' && row.family !== 'skill').map(row => ({
+    id: row.id,
+    name: row.name,
+    ...(row.config === undefined ? {} : { config: { ...row.config } }),
+  }))
   return {
     id: PRESET_ID,
     name: PRESET_NAME,
     description: PRESET_DESCRIPTION,
     order,
     plugins: [
-      { id: 'persona', name: '@deepseek-ai/dsh-persona', config: { prefix: PRESET_PERSONA } },
-      ...PRESET_TOOLS.map(row => ({
-        id: row.id,
-        name: row.name,
-        ...(row.config === undefined ? {} : { config: { ...row.config } }),
-      })),
+      ...flatRows,
+      planGroupRow(),
+      { id: 'skill-filesystem', name: '@deepseek-ai/dsh-skill-filesystem' },
+      ...(skillRow === undefined ? [] : [{ id: skillRow.id, name: skillRow.name }]),
     ],
   }
 }
@@ -124,7 +160,7 @@ export function readPresetRows(dshHome: string): Array<{ id: string; name: strin
   }
   const rows: Array<{ id: string; name: string }> = []
   for (const line of text.split(/\r?\n/)) {
-    const id = /^\s*-\s+id:\s*['"]?([\w.-]+)['"]?\s*$/.exec(line)
+    const id = /^- id:\s*['"]?([\w.-]+)['"]?\s*$/.exec(line)
     if (id?.[1] !== undefined) {
       rows.push({ id: id[1], name: '' })
       continue

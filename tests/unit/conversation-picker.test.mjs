@@ -44,7 +44,7 @@ function fakeReact() {
 
 const tick = () => new Promise(resolve => setTimeout(resolve, 0))
 
-function mountPicker(inserted) {
+function mountPicker(inserted, skills = []) {
  const fake = fakeReact()
  const files = {
   drives: async () => [{ path: 'D:\\', name: 'D' }],
@@ -58,7 +58,7 @@ function mountPicker(inserted) {
  }
  const comp = () => usePicker(fake.React, {
   files,
-  skills: [],
+  skills,
   onInsert: insert => inserted.push(insert),
   boxRef: { current: null },
  })
@@ -133,20 +133,47 @@ test('目录项进入下一层，文件项写回带引号的 @path', async () =>
  assert.equal(box.get().view, null)
 })
 
-test('/ 只在句首：菜单含内置命令，按查询过滤，Enter 写回', () => {
+test('/ 只在句首：菜单含内置命令，按前缀过滤，Enter 写回', () => {
  const box = mountPicker([])
- box.get().sync('/pp', 3)
+ box.get().sync('/', 1)
  box.rerender()
  assert.equal(box.get().view.kind, 'slash')
- assert.ok(itemsOf(box.get().view).some(item => item.label === '/演示文稿'))
- assert.deepEqual(
-  itemsOf({ ...box.get().view, token: { ...box.get().view.token, query: 'page' } }).map(item => item.label),
-  ['/网页'],
- )
+ assert.ok(itemsOf(box.get().view).some(item => item.label === '/计划'))
+ const labels = itemsOf({ ...box.get().view, token: { ...box.get().view.token, query: '计划' } }).map(item => item.label)
+ assert.deepEqual(labels, ['/计划'])
+ box.get().sync('/计划', 3)
+ box.rerender()
  const consumed = box.get().onKey({ key: 'Enter' })
  assert.equal(consumed, true)
 
- assert.ok(SLASH_ITEMS.length >= 4)
+ assert.equal(SLASH_ITEMS.length, 3)
+})
+
+test('技能项全部来自 /skills，前缀匹配、不重复', () => {
+ const rows = [{ name: 'design-core', label: 'design-core', description: '核心' }]
+ const box = mountPicker([], rows)
+ box.get().sync('/design', 7)
+ box.rerender()
+ const labels = itemsOf(box.get().view, rows).map(item => item.label)
+ assert.deepEqual(labels, ['/design-core'])
+ assert.equal(labels.filter(label => label === '/design-core').length, 1)
+ // 与官方 skill/list 一致：按名字前缀过滤，不再用中间子串。
+ assert.deepEqual(itemsOf({ ...box.get().view, token: { ...box.get().view.token, query: 'core' } }, rows), [])
+})
+
+test('IME 组合中的 Enter 不被菜单消费；无候选时也不吞键', () => {
+ const box = mountPicker([], [{ name: 'design-core', label: 'design-core', description: '核心' }])
+ box.get().sync('/des', 4)
+ box.rerender()
+ assert.equal(box.get().onKey({ key: 'Enter', isComposing: true }), false)
+ // React 合成事件不保证透传 isComposing；原生事件里也要认。
+ assert.equal(box.get().onKey({ key: 'Enter', nativeEvent: { isComposing: true } }), false)
+ assert.equal(box.get().onKey({ key: 'Enter' }), true)
+
+ // 查询无候选时 Enter 必须继续传给输入法/发送逻辑。
+ box.get().sync('/zzz', 4)
+ box.rerender()
+ assert.equal(box.get().onKey({ key: 'Enter' }), false)
 })
 
 test('候选列表用 listbox/option 语义，并标出当前项', () => {

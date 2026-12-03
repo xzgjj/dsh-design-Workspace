@@ -17,6 +17,7 @@ import { readPrefs } from './design-prefs.js'
 import { createNewProjectDialog, type NewProjectRequest } from './new-project.js'
 import { createWorksDrawer } from './works-drawer.js'
 import { ensureInlineComponent } from './conversation/inline-host.js'
+import { writeStationDraft } from './conversation/draft-store.js'
 import { useStationWorkspace } from './station/workspace.js'
 import type { StationWorkspace } from './station/workspace.js'
 import { stationProfile } from './station/profile.js'
@@ -278,8 +279,12 @@ function useStartState(deps: StageDeps, kind: WorkKind): StartState {
  }
 }
 
-/** 示例卡：只填草稿，不发送——发不发由用户决定。 */
-function renderExamples(deps: StageDeps, kind: WorkKind): unknown {
+/** 示例卡：只填草稿，不发送——发不发由用户决定。工位写自己的草稿，首页写全局草稿。 */
+function renderExamples(deps: StageDeps, page: PageId, kind: WorkKind): unknown {
+ const fill = (value: string): void => {
+  if (page === 'home' || page === 'works') deps.store.setDraft(value)
+  else writeStationDraft(page, value)
+ }
  return el(deps, 'section', { className: 'dsd-start-examples' },
   el(deps, 'h2', null, deps.t('start.examples.title')),
   el(deps, 'div', { className: 'dsd-chips' },
@@ -287,7 +292,7 @@ function renderExamples(deps: StageDeps, kind: WorkKind): unknown {
     key: `example-${index}`,
     type: 'button',
     className: 'dsd-chip-btn',
-    onClick: () => deps.store.setDraft(example),
+    onClick: () => fill(example),
    }, example)),
   ),
  )
@@ -330,7 +335,7 @@ function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, state: S
        session: state.workspace.session,
        onBusy: state.workspace.setChatBusy,
       })),
-   renderExamples(deps, kind),
+   renderExamples(deps, page, kind),
    state.workspace.panel,
   ),
   showRail ? el(deps, 'aside', { className: 'dsd-start-rail', 'data-open': String(railOpen), 'aria-label': head },

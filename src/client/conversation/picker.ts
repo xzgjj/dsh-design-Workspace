@@ -15,15 +15,11 @@ import type { DirEntryView, FilesClient } from './files.js'
 import type { SkillRow } from './skills.js'
 import type { ReactApi } from '../types.js'
 
-/** `/` 内置命令：只放设计域动作。 */
+/** `/` 内置命令：只放设计域动作；技能项全部来自 `/skills`，不在这里硬编码。 */
 export const SLASH_ITEMS: ReadonlyArray<{ label: string; hint: string; insert: string }> = [
   { label: '文件', hint: '插入 @ 引用', insert: '@' },
   { label: '目标', hint: '补充目标', insert: '目标：' },
   { label: '计划', hint: '先出计划不落盘', insert: '先给计划，不要落盘：' },
-  { label: '演示文稿', hint: 'dsh-ppt', insert: '/dsh-ppt ' },
-  { label: '网页', hint: 'guizang-page-skill', insert: '/guizang-page-skill ' },
-  { label: '图文卡片', hint: 'guizang-social-card-skill', insert: '/guizang-social-card-skill ' },
-  { label: '文案', hint: 'humanizer-zh', insert: '/humanizer-zh ' },
 ]
 
 /** 列表项：`insert` 是选中后写入输入框的文本。 */
@@ -51,8 +47,8 @@ export interface PickerApi {
   view: PickerView | null
   /** 文本或光标变化后调用；token 不在就自动收起。 */
   sync(text: string, caret: number): void
-  /** 键盘处理；返回 true 表示已消费。 */
-  onKey(event: { key?: string; shiftKey?: boolean; preventDefault?: () => void }): boolean
+  /** 键盘处理；返回 true 表示已消费。IME 组合中的 Enter 必须留给输入法。 */
+  onKey(event: { key?: string; shiftKey?: boolean; isComposing?: boolean; nativeEvent?: { isComposing?: boolean }; preventDefault?: () => void }): boolean
   /** 选中第 index 项；目录项进入下一层并保持展开。 */
   pickIndex(index: number): boolean
   move(delta: number): void
@@ -93,13 +89,16 @@ export function itemsOf(view: PickerView | null, skills: SkillRow[] = []): Picke
     const skillItems: PickerItem[] = skills.map(skill => ({
       id: `skill-${skill.name}`,
       label: `/${skill.name}`,
-      hint: skill.label === skill.name ? '' : skill.label,
+      hint: skill.description ?? (skill.label === skill.name ? '' : skill.label),
       kind: 'insert',
       path: '',
       insert: `/${skill.name} `,
     }))
     const needle = view.token.query.trim().toLowerCase()
-    return [...builtins, ...skillItems].filter(item => needle === '' || item.label.toLowerCase().includes(needle) || item.hint.toLowerCase().includes(needle))
+    return [...builtins, ...skillItems].filter(item =>
+      needle === '' ||
+      item.label.toLowerCase().replace(/^\//, '').startsWith(needle) ||
+      item.hint.toLowerCase().includes(needle))
   }
   const alone = view.entries
   return entryItems(view, filterEntries(alone, view.token.query, 12))
@@ -224,8 +223,9 @@ export function usePicker(React: ReactApi, opts: {
     setView(previous => previous === null ? null : { ...previous, active: (previous.active + delta + count) % count })
   }
 
-  const onKey = (event: { key?: string; shiftKey?: boolean; preventDefault?: () => void }): boolean => {
-    if (view === null) return false
+  const onKey = (event: { key?: string; shiftKey?: boolean; isComposing?: boolean; nativeEvent?: { isComposing?: boolean }; preventDefault?: () => void }): boolean => {
+    const composing = event.isComposing === true || event.nativeEvent?.isComposing === true
+    if (view === null || composing) return false
     const key = event.key ?? ''
     if (key === 'ArrowDown' || key === 'ArrowUp') {
       event.preventDefault?.()
@@ -239,6 +239,8 @@ export function usePicker(React: ReactApi, opts: {
       return true
     }
     if ((key === 'Enter' || key === 'Tab') && event.shiftKey !== true) {
+      // 没有候选时不要吞键：Enter 仍要能提交/结束输入法组合，Tab 仍要能切焦点。
+      if (itemsOf(view, skillsRef.current).length === 0) return false
       event.preventDefault?.()
       return pickIndex(view.active)
     }

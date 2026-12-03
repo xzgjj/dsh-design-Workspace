@@ -90,6 +90,8 @@
 | `src/client/conversation` | unit | node | `tests/unit/conversation-skills.test.mjs` | fast, isolated |
 | `src/client/conversation` | unit | node | `tests/unit/conversation-subagents.test.mjs` | fast, isolated |
 | `src/host/conversation` | unit | node | `tests/unit/design-agent.test.mjs` | fast, isolated |
+| `src/client/conversation` | unit | node | `tests/unit/inline-host.test.mjs` | fast |
+| `src/host/conversation` | unit | node | `tests/unit/skill-catalog.test.mjs` | fast, isolated |
 | `src/host/conversation` | unit | node | `tests/unit/design-skills.test.mjs` | fast, tmpdir |
 | `src/host/conversation` | unit | node | `tests/unit/effort-relay.test.mjs` | fast, isolated |
 | `scripts/vendor-drawai` | unit | node | `tests/ci/vendor-drawai.test.mjs` | fast, isolated |

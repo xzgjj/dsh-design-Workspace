@@ -12,7 +12,7 @@ import { createConversationShell } from './shell.js'
 import { createFilesClient } from './files.js'
 import { createQuestionsClient } from './questions.js'
 import { createSessionsClient } from './sessions.js'
-import { listSkills } from './skills.js'
+import { fetchSkills } from './skills.js'
 import { cancelSubagent, listSubagents } from './subagents.js'
 import { CONVERSATION_CSS as SHELL_CSS } from './style.js'
 import type { ChatClient } from './chat-client.js'
@@ -43,7 +43,7 @@ export function createConversationPage(deps: ConversationDeps): unknown {
     sessions: createSessionsClient({ fetchImpl: upstream }),
     files: createFilesClient({ fetchImpl: upstream }),
     questions: createQuestionsClient({ fetchImpl: upstream }),
-    skills: () => listSkills(upstream),
+    skills: conversationId => fetchSkills(upstream, conversationId),
     subagents: conversationId => listSubagents(upstream, conversationId),
     cancelSubagent: sessionId => cancelSubagent(upstream, sessionId),
   })

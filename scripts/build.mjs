@@ -142,6 +142,7 @@ for (const [entry, outfile] of [
   ['src/client/conversation/works.ts', 'lib/conversation-works.js'],
   ['src/client/conversation/models.ts', 'lib/conversation-models.js'],
   ['src/client/conversation/skills.ts', 'lib/conversation-skills.js'],
+  ['src/client/conversation/inline-host.ts', 'lib/conversation-inline-host.js'],
   ['src/client/conversation/subagents.ts', 'lib/conversation-subagents.js'],
   ['src/client/conversation/composer-token.ts', 'lib/conversation-composer.js'],
   ['src/client/conversation/picker.ts', 'lib/conversation-picker.js'],
@@ -162,6 +163,8 @@ for (const [entry, outfile] of [
   ['src/host/storage/export-dest.ts', 'lib/export-dest.js'],
   ['src/host/conversation/design-agent.ts', 'lib/design-agent.js'],
   ['src/host/conversation/design-skills.ts', 'lib/design-skills.js'],
+  ['src/host/conversation/skills.ts', 'lib/skill-catalog.js'],
+  ['src/client/conversation/draft-store.ts', 'lib/conversation-draft-store.js'],
 ]) {
   await build({
     ...shared,
