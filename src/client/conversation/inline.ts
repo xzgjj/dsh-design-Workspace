@@ -199,6 +199,10 @@ export function createInlineChat(deps: InlineChatDeps): unknown {
   React.useEffect(() => {
    props.onBusy?.(state.busy)
   }, [state.busy])
+  // 关闭对话会卸载本组件；不把 busy 留成 true，否则工作区会被永久锁住。
+  React.useEffect(() => () => {
+   props.onBusy?.(false)
+  }, [])
   const [dragActive, setDragActive] = React.useState(false)
   const [skillRows, setSkillRows] = React.useState<SkillRow[]>([])
   const boxRef = React.useRef<unknown>(null)
