@@ -25,7 +25,7 @@ export interface PptParts {
  job: ReturnType<typeof usePptJob>
 }
 
-export function barInputOf(deps: PptDeps, parts: PptParts, chatOpen: boolean, setChatOpen: (open: boolean) => void): PptBarContext {
+export function barInputOf(deps: PptDeps, parts: PptParts, chatOpen: boolean, setChatOpen: (open: boolean) => void, workspaceOpen: boolean, setWorkspaceOpen: (open: boolean) => void): PptBarContext {
  return {
   React: deps.React,
   engine: parts.state.engine,
@@ -34,6 +34,9 @@ export function barInputOf(deps: PptDeps, parts: PptParts, chatOpen: boolean, se
   onUndo: () => void parts.undo.undoNow(),
   chatOpen,
   hasChat: deps.chat !== undefined,
+  workspaceOpen,
+  hasWorkspace: deps.sessions !== undefined,
+  onToggleWorkspace: () => setWorkspaceOpen(!workspaceOpen),
   onToggleChat: () => setChatOpen(!chatOpen),
  }
 }
@@ -83,9 +86,9 @@ export function ensureInlineChat(deps: PptDeps, ref: { current: unknown }): unkn
 }
 
 /** 工位内的对话条：未展开或没有对话客户端时什么都不渲染。 */
-export function chatBlock(deps: PptDeps, Inline: unknown, chatOpen: boolean): unknown {
+export function chatBlock(deps: PptDeps, Inline: unknown, chatOpen: boolean, session: unknown, onBusy: (busy: boolean) => void): unknown {
  if (!chatOpen || Inline === null) return null
- return deps.React.createElement('div', { className: 'dsd-ppt-chat' }, deps.React.createElement(Inline as never, null))
+ return deps.React.createElement('div', { className: 'dsd-ppt-chat' }, deps.React.createElement(Inline as never, { session, onBusy }))
 }
 
 /** 右侧可遮挡预览抽屉；没有预览地址时不占位。 */

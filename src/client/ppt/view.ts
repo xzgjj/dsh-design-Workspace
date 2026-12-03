@@ -10,6 +10,7 @@ import type { PanelStore } from '../store.js'
 import type { ReactApi, Setter, Translate } from '../types.js'
 import type { ExportJobView, PptClient, StyleCatalogView } from './client.js'
 import { createInlineChat } from '../conversation/inline.js'
+import { useStationWorkspace } from '../station/workspace.js'
 import type { ChatClient } from '../conversation/chat-client.js'
 import type { SessionsClient } from '../conversation/sessions.js'
 import { createExportDialog, exportItemsOf } from '../conversation/export-dialog.js'
@@ -352,6 +353,7 @@ export function createPptWorkbench(deps: PptDeps): unknown {
   const design = usePptDesign(deps, client, state)
   const job = usePptJob(deps, client, state, ExportDialog)
   const [chatOpen, setChatOpen] = deps.React.useState<boolean>(false)
+  const workspace = useStationWorkspace(deps)
   const inlineRef = deps.React.useRef<unknown>(null)
 
   if (projectId === '') {
@@ -360,10 +362,12 @@ export function createPptWorkbench(deps: PptDeps): unknown {
 
   const parts: PptParts = { state, editor, frames, actions, preview, undo, styles, design, job }
   const Inline = ensureInlineChat(deps, inlineRef)
-  return deps.React.createElement('div', { className: 'dsd-ppt', 'data-busy': String(editor.busy) },
-   pptBar(barInputOf(deps, parts, chatOpen, setChatOpen)),
-   chatBlock(deps, Inline, chatOpen),
+
+  return deps.React.createElement('div', { className: 'dsd-ppt', 'data-busy': String(editor.busy), 'data-chat': String(chatOpen) },
+   pptBar(barInputOf(deps, parts, chatOpen, setChatOpen, workspace.open, workspace.toggle)),
+   workspace.panel,
    pptGrid(gridInputOf(deps, parts)),
+   chatBlock(deps, Inline, chatOpen, workspace.session, workspace.setChatBusy),
    actions.dialog,
    job.dialog,
    previewDrawer(deps, preview.previewUrl, preview.closePreview),

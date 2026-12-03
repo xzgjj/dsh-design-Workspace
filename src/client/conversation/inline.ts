@@ -22,6 +22,12 @@ import { restoreCaret } from './composer.js'
 import { readFileAsBase64, MAX_DROP_FILE_BYTES } from './files.js'
 import type { ReactApi, Translate } from '../types.js'
 
+/** 工位要打开的一条会话：由工作区面板切过来时作为受控输入。 */
+export interface InlineSessionView {
+ id: string
+ turns: TurnView[]
+}
+
 /** 内联对话依赖。 */
 export interface InlineChatDeps {
  React: ReactApi
@@ -36,8 +42,10 @@ export interface InlineChatDeps {
   * 工位组件由外壳在每次状态变化时重渲染，草稿必须"读最新"，
   * 否则示例卡填进去的字会被上一帧的旧值盖掉。
   */
- readDraft: () => string
+ readonly readDraft: () => string
  onDraft: (value: string) => void
+ /** 当前会话变化时通知外层（工作区面板据此高亮当前行）。 */
+ onSession?: (id: string) => void
  /** 每回合完成后回调，工位据此判断要不要建工程。 */
  onReply?: (text: string) => void
  /** 对话框左下角的次要动作（工位页为「新建」）。 */
@@ -91,27 +99,33 @@ function applyInline(frame: StreamFrame, deps: InlineChatDeps, sink: InlineSink)
 }
 
 /** 内联对话状态机：载入历史、接流式帧、发送与取消。 */
-function useInline(deps: InlineChatDeps) {
+function useInline(deps: InlineChatDeps, controlled: InlineSessionView | null) {
  const React = deps.React
- const [conversationId, setConversationId] = React.useState('')
- const [turns, setTurns] = React.useState<TurnView[]>([])
+ const [conversationId, setConversationId] = React.useState(controlled?.id ?? '')
+ const [turns, setTurns] = React.useState<TurnView[]>(controlled?.turns ?? [])
  const [streaming, setStreaming] = React.useState('')
  const [failure, setFailure] = React.useState('')
  const runner = useSendRunner(React, deps.chat)
 
  React.useEffect(() => {
+  if (controlled !== null) {
+   setConversationId(controlled.id)
+   setTurns(controlled.turns)
+   return undefined
+  }
   let alive = true
   void deps.chat.loadHistory().then(view => {
    if (!alive) return
    setConversationId(view.conversationId)
    setTurns(view.turns)
+   deps.onSession?.(view.conversationId)
   }).catch(() => {
    if (alive) setConversationId('')
   })
   return () => {
    alive = false
   }
- }, [])
+ }, [controlled?.id])
 
  const sink: InlineSink = {
   append: turn => setTurns(previous => (turn.id === '' ? previous : appendTurn(previous, turn))),
@@ -122,6 +136,7 @@ function useInline(deps: InlineChatDeps) {
    void deps.chat.loadHistory().then(view => {
     setConversationId(view.conversationId)
     if (view.conversationId !== '') setTurns(view.turns)
+    deps.onSession?.(view.conversationId)
    }).catch(() => { /* 回读失败保留本地回合，不把已完成的回复吞掉 */ })
   },
  }
@@ -175,9 +190,13 @@ function renderRows(deps: InlineChatDeps, state: ReturnType<typeof useInline>): 
  * @param deps - React、翻译、对话客户端与回复回调。
  */
 export function createInlineChat(deps: InlineChatDeps): unknown {
- return function InlineChat(): unknown {
+ return function InlineChat(props: { session?: InlineSessionView | null; onBusy?: (busy: boolean) => void } = {}): unknown {
   const React = deps.React
-  const state = useInline(deps)
+  const state = useInline(deps, props.session ?? null)
+  // 外层工位据此在生成中锁住工作区切换，避免旧流写进新会话。
+  React.useEffect(() => {
+   props.onBusy?.(state.busy)
+  }, [state.busy])
   const [dragActive, setDragActive] = React.useState(false)
   const [skillRows, setSkillRows] = React.useState<SkillRow[]>([])
   const boxRef = React.useRef<unknown>(null)

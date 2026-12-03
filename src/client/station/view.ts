@@ -12,6 +12,7 @@ import type { ReactApi, Setter, Translate } from '../types.js'
 import { ensureInlineComponent } from '../conversation/inline-host.js'
 import type { ChatClient } from '../conversation/chat-client.js'
 import type { SessionsClient } from '../conversation/sessions.js'
+import { useStationWorkspace } from './workspace.js'
 import { createExportDialog, exportItemsOf } from '../conversation/export-dialog.js'
 import { describeError } from '../http.js'
 import { runBusy } from '../task.js'
@@ -347,6 +348,8 @@ function stationBar(context: {
  state: ReturnType<typeof useStationProject>
  busy: boolean
  chatOpen: boolean
+ workspaceOpen: boolean
+ onToggleWorkspace: () => void
  onToggleChat: () => void
  onCheck: () => void
  onExport: () => void
@@ -358,6 +361,14 @@ function stationBar(context: {
   el('strong', null, stationTitle(deps.kind)),
   el('span', { className: 'dsd-ppt-rev' }, `R${state.project?.meta.revision ?? 0}`),
   state.notice === '' ? null : el('span', { className: 'dsd-ppt-notice', role: 'status' }, state.notice),
+  deps.sessions === undefined
+   ? null
+   : el('button', {
+      type: 'button',
+      className: `dsd-btn dsd-btn-quiet${context.workspaceOpen ? ' is-active' : ''}`,
+      'aria-expanded': String(context.workspaceOpen),
+      onClick: context.onToggleWorkspace,
+     }, '工作区'),
   deps.chat === undefined
    ? null
    : el('button', {
@@ -381,16 +392,30 @@ function renderStation(context: {
  work: ReturnType<typeof useSaveAsWork>
  gen: ReturnType<typeof usePageGenerate> | null
  chatOpen: boolean
+ workspaceOpen: boolean
+ onToggleWorkspace: () => void
  onToggleChat: () => void
  inline: unknown
+ workspacePanel: unknown
 }): unknown {
- const { deps, state, saver, check, exporter, work, gen, inline } = context
+ const { deps, state, saver, check, exporter, work, gen, inline, workspacePanel } = context
  const el = (tag: string, props?: Record<string, unknown> | null, ...children: unknown[]): unknown => deps.React.createElement(tag, props ?? null, ...children)
  const busy = saver.busy || check.checkBusy || exporter.exportBusy || (gen?.busy ?? false)
- return el('div', { className: 'dsd-station', 'data-kind': deps.kind },
-  stationBar({ deps, state, busy, chatOpen: context.chatOpen, onToggleChat: context.onToggleChat, onCheck: () => void check.runCheck(), onExport: () => void exporter.runExport(), onSave: () => void work.saveAsWork(), el }),
+ return el('div', { className: 'dsd-station', 'data-kind': deps.kind, 'data-chat': String(context.chatOpen) },
+  stationBar({
+   deps, state, busy,
+   chatOpen: context.chatOpen,
+   workspaceOpen: context.workspaceOpen,
+   onToggleWorkspace: context.onToggleWorkspace,
+   onToggleChat: context.onToggleChat,
+   onCheck: () => void check.runCheck(),
+   onExport: () => void exporter.runExport(),
+   onSave: () => void work.saveAsWork(),
+   el,
+  }),
+  workspacePanel,
+  el('div', { className: 'dsd-station-main' }, stationBody(deps, state, gen)),
   inline,
-  stationBody(deps, state, gen),
   exporter.dialog,
   el('p', { className: 'dsd-station-hint' }, stationHint(deps.kind)),
  )
@@ -413,17 +438,23 @@ export function createStationWorkbench(deps: StationDeps): unknown {
   const work = useSaveAsWork(deps, state, saver.busy, saver.setBusy)
   const gen = usePageGenerate(deps, projectId, state, saver.save)
   const [chatOpen, setChatOpen] = deps.React.useState<boolean>(false)
+  const workspace = useStationWorkspace(deps)
   const inlineRef = deps.React.useRef<unknown>(null)
   const Inline = ensureInlineComponent(deps, inlineRef)
+
   const inline = Inline === null || !chatOpen
    ? null
-   : deps.React.createElement('div', { className: 'dsd-station-chat' }, deps.React.createElement(Inline, null))
+   : deps.React.createElement('div', { className: 'dsd-station-chat' }, deps.React.createElement(Inline, { session: workspace.session, onBusy: workspace.setChatBusy }))
+
   return renderStation({
    deps, state, saver, check, exporter, work,
    gen: deps.kind === 'page' ? gen : null,
    chatOpen,
+   workspaceOpen: workspace.open,
+   onToggleWorkspace: workspace.toggle,
    onToggleChat: () => setChatOpen(!chatOpen),
    inline,
+   workspacePanel: workspace.panel,
   })
  }
 }

@@ -1,0 +1,50 @@
+/**
+ * 工位统一工作台布局（P18）。
+ *
+ * 锁截图里的两条硬约束：输入卡停到底部给流式消息让位，工作区浮在右上；
+ * 首页与 PPT 工位共用同一套 `.dsd-ws-pop`，窄屏也不能把面板藏掉。
+ */
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+
+const BUNDLE = new URL('../../lib/client.js', import.meta.url)
+
+async function sourceOf() {
+  return readFile(BUNDLE, 'utf8')
+}
+
+function ruleOf(source, selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const match = source.match(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`, 'u'))
+  return match?.[1] ?? ''
+}
+
+test('对话打开时工位输入卡贴底，正文让出高度', async () => {
+  const source = await sourceOf()
+  const dock = ruleOf(source, '.dsd-station[data-chat="true"] .dsd-station-chat')
+  assert.match(dock, /margin-top: auto/)
+  assert.match(dock, /flex: 1/)
+  assert.match(dock, /min-height: 240px/)
+  const main = ruleOf(source, '.dsd-station[data-chat="true"] .dsd-station-main')
+  assert.match(main, /max-height: 42%/)
+})
+
+test('工作区面板固定在工位右上，窄屏仍显示', async () => {
+  const source = await sourceOf()
+  const pop = ruleOf(source, '.dsd-ws-pop')
+  assert.match(pop, /position: absolute/)
+  assert.match(pop, /top: 56px/)
+  assert.match(pop, /right: 16px/)
+  const side = ruleOf(source, '.dsd-ws-pop .dsdc-side')
+  assert.match(side, /display: flex/)
+})
+
+test('PPT 工位把对话排到最后一行，消息流可伸展', async () => {
+  const source = await sourceOf()
+  const grid = ruleOf(source, '.dsd-ppt[data-chat="true"]')
+  assert.match(grid, /auto minmax\(0, 1fr\) minmax\(240px, 44vh\)/)
+  const thread = /\.dsd-ppt-chat \.dsdc-inline \.dsdc-thread[^{]*\{([^}]*)\}/u.exec(source)?.[1] ?? ''
+  assert.match(thread, /flex: 1/)
+  assert.match(thread, /max-height: none/)
+})

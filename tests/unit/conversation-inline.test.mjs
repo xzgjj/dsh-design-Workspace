@@ -114,3 +114,33 @@ test('第一轮后回读 conversationId，第二轮续同一会话', async () =>
  assert.equal(box.calls[1].conversationId, 'c1')
  assert.equal(box.calls[1].message, '第二轮')
 })
+
+test('受控 session 直接渲染历史，发送沿用该会话 id', async () => {
+ const fake = fakeReact()
+ const calls = []
+ let draft = ''
+ const chat = {
+  loadHistory: async () => { throw new Error('受控会话不应再读当前历史') },
+  stream: async (message, conversationId) => {
+   calls.push({ message, conversationId })
+  },
+  cancel: async () => {},
+ }
+ const comp = createInlineChat({
+  React: fake.React,
+  t: key => key,
+  chat,
+  readDraft: () => draft,
+  onDraft: value => { draft = value },
+ })
+ fake.begin()
+ const tree = comp({ session: { id: 'c9', turns: [turn('user', '旧问题', 'u9'), turn('assistant', '旧回答', 'a9')] } })
+ assert.ok(find(tree, node => node.children?.[0] === '旧回答') !== null, '要显示工作区选中的历史')
+
+ const textarea = find(tree, node => node.type === 'textarea')
+ draft = '继续'
+ textarea.props.onChange({ target: { value: '继续', selectionStart: 2 } })
+ textarea.props.onKeyDown({ key: 'Enter', shiftKey: false, preventDefault: () => {} })
+ await tick()
+ assert.deepEqual(calls, [{ message: '继续', conversationId: 'c9' }])
+})

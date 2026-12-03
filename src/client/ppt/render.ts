@@ -231,6 +231,9 @@ export interface PptBarContext {
  onUndo: () => void
  chatOpen: boolean
  hasChat: boolean
+ workspaceOpen: boolean
+ hasWorkspace: boolean
+ onToggleWorkspace: () => void
  onToggleChat: () => void
 }
 
@@ -240,6 +243,14 @@ export function pptBar(context: PptBarContext): unknown {
   React.createElement('span', { className: 'dsd-ppt-rev' }, `R${context.revision}`),
   pptBadge(React, context.engine),
   context.notice === '' ? null : React.createElement('span', { className: 'dsd-ppt-notice', role: 'status' }, context.notice),
+  context.hasWorkspace
+   ? React.createElement('button', {
+      type: 'button',
+      className: `dsd-btn dsd-btn-quiet${context.workspaceOpen ? ' is-active' : ''}`,
+      'aria-expanded': String(context.workspaceOpen),
+      onClick: context.onToggleWorkspace,
+     }, '工作区')
+   : null,
   context.hasChat
    ? React.createElement('button', {
       type: 'button',

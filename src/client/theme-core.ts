@@ -325,11 +325,49 @@ export const CORE_CSS = `.dsd-root {
 @keyframes dsd-drawer-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 /* 工位内对话：与首页同宽（720px）居中，不铺满、不占满屏。 */
 .dsd-ppt-chat, .dsd-station-chat { width: min(720px, 100%); margin: 0 auto; padding: 4px 0 8px; border-bottom: 1px solid var(--dsd-line); }
-.dsd-station { position: relative; }
+.dsd-ppt[data-chat="true"] { grid-template-rows: auto minmax(0, 1fr) minmax(240px, 44vh); }
+.dsd-ppt[data-chat="true"] .dsd-ppt-chat { border-top: 1px solid var(--dsd-line); border-bottom: 0; padding-top: 8px; display: flex; }
+.dsd-ppt-chat .dsdc-inline, .dsd-station-chat .dsdc-inline { flex: 1; min-height: 0; height: 100%; }
+.dsd-ppt-chat .dsdc-inline .dsdc-thread, .dsd-station-chat .dsdc-inline .dsdc-thread { flex: 1; max-height: none; }
+.dsd-station { position: relative; height: 100%; min-height: 0; }
 @media (max-width: 1180px) {
   .dsd-ppt-grid { grid-template-columns: 140px minmax(0, 1fr) 220px; }
 }
 .dsd-station { display: flex; flex-direction: column; gap: 12px; }
+.dsd-station-main { flex: 1; min-height: 0; overflow: auto; }
+/* 对话打开时正文只保留必要高度，把纵向空间让给消息流。 */
+.dsd-station[data-chat="true"] .dsd-station-main { flex: 0 1 auto; max-height: 42%; overflow: auto; }
+.dsd-station[data-chat="true"] .dsd-station-chat { margin-top: auto; flex: 1; min-height: 240px; border-top: 1px solid var(--dsd-line); border-bottom: 0; padding-top: 8px; }
+.dsd-station-chat { display: flex; min-height: 0; }
+.dsd-station-chat > * { flex: 1; min-width: 0; }
+/* 工位里复用首页工作区面板：浮在右上，不挤压正文。 */
+.dsd-ws-pop {
+  --dsdc-ink: var(--dsd-text-1);
+  --dsdc-muted: var(--dsd-text-3);
+  --dsdc-faint: var(--dsd-text-4);
+  --dsdc-line: var(--dsd-line);
+  --dsdc-line-strong: var(--dsd-line-strong);
+  --dsdc-fill: var(--dsd-surface-2);
+  position: absolute;
+  z-index: 40;
+  top: 56px;
+  right: 16px;
+  width: min(310px, 86vw);
+  max-height: min(70vh, 560px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--dsd-line);
+  border-radius: 12px;
+  background: var(--dsd-surface);
+  box-shadow: 0 18px 44px rgba(15, 23, 42, .16);
+}
+.dsd-ws-pop-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dsd-text-1); }
+.dsd-ws-pop-head > strong { flex: 1; }
+.dsd-ws-pop-close { width: 26px; height: 26px; border: 0; border-radius: 7px; background: transparent; color: var(--dsd-text-3); cursor: pointer; }
+.dsd-ws-pop-close:hover { background: var(--dsd-surface-2); color: var(--dsd-text-1); }
+.dsd-ws-pop .dsdc-side { display: flex; width: 100%; flex: 1; min-height: 0; padding: 0; border: 0; overflow: auto; }
 .dsd-station-split { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; align-items: start; }
 .dsd-station-list { display: flex; flex-direction: column; gap: 4px; max-height: 60vh; overflow: auto; }
 .dsd-station-item { padding: 7px 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; text-align: left; font-size: 12px; color: var(--dsd-text-2); cursor: pointer; }
