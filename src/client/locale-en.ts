@@ -101,6 +101,7 @@ export const EN: Record<string, string> = {
  'chat.trace.empty': 'No trace yet — send the first line and it will appear here.',
  'chat.error.hint': 'Check model settings',
  'settings.close': 'Close',
+  'settings.done': 'Done',
  'settings.on': 'Ready',
  'settings.off': 'Off',
  'settings.model.title': 'Model',

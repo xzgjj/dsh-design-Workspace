@@ -101,6 +101,7 @@ export const ZH: Record<string, string> = {
  'chat.trace.empty': '这一轮还没有留下轨迹；发出第一句后再看。',
  'chat.error.hint': '检查模型设置',
  'settings.close': '关闭',
+  'settings.done': '完成',
  'settings.on': '可用',
  'settings.off': '不可用',
  'settings.model.title': '模型',

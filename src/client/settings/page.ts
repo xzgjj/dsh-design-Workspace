@@ -171,6 +171,9 @@ function useSettingsProbe(React: ReactApi, fetchImpl: FetchLike, open: boolean, 
  * @param deps - React、翻译、状态仓与可注入 fetch。
  */
 export function createSettingsPage(deps: { React: ReactApi; t: Translate; store: PanelStore; fetchImpl?: FetchLike }) {
+  // fetch 绑定与生图面板都只建一次：面板组件类型稳定，重渲染不会重挂、不丢草稿。
+  const fetchImpl = bindFetch(deps.fetchImpl)
+  const ImagePanel = createImagePanel({ React: deps.React, t: deps.t, fetchImpl })
   return function SettingsPage(): unknown {
     const { React, t, store } = deps
     const snapshot = store.get()
@@ -178,7 +181,6 @@ export function createSettingsPage(deps: { React: ReactApi; t: Translate; store:
     const [skills, setSkills] = React.useState<SkillView[]>([])
     const [prefs, setPrefs] = React.useState<DesignPrefs>(readPrefs())
     const [saved, setSaved] = React.useState(true)
-    const fetchImpl = bindFetch(deps.fetchImpl)
     const dialogRef = React.useRef<HTMLElement | null>(null)
 
     useSettingsProbe(React, fetchImpl, snapshot.settingsOpen, (next, nextSkills) => {
@@ -210,7 +212,6 @@ export function createSettingsPage(deps: { React: ReactApi; t: Translate; store:
       setSaved(writePrefs(next))
     }
     const el = React.createElement
-    const ImagePanel = createImagePanel({ React, t, fetchImpl })
     const close = (): void => store.setSettings(false)
 
     return el('div', {
@@ -237,7 +238,7 @@ export function createSettingsPage(deps: { React: ReactApi; t: Translate; store:
           ...renderAppearance(React, t, snapshot),
         ),
         el('footer', { className: 'dsd-set2-foot' },
-          el('button', { type: 'button', className: 'dsd-btn dsd-btn-primary', onClick: close }, t('settings.close')),
+          el('button', { type: 'button', className: 'dsd-btn dsd-btn-primary', onClick: close }, t('settings.done')),
         ),
       ),
     )
