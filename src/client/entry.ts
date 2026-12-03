@@ -20,6 +20,7 @@ import { registerWebPreview, openWebPreview } from './web/register.js'
 import { registerSettingsTab } from './settings/tab.js'
 import { createPanelStore } from './store.js'
 import { createChatClient } from './conversation/chat-client.js'
+import { bindFetch } from './fetch.js'
 import { CSS } from './theme.js'
 import { runDisposers } from '../shared/dispose.js'
 import type { ClientContext, ClientLoader, ReactApi, FetchLike } from './types.js'
@@ -80,7 +81,8 @@ function installOnContext(ctx: ClientContext, React: ReactApi, options: { fetchI
     runDisposers(localeDisposers)
   })
 
-  const fetchImpl: FetchLike = options.fetchImpl ?? (globalThis.fetch as unknown as FetchLike)
+  // fetch 必须在入口绑定：存进 deps 后再调用，接收者会变成 deps，浏览器判为非法调用。
+  const fetchImpl = bindFetch(options.fetchImpl)
   const store = createPanelStore({ fetchImpl })
  // 对话与工位共用同一个会话客户端，避免两处各自新建会话。
  const chat = createChatClient({ fetchImpl })

@@ -7,6 +7,7 @@
  */
 
 import { createChatClient } from './chat-client.js'
+import { bindFetch } from '../fetch.js'
 import { createConversationShell } from './shell.js'
 import { CONVERSATION_CSS as SHELL_CSS } from './style.js'
 import type { ChatClient } from './chat-client.js'
@@ -28,8 +29,8 @@ export interface ConversationDeps {
  * @returns React 组件（FC），由整页面板放在 `home` 页。
  */
 export function createConversationPage(deps: ConversationDeps): unknown {
-  const upstream: FetchLike =
-    deps.fetchImpl ?? ((input: string, init?: Record<string, unknown>) => (globalThis.fetch as unknown as FetchLike)(input, init))
+  // 组件可能被单独挂载（测试/工位），这里再绑一次接收者，避免直接透传 window.fetch。
+  const upstream: FetchLike = bindFetch(deps.fetchImpl)
   return createConversationShell({
     React: deps.React,
     t: deps.t,

@@ -56,3 +56,4 @@
 | `src/host/routes` | integration | node | `tests/integration/media-api.test.mjs` | fast, tmpdir, fake-ctx |
 | `src/host` | unit | node | `tests/unit/host-seam.test.mjs` | fast, isolated |
 | `src/client/settings` | unit | node | `tests/unit/settings-image-panel.test.mjs` | fast, isolated |
+| `src/client` | unit | node | `tests/unit/client-fetch.test.mjs` | fast, isolated |

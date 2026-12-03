@@ -56,6 +56,16 @@ await build({
   target: 'node22',
 })
 
+// fetch 绑定是纯函数：单测直接验证"接收者固定为全局对象"，不必启动浏览器。
+await build({
+  ...shared,
+  entryPoints: ['src/client/fetch.ts'],
+  outfile: 'lib/client-fetch.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})
+
 // 视图契约同样是纯逻辑：宿主字段怎么归一，值得单独锁测试。
 await build({
   ...shared,

@@ -17,6 +17,7 @@ import { DENSITY_LABELS, readPrefs, writePrefs, type DesignPrefs } from '../desi
 import type { PanelStore, PanelSnapshot } from '../store.js'
 import type { FetchLike, ReactApi, Translate } from '../types.js'
 import { prefersReduced } from '../motion.js'
+import { bindFetch } from '../fetch.js'
 import type { SkillView } from '../../shared/skill.js'
 import { createImagePanel } from './image-panel.js'
 
@@ -213,7 +214,7 @@ export function createSettingsPage(deps: { React: ReactApi; t: Translate; store:
     const [skills, setSkills] = React.useState<SkillView[]>([])
     const [prefs, setPrefs] = React.useState<DesignPrefs>(readPrefs())
     const [saved, setSaved] = React.useState(true)
-    const fetchImpl = deps.fetchImpl ?? (globalThis.fetch as unknown as FetchLike)
+    const fetchImpl = bindFetch(deps.fetchImpl)
 
     useSettingsProbe(React, fetchImpl, snapshot.settingsOpen, (next, nextSkills) => {
       if (next !== null) setInfo(next)
