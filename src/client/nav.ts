@@ -63,3 +63,19 @@ export function findPage(id: PageId): PageDef {
 export function defaultTab(id: PageId): string | null {
   return findPage(id).tabs[0]?.id ?? null
 }
+
+/** 导航形态：`expanded` 是完整侧栏，`rail` 是只留图标的窄轨。 */
+export type NavMode = 'expanded' | 'rail'
+
+/**
+ * 页面决定导航形态。
+ *
+ * 工位正文（PPT 预览、网页预览、画布视口）最需要横向空间，进入工位即收成
+ * 56px 图标轨；主区（首页 / 作品）保持完整侧栏。规则只由 `group` 派生，不引入
+ * 用户开关 —— 否则"首页有栏、工位无栏"会出现例外状态，难测也难解释。
+ *
+ * @param page - 当前页面定义（`findPage` 的结果）。
+ */
+export function navMode(page: PageDef): NavMode {
+  return page.group === 'station' ? 'rail' : 'expanded'
+}

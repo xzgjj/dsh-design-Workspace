@@ -17,7 +17,7 @@ export const CORE_CSS = `.dsd-root {
   --dsd-font: Inter, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --dsd-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
   --dsd-dur-page: 360ms; --dsd-dur-panel: 280ms; --dsd-dur-pill: 280ms;
-  --dsd-dur-screen: 180ms; --dsd-dur-nudge: 150ms; --dsd-dur-fade: 150ms; --dsd-stagger: 30ms;
+  --dsd-dur-screen: 180ms; --dsd-dur-nudge: 150ms; --dsd-dur-fade: 150ms; --dsd-dur-nav: 200ms; --dsd-stagger: 30ms;
   --dsd-ease-expand: cubic-bezier(.32,.72,0,1); --dsd-ease-screen: ease-in-out;
   height: 100%; display: flex; position: relative; overflow: hidden;
   background: var(--dsd-bg); color: var(--dsd-text-1); font: 14px/1.6 var(--dsd-font);
@@ -26,7 +26,8 @@ export const CORE_CSS = `.dsd-root {
 .dsd-root a { color: inherit; text-decoration: none; }
 .dsd-layout { display: flex; flex: 1; min-width: 0; min-height: 0; }
 .dsd-nav { width: 204px; flex: 0 0 204px; display: flex; flex-direction: column; padding: 14px 10px 10px;
-  background: var(--dsd-rail); border-right: 1px solid var(--dsd-line); overflow-y: auto; }
+  background: var(--dsd-rail); border-right: 1px solid var(--dsd-line); overflow-y: auto;
+  transition: width var(--dsd-dur-nav) var(--dsd-ease-expand), flex-basis var(--dsd-dur-nav) var(--dsd-ease-expand), padding var(--dsd-dur-nav) var(--dsd-ease-expand); }
 .dsd-nav-head { display: flex; align-items: center; gap: 9px; height: 36px; padding: 0 10px; margin-bottom: 6px; }
 .dsd-nav-mark { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 7px;
   background: var(--dsd-accent); color: #FFFFFF; font-size: 12px; }
@@ -49,6 +50,31 @@ export const CORE_CSS = `.dsd-root {
 .dsd-nav-item[data-active="true"] .dsd-nav-icon { color: var(--dsd-text-1); }
 .dsd-nav-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dsd-nav-foot { margin-top: auto; padding: 14px 10px 4px; font: 11px/1.5 var(--dsd-mono); color: var(--dsd-text-4); }
+/* 窄轨（rail）：进入工位后只留图标，把 148px 还给正文。
+   首页锚点保留文字（唯一带字的一项），保证随时能点回主区。
+   overflow: visible 是为了让悬停气泡能越过 56px 边界；工位只有 7 项，不会滚动。
+   z-index: 6 压过顶栏（5），否则气泡在首屏 y 区间会被顶栏盖住。 */
+.dsd-nav[data-mode="rail"] { width: 56px; flex-basis: 56px; padding: 14px 8px;
+  overflow: visible; position: relative; z-index: 6; }
+.dsd-nav[data-mode="rail"] .dsd-nav-head,
+.dsd-nav[data-mode="rail"] .dsd-nav-group-label,
+.dsd-nav[data-mode="rail"] .dsd-nav-foot,
+.dsd-nav[data-mode="rail"] .dsd-nav-pill { display: none; }
+.dsd-nav[data-mode="rail"] .dsd-nav-group { margin-top: 6px; }
+.dsd-nav[data-mode="rail"] .dsd-nav-item { justify-content: center; padding: 0; gap: 0; }
+.dsd-nav[data-mode="rail"] .dsd-nav-item[data-home="true"] { flex-direction: column; gap: 1px; height: 46px; }
+.dsd-nav[data-mode="rail"] .dsd-nav-label { max-width: 0; opacity: 0;
+  transition: opacity var(--dsd-dur-fade) ease-out, max-width var(--dsd-dur-fade) ease-out; }
+.dsd-nav[data-mode="rail"] .dsd-nav-item[data-home="true"] .dsd-nav-label { max-width: 40px; opacity: 1;
+  font-size: 11px; line-height: 1.2; letter-spacing: .02em; }
+.dsd-nav[data-mode="rail"] .dsd-nav-item:hover,
+.dsd-nav[data-mode="rail"] .dsd-nav-item[data-active="true"] { background: var(--dsd-hover); border-radius: 8px; }
+.dsd-nav-tip { position: absolute; left: calc(100% + 8px); top: 50%; z-index: 2; transform: translateY(-50%);
+  padding: 4px 9px; border-radius: 8px; border: 1px solid var(--dsd-line); background: var(--dsd-surface);
+  color: var(--dsd-text-2); font-size: 11px; line-height: 1.4; white-space: nowrap; pointer-events: none;
+  opacity: 0; visibility: hidden;
+  transition: opacity var(--dsd-dur-fade) ease-out 150ms, visibility 0s linear 300ms; }
+.dsd-nav-item:hover .dsd-nav-tip, .dsd-nav-item:focus-visible .dsd-nav-tip { opacity: 1; visibility: visible; transition-delay: 0s; }
 .dsd-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .dsd-top { height: 56px; flex: 0 0 56px; display: flex; align-items: center; gap: 16px; padding: 0 20px;
   background: var(--dsd-surface); border-bottom: 1px solid var(--dsd-line); position: relative; z-index: 5; }

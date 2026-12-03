@@ -6,7 +6,8 @@
  */
 
 import type { PageDef, PageId } from './nav.js'
-import { findPage, PAGES } from './nav.js'
+import type { NavMode } from './nav.js'
+import { findPage, navMode, PAGES } from './nav.js'
 import { createStage } from './stage.js'
 import type { PptClient } from './ppt/client.js'
 import type { StationClient } from './station/client.js'
@@ -32,20 +33,34 @@ function el(deps: PanelDeps, tag: unknown, props?: Record<string, unknown> | nul
  return deps.React.createElement(tag, props ?? null, ...children)
 }
 
-function navItem(deps: PanelDeps, page: PageDef, active: boolean): unknown {
+function navItem(deps: PanelDeps, page: PageDef, active: boolean, mode: NavMode): unknown {
  const icon = renderIcon(deps.React, page.icon, 17)
  const onSelect = (): void => deps.store.setPage(page.id)
+ const label = deps.t(page.labelKey)
+ // 收成图标轨后文字被收合，悬停/聚焦时由气泡补上页面名；展开态不需要，避免多一层节点。
+ const tip = mode === 'rail' ? el(deps, 'span', { className: 'dsd-nav-tip', 'aria-hidden': true }, label) : null
  return el(
   deps,
   'button',
-  { key: page.id, className: 'dsd-nav-item', type: 'button', 'data-active': String(active), onClick: onSelect, 'aria-current': active ? 'page' : undefined },
+  {
+   key: page.id,
+   className: 'dsd-nav-item',
+   type: 'button',
+   'data-active': String(active),
+   'data-home': page.id === 'home' ? 'true' : undefined,
+   'aria-label': label,
+   'aria-current': active ? 'page' : undefined,
+   onClick: onSelect,
+  },
   el(deps, 'span', { className: 'dsd-nav-icon' }, icon),
-  el(deps, 'span', { className: 'dsd-nav-label' }, deps.t(page.labelKey)),
+  el(deps, 'span', { className: 'dsd-nav-label' }, label),
+  tip,
  )
 }
 
 function renderNav(deps: PanelDeps): unknown {
  const snapshot = deps.store.get()
+ const mode = navMode(findPage(snapshot.page))
  const main = PAGES.filter(page => page.group === 'main')
  const station = PAGES.filter(page => page.group === 'station')
  const head = el(
@@ -57,17 +72,17 @@ function renderNav(deps: PanelDeps): unknown {
  )
  // 组标题必须带专属类名：`> span` 这类泛化选择器会连胶囊一起命中，
  // 把绝对定位的胶囊变成流内元素（position/width 双错位）。
- const workGroup = el(deps, 'div', { className: 'dsd-nav-group' }, el(deps, 'span', { className: 'dsd-nav-group-label' }, deps.t('nav.group.work')), el(deps, 'span', { className: 'dsd-nav-pill', 'aria-hidden': true }), ...main.map(page => navItem(deps, page, snapshot.page === page.id)))
+ const workGroup = el(deps, 'div', { className: 'dsd-nav-group' }, el(deps, 'span', { className: 'dsd-nav-group-label' }, deps.t('nav.group.work')), el(deps, 'span', { className: 'dsd-nav-pill', 'aria-hidden': true }), ...main.map(page => navItem(deps, page, snapshot.page === page.id, mode)))
  const stationGroup = el(
   deps,
   'div',
   { className: 'dsd-nav-group' },
   el(deps, 'span', { className: 'dsd-nav-group-label' }, deps.t('nav.group.station')),
   el(deps, 'span', { className: 'dsd-nav-pill', 'aria-hidden': true }),
-  ...station.map(page => navItem(deps, page, snapshot.page === page.id)),
+  ...station.map(page => navItem(deps, page, snapshot.page === page.id, mode)),
  )
  const foot = el(deps, 'div', { className: 'dsd-nav-foot' }, deps.t('nav.foot'))
- return el(deps, 'aside', { className: 'dsd-nav' }, head, workGroup, stationGroup, foot)
+ return el(deps, 'aside', { className: 'dsd-nav', 'data-mode': mode }, head, workGroup, stationGroup, foot)
 }
 
 function renderTabs(deps: PanelDeps, page: PageDef): unknown {
