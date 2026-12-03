@@ -97,3 +97,6 @@
 | `scripts/vendor-drawai` | unit | node | `tests/ci/vendor-drawai.test.mjs` | fast, isolated |
 | `src/host` | integration | node | `tests/integration/canvas-drawai-api.test.mjs` | fast, tmpdir |
 | `src/client/conversation` | unit | node | `tests/unit/conversation-scroll.test.mjs` | fast, isolated |
+| `src/client` | unit | node | `tests/unit/conversation-live.test.mjs` | fast, isolated |
+| `src/client` | unit | node | `tests/unit/conversation-dialogue.test.mjs` | fast, isolated |
+| `src/host/conversation` | unit | node | `tests/unit/sse-response.test.mjs` | fast, isolated |

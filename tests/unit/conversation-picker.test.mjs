@@ -8,7 +8,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { itemsOf, SLASH_ITEMS, usePicker } from '../../lib/conversation-picker.js'
+import { clipHint, itemsOf, SKILL_HINT_LIMIT, SLASH_ITEMS, usePicker } from '../../lib/conversation-picker.js'
 import { renderPicker } from '../../lib/conversation-picker.js'
 
 /** 状态持久、手动重渲染的假 React；效果只在首次挂载时登记。 */
@@ -186,4 +186,34 @@ test('候选列表用 listbox/option 语义，并标出当前项', () => {
  assert.ok(options.length > 1)
  assert.equal(options[0].props.role, 'option')
  assert.equal(options[1].props['aria-selected'], 'true')
+})
+test('置顶技能紧跟内置命令，长描述单行截断，名字永远保留（P21 回归）', () => {
+ const long = '先看目标再看版式，'.repeat(20)
+ const rows = [
+  { name: 'aaa', label: 'aaa', description: long },
+  { name: 'guizang-page-skill', label: 'guizang-page-skill', description: '做网页', pinned: true },
+ ]
+ const view = { kind: 'slash', token: { kind: 'slash', start: 0, end: 1, query: '' }, root: '', entries: [], loading: false, active: 0 }
+ const items = itemsOf(view, rows)
+ assert.deepEqual(items.map(item => item.label), ['/文件', '/目标', '/计划', '/guizang-page-skill', '/aaa'])
+ assert.equal(items[3].pinned, true)
+ assert.equal(items[4].pinned, undefined)
+ assert.equal(items[4].hint.length, SKILL_HINT_LIMIT + 1)
+ assert.ok(items[4].hint.endsWith('…'))
+ assert.equal(items[4].hint.includes('\n'), false)
+ assert.equal(clipHint('  短  描述  '), '短 描述')
+})
+
+test('菜单渲染置顶标记，名字与描述各有独立节点', () => {
+ const React = fakeReact().React
+ const rows = [{ name: 'guizang-page-skill', label: 'guizang-page-skill', description: '做网页', pinned: true }]
+ const view = { kind: 'slash', token: { kind: 'slash', start: 0, end: 1, query: '' }, root: '', entries: [], loading: false, active: 3 }
+ const tree = renderPicker({ React, t: key => key }, view, rows, { pick: () => {}, hover: () => {} })
+ const options = tree.children[1].children
+ const pinned = options[3]
+ assert.equal(pinned.props['data-pinned'], 'true')
+ assert.equal(pinned.children[0].children[0], '/guizang-page-skill')
+ assert.equal(pinned.children[1].children[0], 'chat.skill.pinned')
+ assert.equal(pinned.children[2].children[0], '做网页')
+ assert.equal(options[0].props['data-pinned'], 'false')
 })

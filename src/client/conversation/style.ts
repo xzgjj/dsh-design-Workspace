@@ -175,6 +175,16 @@ export const CONVERSATION_CSS = `
 .dsdc-turn-flag { color: var(--dsdc-muted); }
 .dsdc-turn-flag[data-error="true"] { color: #b42318; }
 .dsdc-turn-caret { color: var(--dsdc-muted); animation: dsdc-blink 1s steps(2, start) infinite; }
+/* 运行期提示：没有正文时它就是「还活着」的证据，必须能占一行且不换行。 */
+.dsdc-live-hint {
+  color: var(--dsdc-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 @keyframes dsdc-blink { to { visibility: hidden; } }
 
 .dsdc-turn-body { max-width: 100%; font-size: 14px; line-height: 1.7; word-break: break-word; }
@@ -437,8 +447,20 @@ export const CONVERSATION_CSS = `
   cursor: pointer;
 }
 .dsdc-picker-item:hover { background: var(--dsdc-fill); }
-.dsdc-picker-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dsdc-picker-hint { color: var(--dsdc-faint); font-size: 11px; flex: none; }
+/* 名字列不可被压缩：描述再长也只能占右侧剩余宽度并单行省略。 */
+.dsdc-picker-name { flex: 0 1 auto; max-width: 52%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsdc-picker-pin {
+  flex: none;
+  font-size: 10px;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 999px;
+  color: var(--dsdc-faint);
+  background: var(--dsdc-fill);
+  border: 1px solid var(--dsdc-line-strong);
+}
+.dsdc-picker-hint { color: var(--dsdc-faint); font-size: 11px; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.dsdc-picker-item[data-pinned="true"] .dsdc-picker-name { font-weight: 600; }
 .dsdc-picker-empty { margin: 6px 8px; font-size: 12px; color: var(--dsdc-faint); }
 
 /* ---------- 选择卡 ---------- */

@@ -10,7 +10,7 @@
  * 输入器没有按钮栏：`@` / `/` 由输入触发，模型只在设置页选择。
  */
 
-import type { ActivityView, RunEventView, StatsView } from '../../shared/chat-view.js'
+import type { RunEventView, StatsView } from '../../shared/chat-view.js'
 import type { ChatClient } from './chat-client.js'
 import type { SessionHistory, SessionsClient } from './sessions.js'
 import type { FilesClient } from './files.js'
@@ -23,6 +23,7 @@ import { replaceToken, type TokenHit } from './composer-token.js'
 import { usePicker } from './picker.js'
 import { workspaceElement } from './workspace.js'
 import { createActivityGroup, renderLiveTurn, renderTurn } from './render-turn.js'
+import { liveHint, useLiveClock } from './live.js'
 import { createQuestionCard } from './question-card.js'
 import { renderStats, renderTrace } from './stats-view.js'
 import { readFileAsBase64, MAX_DROP_FILE_BYTES } from './files.js'
@@ -77,6 +78,9 @@ export function createConversationShell(deps: ConversationShellDeps): unknown {
     const [prefs, setPrefs] = React.useState(readPrefs())
     const [subagentView, setSubagentView] = React.useState<SubagentList | null>(null)
     const state = useDialogue(deps)
+    // 运行期秒表：有它在，思考/等工具时提示每秒都在变，不会像“卡住”。
+    const clock = useLiveClock(React, state.busy)
+    const hint = state.busy ? liveHint(state.live, clock, deps.t) : ''
     const scrollRef = React.useRef<HTMLElement | null>(null)
     const boxRef = React.useRef<unknown>(null)
     const inputRef = React.useRef<unknown>(null)
@@ -140,7 +144,7 @@ export function createConversationShell(deps: ConversationShellDeps): unknown {
       if (node === null || node === undefined) return
       const nearBottom = node.scrollHeight - node.scrollTop - node.clientHeight < 120
       if (nearBottom) node.scrollTop = node.scrollHeight
-    }, [state.dialogue.turns.length, state.streaming, state.liveActivity.length])
+    }, [state.dialogue.turns.length, state.live.text, state.live.rows.length])
 
     async function importFiles(files: FileList | File[]): Promise<void> {
       if (deps.files === undefined) return
@@ -212,7 +216,8 @@ export function createConversationShell(deps: ConversationShellDeps): unknown {
     }
 
     const mode = state.phase === 'welcome' && tab === 'chat' && !panelOpen ? 'welcome' : 'chat'
-    const liveRows: ActivityView[] = state.liveActivity
+    const live = state.live
+    const hasLive = live.startedAt !== 0 || live.text !== '' || live.rows.length > 0
     const body = tab === 'trace'
       ? renderTrace(deps, state.events as RunEventView[])
       : tab === 'stats'
@@ -318,13 +323,11 @@ export function createConversationShell(deps: ConversationShellDeps): unknown {
                 tab !== 'chat' ? null : React.createElement(
                   'div',
                   { className: 'dsdc-thread' },
-                  state.dialogue.turns.length === 0 && state.streaming === '' && liveRows.length === 0
+                  state.dialogue.turns.length === 0 && !hasLive
                     ? React.createElement('p', { className: 'dsdc-empty' }, deps.t('chat.thread.empty'))
                     : null,
                   ...state.dialogue.turns.map(turn => renderTurn(deps, ActivityGroup, turn)),
-                  state.streaming === '' && liveRows.length === 0
-                    ? null
-                    : renderLiveTurn(deps, ActivityGroup, liveRows, state.streaming),
+                  hasLive ? renderLiveTurn(deps, ActivityGroup, live.rows, live.text, hint) : null,
                 ),
                 body,
               ),

@@ -137,6 +137,8 @@ for (const [entry, outfile] of [
   ['src/client/conversation/style.ts', 'lib/conversation-style.js'],
   ['src/client/conversation/chat-client.ts', 'lib/chat-client.js'],
   ['src/client/conversation/activity.ts', 'lib/conversation-activity.js'],
+  ['src/client/conversation/live.ts', 'lib/conversation-live.js'],
+  ['src/client/conversation/inline-view.ts', 'lib/conversation-inline-view.js'],
   ['src/client/conversation/questions.ts', 'lib/conversation-questions.js'],
   ['src/client/conversation/files.ts', 'lib/conversation-files.js'],
   ['src/client/conversation/works.ts', 'lib/conversation-works.js'],
@@ -164,6 +166,7 @@ for (const [entry, outfile] of [
   ['src/host/conversation/design-agent.ts', 'lib/design-agent.js'],
   ['src/host/conversation/design-skills.ts', 'lib/design-skills.js'],
   ['src/host/conversation/skills.ts', 'lib/skill-catalog.js'],
+  ['src/host/conversation/sse-response.ts', 'lib/sse-response.js'],
   ['src/client/conversation/draft-store.ts', 'lib/conversation-draft-store.js'],
 ]) {
   await build({

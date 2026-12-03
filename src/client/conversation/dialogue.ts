@@ -6,7 +6,6 @@
  */
 
 import type {
-  ActivityView,
   DialogueView,
   PendingQuestionView,
   RunEventView,
@@ -17,7 +16,8 @@ import type {
 import { appendTurn } from './sse.js'
 import type { ChatClient } from './chat-client.js'
 import { useSendRunner } from './send-loop.js'
-import { applyActivity, settleActivity } from './activity.js'
+import { settleActivity } from './activity.js'
+import { applyLive, IDLE_LIVE, liveTurnOf, pendingTurn, startLive, type LiveView } from './live.js'
 import { buildAnswers, type QuestionAnswer } from './questions.js'
 import type { QuestionsClient } from './questions.js'
 import type { SessionHistory, SessionsClient } from './sessions.js'
@@ -46,23 +46,6 @@ export interface DialogueDeps {
 
 const EMPTY: DialogueView = { conversationId: '', title: '', turns: [] }
 
-function localTurn(role: TurnView['role'], text: string): TurnView {
-  return {
-    id: `local-${role}-${Date.now()}`,
-    role,
-    text,
-    at: Date.now(),
-    model: null,
-    context: [],
-    trace: [],
-    stats: null,
-    activity: [],
-    state: 'ok',
-    reason: null,
-    truncated: false,
-  }
-}
-
 /** 路径含空白或引号时用 `@"..."`，与宿主解析规则一致。 */
 export function mentionToken(path: string): string {
   return /[\s"]/u.test(path) ? `@"${path.replace(/"/g, '\\"')}"` : `@${path}`
@@ -77,11 +60,12 @@ export function composeMessage(text: string, attachments: Attachment[]): string 
 /** 帧落到状态上的最小接口。 */
 interface DialogueSink {
   setDialogue: (updater: (view: DialogueView) => DialogueView) => void
-  push: (text: string) => void
-  clearStream: () => void
+  /** 读当前实时回合（出错时要把它固化成部分回合）。 */
+  live: () => LiveView
+  /** 实时回合：正文与过程行同源更新，结束后整块复位。 */
+  writeLive: (next: LiveView | ((previous: LiveView) => LiveView)) => void
   setStats: (stats: StatsView) => void
   pushEvent: (event: RunEventView) => void
-  setLive: (updater: (rows: ActivityView[]) => ActivityView[]) => void
   fail: (code: string, message: string) => void
 }
 
@@ -91,23 +75,30 @@ function finishFrame(frame: Extract<StreamFrame, { kind: 'done' }>, sink: Dialog
     const settled = turn.activity.length > 0 ? { ...turn, activity: settleActivity(turn.activity) } : turn
     sink.setDialogue(previous => ({ ...previous, turns: appendTurn(previous.turns, settled) }))
   } else if (frame.reply !== '') {
-    sink.setDialogue(previous => ({ ...previous, turns: appendTurn(previous.turns, localTurn('assistant', frame.reply)) }))
+    sink.setDialogue(previous => ({ ...previous, turns: appendTurn(previous.turns, pendingTurn('assistant', frame.reply)) }))
   }
-  sink.clearStream()
+  sink.writeLive(IDLE_LIVE)
   if (frame.stats !== null) sink.setStats(frame.stats)
 }
 
 function applyFrame(frame: StreamFrame, sink: DialogueSink): void {
-  if (frame.kind === 'delta') sink.push(frame.text)
-  else if (frame.kind === 'run') {
-    sink.pushEvent(frame.event)
-    sink.setLive(rows => applyActivity(rows, frame.event))
-    if (frame.event.type === 'stats') sink.setStats(frame.event.stats)
-  } else if (frame.kind === 'done') finishFrame(frame, sink)
-  else if (frame.kind === 'error') {
-    sink.fail(frame.code, frame.message)
-    sink.clearStream()
+  if (frame.kind === 'delta' || frame.kind === 'run') {
+    if (frame.kind === 'run') {
+      sink.pushEvent(frame.event)
+      if (frame.event.type === 'stats') sink.setStats(frame.event.stats)
+    }
+    sink.writeLive(previous => applyLive(previous, frame))
+    return
   }
+  if (frame.kind === 'done') {
+    finishFrame(frame, sink)
+    return
+  }
+  // 出错时先把已经生成的部分固化成回合，再报错：正文不能因为一个错误帧消失。
+  const partial = liveTurnOf(sink.live(), 'error')
+  if (partial !== null) sink.setDialogue(previous => ({ ...previous, turns: appendTurn(previous.turns, partial) }))
+  sink.fail(frame.code, frame.message)
+  sink.writeLive(IDLE_LIVE)
 }
 
 /**
@@ -120,8 +111,7 @@ export function useDialogue(deps: DialogueDeps) {
   const React = deps.React
   const [dialogue, setDialogue] = React.useState<DialogueView>(EMPTY)
   const [draft, setDraft] = React.useState('')
-  const [streaming, setStreaming] = React.useState('')
-  const [liveActivity, setLiveActivity] = React.useState<ActivityView[]>([])
+  const [live, setLive] = React.useState<LiveView>(IDLE_LIVE)
   const [events, setEvents] = React.useState<RunEventView[]>([])
   const [stats, setStats] = React.useState<StatsView | null>(null)
   const [failure, setFailure] = React.useState<{ code: string; message: string } | null>(null)
@@ -132,22 +122,39 @@ export function useDialogue(deps: DialogueDeps) {
   /** 新建会话的同步防重入；按钮双击不能造出两条空会话。 */
   const creatingRef = React.useRef(false)
   const runner = useSendRunner(React, deps.chat)
+  /** 发送序号：回读历史期间若又发了一条，旧回读结果必须丢掉，不能覆盖新回合。 */
+  const seqRef = React.useRef(0)
+  /** 实时回合以 ref 为准再同步到 state：错误帧到达时不会读到上一帧的旧值。 */
+  const liveRef = React.useRef<LiveView>(IDLE_LIVE)
+  const writeLive = (next: LiveView | ((previous: LiveView) => LiveView)): void => {
+    const value = typeof next === 'function' ? (next as (previous: LiveView) => LiveView)(liveRef.current) : next
+    liveRef.current = value
+    setLive(value)
+  }
 
-  /** 换一条会话：消息流、流式文本、失败条、选中态一起重置。 */
-  const apply = (view: DialogueView): void => {
+  /**
+   * 换一条会话：消息流、实时回合、失败条一起重置。
+   *
+   * @param view - 目标会话。
+   * @param options - `keepDraft` 用于回合结束后的回读，不能清掉用户正在写的字。
+   */
+  const apply = (view: DialogueView, options: { keepDraft?: boolean } = {}): void => {
+    // 在途流不属于新会话：先本地中止，避免旧 delta 写进新会话。
+    runner.abort()
     setDialogue({ conversationId: view.conversationId, title: view.title, turns: view.turns })
     if (view.conversationId !== '') rememberConversation(HOME_KEY, view.conversationId)
-    setStreaming('')
-    setLiveActivity([])
+    writeLive(IDLE_LIVE)
     setEvents([])
     setStats(null)
     setFailure(null)
-    setDraft('')
-    setAttachments([])
+    if (options.keepDraft !== true) {
+      setDraft('')
+      setAttachments([])
+    }
     setPhase(view.turns.length > 0 ? 'chat' : 'welcome')
   }
 
-  const applyHistory = (view: SessionHistory): void => apply({ conversationId: view.conversationId, title: view.title, turns: view.turns })
+  const applyHistory = (view: SessionHistory, options: { keepDraft?: boolean } = {}): void => apply({ conversationId: view.conversationId, title: view.title, turns: view.turns }, options)
 
   React.useEffect(() => {
     let alive = true
@@ -192,19 +199,22 @@ export function useDialogue(deps: DialogueDeps) {
 
   const sink: DialogueSink = {
     setDialogue: updater => setDialogue(updater),
-    push: text => setStreaming(previous => previous + text),
-    clearStream: () => setStreaming(''),
+    live: () => liveRef.current,
+    writeLive,
     setStats: value => setStats(value),
     pushEvent: event => setEvents(previous => [...previous, event]),
-    setLive: updater => setLiveActivity(updater),
     fail: (code, message) => setFailure({ code, message }),
   }
 
   /** 宿主的 done 帧不带 conversationId；回读一次拿到真实 id 与标题。 */
   const refresh = (): void => {
     if (deps.sessions === undefined) return
+    const seq = seqRef.current
     void deps.sessions.history().then(view => {
-      applyHistory(view)
+      // 回读期间用户又发了一条：以新回合为准，旧快照丢弃。
+      if (seqRef.current !== seq) return
+      // 回读只换消息流：草稿与附件属于用户，不因一次刷新被清空。
+      applyHistory(view, { keepDraft: true })
       deps.onSettled?.()
     }).catch(() => {
       // 回读失败不影响已渲染的回合，下次操作会再读。
@@ -212,31 +222,47 @@ export function useDialogue(deps: DialogueDeps) {
   }
 
   const send = (): void => {
-    if (switching) return
+    if (switching) {
+      setFailure({ code: 'BUSY', message: '正在切换会话，等切完再发' })
+      return
+    }
     const message = composeMessage(draft.trim(), attachments)
     if (message.trim() === '') return
-    runner.start({
+    seqRef.current += 1
+    const started = runner.start({
       message,
       conversationId: dialogue.conversationId,
       onFrame: frame => {
         applyFrame(frame, sink)
         if (frame.kind === 'done') refresh()
       },
-      onFail: text => setFailure({ code: 'STREAM', message: text }),
+      onFail: text => {
+        // 连接层失败同样保留已生成的部分，再报原因。
+        const partial = liveTurnOf(liveRef.current, 'error')
+        if (partial !== null) setDialogue(previous => ({ ...previous, turns: appendTurn(previous.turns, partial) }))
+        writeLive(IDLE_LIVE)
+        setFailure({ code: 'STREAM', message: text })
+      },
       onStart: () => {
         setFailure(null)
-        setStreaming('')
         setEvents([])
-        setLiveActivity([])
+        writeLive(startLive(Date.now()))
         setPhase('chat')
-        sink.setDialogue(previous => ({ ...previous, turns: appendTurn(previous.turns, localTurn('user', message)) }))
+        sink.setDialogue(previous => ({ ...previous, turns: appendTurn(previous.turns, pendingTurn('user', message)) }))
         setDraft('')
         setAttachments([])
       },
     })
+    if (!started) setFailure({ code: 'BUSY', message: '上一回合还在进行，等它结束或点「停止」' })
   }
 
-  const stop = (): void => runner.stop(dialogue.conversationId)
+  /** 用户停止：先本地中止，再把已生成的部分固化成「已停止」回合。 */
+  const stop = (): void => {
+    runner.stop(dialogue.conversationId)
+    const partial = liveTurnOf(liveRef.current, 'interrupted')
+    if (partial !== null) setDialogue(previous => ({ ...previous, turns: appendTurn(previous.turns, partial) }))
+    writeLive(IDLE_LIVE)
+  }
 
   const addAttachment = (file: Attachment): void => {
     setAttachments(previous => (previous.some(item => item.path === file.path) ? previous : [...previous, file]))
@@ -290,8 +316,7 @@ export function useDialogue(deps: DialogueDeps) {
     dialogue,
     draft,
     setDraft,
-    streaming,
-    liveActivity,
+    live,
     busy: runner.busy,
     switching,
     events,

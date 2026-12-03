@@ -30,6 +30,22 @@ export interface PickerItem {
   kind: 'up' | 'dir' | 'file' | 'insert'
   path: string
   insert: string
+  /** 落点置顶项：排在普通技能前，并带「置顶」标记。 */
+  pinned?: boolean
+}
+
+/** 菜单里描述最多保留的字符；超出单行省略。 */
+export const SKILL_HINT_LIMIT = 48
+
+/**
+ * 描述压成单行短句。
+ *
+ * 菜单是列表不是正文：长描述会把名字挤没（P21 的真实故障），这里先截断，
+ * 完整描述在技能自己的文档里。
+ */
+export function clipHint(text: string): string {
+  const flat = text.replace(/\s+/g, ' ').trim()
+  return flat.length <= SKILL_HINT_LIMIT ? flat : `${flat.slice(0, SKILL_HINT_LIMIT)}…`
 }
 
 /** 选择器状态；`token` 随光标一起更新。 */
@@ -86,13 +102,17 @@ export function itemsOf(view: PickerView | null, skills: SkillRow[] = []): Picke
       path: '',
       insert: item.insert,
     }))
-    const skillItems: PickerItem[] = skills.map(skill => ({
+    // 置顶项紧跟内置命令，其余保持宿主顺序；过滤不会打乱这个次序。
+    const pinned = skills.filter(skill => skill.pinned === true)
+    const rest = skills.filter(skill => skill.pinned !== true)
+    const skillItems: PickerItem[] = [...pinned, ...rest].map(skill => ({
       id: `skill-${skill.name}`,
       label: `/${skill.name}`,
-      hint: skill.description ?? (skill.label === skill.name ? '' : skill.label),
+      hint: clipHint(skill.description ?? (skill.label === skill.name ? '' : skill.label)),
       kind: 'insert',
       path: '',
       insert: `/${skill.name} `,
+      ...(skill.pinned === true ? { pinned: true } : {}),
     }))
     const needle = view.token.query.trim().toLowerCase()
     return [...builtins, ...skillItems].filter(item =>
@@ -308,12 +328,16 @@ export function renderPicker(
               'aria-selected': String(index === active),
               className: 'dsdc-picker-item',
               'data-active': String(index === active),
+              'data-pinned': String(item.pinned === true),
               onPointerDown: (event: { preventDefault?: () => void }) => event.preventDefault?.(),
               onPointerEnter: () => handlers.hover(index),
               onClick: () => handlers.pick(index),
             },
             React.createElement('span', { className: 'dsdc-picker-name' }, item.label),
-            item.hint === '' ? null : React.createElement('span', { className: 'dsdc-picker-hint' }, item.hint),
+            item.pinned === true
+              ? React.createElement('span', { className: 'dsdc-picker-pin' }, deps.t('chat.skill.pinned'))
+              : null,
+            item.hint === '' ? null : React.createElement('span', { className: 'dsdc-picker-hint', title: item.hint }, item.hint),
           )),
         ),
   )

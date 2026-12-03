@@ -147,3 +147,11 @@ test('activityFromTurn 对失败工具同样换成错误标题', () => {
   assert.equal(rows[0].state, 'failed')
   assert.equal(rows[0].text, '委托失败')
 })
+
+test('技能类工具显示「加载技能」，摘要取技能名（P21 回归）', () => {
+ assert.equal(toolLabel('skill'), '加载技能')
+ assert.equal(toolLabel('tool_skill'), '加载技能')
+ assert.equal(toolLabel('load_skill'), '加载技能')
+ assert.equal(toolSummary('{"skill":"web-design"}'), 'web-design')
+ assert.equal(toolSummary('{"name":"guizang-page-skill"}'), 'guizang-page-skill')
+})

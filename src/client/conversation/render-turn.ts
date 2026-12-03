@@ -199,17 +199,17 @@ export function renderTurn(deps: RenderDeps, group: unknown, turn: TurnView): un
   )
 }
 
-/** 流式中的临时回合（只显示尾部光标与实时过程链）。 */
-export function renderLiveTurn(deps: RenderDeps, group: unknown, items: ActivityView[], text: string): unknown {
+/** 流式中的临时回合：实时过程链 + 正文 + 运行期单行提示。 */
+export function renderLiveTurn(deps: RenderDeps, group: unknown, items: ActivityView[], text: string, hint = ''): unknown {
   const React = deps.React
-  const running = items.some(item => item.state === 'running')
   return React.createElement(
     'div',
     { className: 'dsdc-turn', 'data-role': 'assistant', 'data-live': 'true' },
     React.createElement('div', { className: 'dsdc-turn-head' },
       React.createElement('span', { className: 'dsdc-turn-who' }, deps.t('chat.role.assistant')),
-      React.createElement('span', { className: 'dsdc-turn-caret' }, '▍')),
-    items.length === 0 ? null : React.createElement(group, { items, running, elapsedMs: null }),
+      React.createElement('span', { className: 'dsdc-turn-caret' }, '▍'),
+      hint === '' ? null : React.createElement('span', { className: 'dsdc-live-hint', role: 'status' }, hint)),
+    items.length === 0 ? null : React.createElement(group, { items, running: true, elapsedMs: null }),
     text === '' ? null : React.createElement('div', { className: 'dsdc-turn-body' }, renderMarkdown(React, text)),
   )
 }

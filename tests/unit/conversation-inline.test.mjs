@@ -71,10 +71,11 @@ function mount(options = {}) {
  const comp = createInlineChat({
   React: fake.React,
   t: key => key,
-  chat,
+  chat: options.chat ?? chat,
   readDraft: () => draft,
   onDraft: value => { draft = value },
   ...(options.subscribeDraft === undefined ? {} : { subscribeDraft: options.subscribeDraft }),
+  ...(options.stationKey === undefined ? {} : { stationKey: options.stationKey }),
  })
  let tree = null
  const render = () => { fake.begin(); tree = comp(); return tree }
@@ -86,8 +87,15 @@ function mount(options = {}) {
   runEffects: () => fake.effects.forEach(effect => effect()),
   setDraft: value => { draft = value },
   persisted: () => draft,
+  enter: text => {
+   const textarea = find(tree, node => node.type === 'textarea')
+   textarea.props.onChange({ target: { value: text, selectionStart: text.length } })
+   render()
+   find(tree, node => node.type === 'textarea').props.onKeyDown({ key: 'Enter', shiftKey: false, preventDefault: () => {} })
+  },
  }
 }
+
 
 test('第一轮后回读 conversationId，第二轮续同一会话', async () => {
  const box = mount()
@@ -198,4 +206,155 @@ test('外部写草稿（示例卡/切工位）通过订阅同步进输入框', (
  box.render()
  const textarea = find(box.tree(), node => node.type === 'textarea')
  assert.equal(textarea.props.value, '来自示例卡')
+})
+
+test('工位收 run 帧就显示思考与工具行，不只剩正文（P21 回归）', async () => {
+ const fake = fakeReact()
+ let draft = ''
+ let deliver = () => {}
+ const chat = {
+  loadHistory: async () => ({ conversationId: '', title: '', workspace: '', workspaces: [], turns: [], sessions: [] }),
+  stream: async (message, conversationId, onFrame) => {
+   deliver = onFrame
+   onFrame({ kind: 'run', event: { type: 'thinking', turn: 1, step: 1, index: 0, text: '先想清楚版式', at: 1 } })
+   onFrame({ kind: 'run', event: { type: 'tool', callId: 'c1', name: 'terminal', phase: 'call', args: '{"command":"ls"}', result: null, ok: null, at: 2 } })
+   // 流还开着：回合没结束，提示行必须一直在。
+   await new Promise(() => {})
+  },
+  cancel: async () => {},
+ }
+ const comp = createInlineChat({ React: fake.React, t: key => key, chat, readDraft: () => draft, onDraft: value => { draft = value } })
+ fake.begin()
+ let tree = comp({})
+ fake.effects.forEach(effect => effect())
+ await tick()
+ fake.begin()
+ tree = comp({})
+ const textarea = find(tree, node => node.type === 'textarea')
+ textarea.props.onChange({ target: { value: '做一个落地页', selectionStart: 5 } })
+ fake.begin()
+ tree = comp({})
+ find(tree, node => node.type === 'textarea').props.onKeyDown({ key: 'Enter', shiftKey: false, preventDefault: () => {} })
+ await tick()
+ fake.begin()
+ tree = comp({})
+ const hint = find(tree, node => node.props?.role === 'status')
+ assert.ok(hint !== null, '运行期必须有单行提示')
+ assert.match(hint.children?.[0] ?? '', /chat\.live\.tool/)
+ // 过程行组件是注入 React 单独渲染的：直接检查到达渲染层的 items，避免依赖真实 DOM。
+ const group = find(tree, node => typeof node.type === 'function' && node.props?.items?.length === 2)
+ assert.ok(group !== null, '两条过程行要交给渲染层')
+ assert.deepEqual(group.props.items.map(item => item.label), ['思考', '运行命令'])
+ assert.equal(group.props.items[1].state, 'running')
+ deliver({ kind: 'delta', text: '先写一版' })
+ fake.begin()
+ tree = comp({})
+ assert.ok(find(tree, node => node.children?.[0] === '先写一版') !== null)
+})
+
+test('错误帧保留已生成正文，并给出原因（P21 回归）', async () => {
+ const fake = fakeReact()
+ let draft = ''
+ let deliver = () => {}
+ const chat = {
+  loadHistory: async () => ({ conversationId: '', title: '', workspace: '', workspaces: [], turns: [], sessions: [] }),
+  stream: async (message, conversationId, onFrame) => { deliver = onFrame },
+  cancel: async () => {},
+ }
+ const comp = createInlineChat({ React: fake.React, t: key => key, chat, readDraft: () => draft, onDraft: value => { draft = value } })
+ fake.begin()
+ let tree = comp({})
+ fake.effects.forEach(effect => effect())
+ await tick()
+ fake.begin()
+ tree = comp({})
+ find(tree, node => node.type === 'textarea').props.onChange({ target: { value: '继续', selectionStart: 2 } })
+ fake.begin()
+ tree = comp({})
+ find(tree, node => node.type === 'textarea').props.onKeyDown({ key: 'Enter', shiftKey: false, preventDefault: () => {} })
+ deliver({ kind: 'delta', text: '写到一半' })
+ deliver({ kind: 'error', code: 'STREAM', message: '上游断开' })
+ await tick()
+ fake.begin()
+ tree = comp({})
+ assert.ok(find(tree, node => node.children?.[0] === '写到一半') !== null, '部分正文不能消失')
+ assert.ok(find(tree, node => node.type === 'p' && node.props?.className === 'dsdc-error') !== null)
+})
+
+test('回合未结束时再发第二条被拦住，并给出可见原因（P21 回归）', async () => {
+ const fake = fakeReact()
+ const calls = []
+ let draft = ''
+ const chat = {
+  loadHistory: async () => ({ conversationId: '', title: '', workspace: '', workspaces: [], turns: [], sessions: [] }),
+  stream: async (message, conversationId) => {
+   calls.push(message)
+   return new Promise(() => {})
+  },
+  cancel: async () => {},
+ }
+ const comp = createInlineChat({ React: fake.React, t: key => key, chat, readDraft: () => draft, onDraft: value => { draft = value } })
+ fake.begin()
+ let tree = comp({})
+ fake.effects.forEach(effect => effect())
+ await tick()
+ fake.begin()
+ tree = comp({})
+ const textarea = find(tree, node => node.type === 'textarea')
+ textarea.props.onChange({ target: { value: '第一条', selectionStart: 3 } })
+ find(tree, node => node.type === 'textarea').props.onKeyDown({ key: 'Enter', shiftKey: false, preventDefault: () => {} })
+ // 第一回合还在跑时又敲了一条：不能被静默丢弃。
+ find(tree, node => node.type === 'textarea').props.onChange({ target: { value: '第二条', selectionStart: 3 } })
+ find(tree, node => node.type === 'textarea').props.onKeyDown({ key: 'Enter', shiftKey: false, preventDefault: () => {} })
+ await tick()
+ fake.begin()
+ tree = comp({})
+ assert.equal(calls.length, 1)
+ const banner = find(tree, node => node.type === 'p' && node.props?.className === 'dsdc-error')
+ assert.ok(banner !== null)
+ assert.match(banner.children?.[0] ?? '', /chat\.live\.busy/)
+})
+
+test('工位回读期间又发一条：旧历史不覆盖新回合（P21 回归）', async () => {
+ const fake = fakeReact()
+ const resolvers = []
+ let draft = ''
+ const chat = {
+  loadHistory: () => new Promise(resolve => { resolvers.push(resolve) }),
+  stream: async (message, conversationId, onFrame) => {
+   onFrame({ kind: 'done', reply: `回复${message}`, stats: null, turn: turn('assistant', `回复${message}`, `a-${message}`) })
+  },
+  cancel: async () => {},
+ }
+ const comp = createInlineChat({ React: fake.React, t: key => key, chat, readDraft: () => draft, onDraft: value => { draft = value } })
+ fake.begin()
+ let tree = comp({})
+ fake.effects.forEach(effect => effect())
+ await tick()
+ resolvers[0]({ conversationId: 'c1', title: '', turns: [] })
+ await tick()
+ fake.begin()
+ tree = comp({})
+ const type = text => {
+  const textarea = find(tree, node => node.type === 'textarea')
+  textarea.props.onChange({ target: { value: text, selectionStart: text.length } })
+  fake.begin()
+  tree = comp({})
+  find(tree, node => node.type === 'textarea').props.onKeyDown({ key: 'Enter', shiftKey: false, preventDefault: () => {} })
+ }
+ type('一')
+ await tick()
+ type('二')
+ await tick()
+ fake.begin()
+ tree = comp({})
+ assert.equal(resolvers.length, 3, '每回合结束后各回读一次')
+ assert.ok(find(tree, node => node.props?.className === 'dsdc-thread') !== null)
+ resolvers[1]({ conversationId: 'c1', title: '', turns: [turn('user', '一', 'u1')] })
+ await tick()
+ fake.begin()
+ tree = comp({})
+ // 旧快照只有一条；若被应用，新回合会消失。这里只断言不会回到 1 条。
+ const thread = find(tree, node => node.props?.className === 'dsdc-thread')
+ assert.equal(thread.children.length, 4, '旧快照不能覆盖本地回合')
 })

@@ -106,6 +106,25 @@ test('GET /skills：只返回设计白名单内、且用户可调用的技能', 
     assert.deepEqual(body.data.items.map(item => item.name), ['guizang-page-skill', 'dsh-ppt'])
     assert.equal(body.data.complete, true)
     assert.equal(body.data.items[0].description, '网页')
+    assert.equal(body.data.items[0].pinned, undefined)
+  })
+})
+
+test('GET /skills?station：本工位技能置顶并带 pinned（P21）', async () => {
+  await withApp(async ({ call }) => {
+    const page = await (await call('/des-design/api/skills?station=page')).json()
+    assert.deepEqual(page.data.items.map(item => item.name), ['guizang-page-skill', 'dsh-ppt'])
+    assert.equal(page.data.items[0].pinned, true)
+    assert.equal(page.data.items[1].pinned, undefined)
+
+    const ppt = await (await call('/des-design/api/skills?station=ppt')).json()
+    assert.deepEqual(ppt.data.items.map(item => item.name), ['dsh-ppt', 'guizang-page-skill'])
+    assert.equal(ppt.data.items[0].pinned, true)
+
+    // 非法落点等价于缺省，不报错、不影响菜单。
+    const bad = await (await call('/des-design/api/skills?station=nope')).json()
+    assert.deepEqual(bad.data.items.map(item => item.name), ['guizang-page-skill', 'dsh-ppt'])
+    assert.equal(bad.data.items.some(item => item.pinned === true), false)
   })
 })
 

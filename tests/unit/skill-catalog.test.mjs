@@ -7,7 +7,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { DESIGN_SKILL_NAMES, listDesignSkills, toSkillOption } from '../../lib/skill-catalog.js'
+import { DESIGN_SKILL_NAMES, listDesignSkills, stationOf, toSkillOption } from '../../lib/skill-catalog.js'
 
 function hostWith(service) {
   return { get: name => (name === 'skills' ? service : undefined) }
@@ -66,4 +66,39 @@ test('白名单是显式名称，不是子串匹配', () => {
   assert.ok(DESIGN_SKILL_NAMES.includes('dsh-ppt'))
   assert.equal(DESIGN_SKILL_NAMES.includes('office-pptx'), false)
   assert.equal(DESIGN_SKILL_NAMES.some(name => name.includes('page')), true)
+})
+
+test('按落点置顶：本工位技能排第一并带 pinned，缺的技能不占位', async () => {
+  const service = {
+    snapshot: async () => ({
+      complete: true,
+      skills: [
+        { name: 'dsh-ppt', description: '演示文稿' },
+        { name: 'guizang-page-skill', description: '网页' },
+        { name: 'design-core', description: '核心' },
+        { name: 'humanizer-zh', description: '人味' },
+      ],
+    }),
+  }
+  const page = await listDesignSkills(hostWith(service), { station: 'page' })
+  assert.deepEqual(page.items.map(item => item.name), ['guizang-page-skill', 'design-core', 'humanizer-zh', 'dsh-ppt'])
+  assert.equal(page.items[0].pinned, true)
+  assert.equal(page.items[1].pinned, undefined)
+
+  const text = await listDesignSkills(hostWith(service), { station: 'text' })
+  assert.deepEqual(text.items.map(item => item.name), ['humanizer-zh', 'design-core', 'guizang-page-skill', 'dsh-ppt'])
+  assert.equal(text.items[0].pinned, true)
+
+  const ppt = await listDesignSkills(hostWith(service), { station: 'ppt' })
+  assert.deepEqual(ppt.items.map(item => item.name), ['dsh-ppt', 'design-core', 'guizang-page-skill', 'humanizer-zh'])
+  assert.equal(ppt.items[0].pinned, true)
+})
+
+test('非法或缺失落点不置顶，顺序回到白名单', async () => {
+  const service = { list: async () => ['dsh-ppt', 'design-core', 'guizang-page-skill'] }
+  const fallback = await listDesignSkills(hostWith(service), { station: 'nope' })
+  assert.deepEqual(fallback.items.map(item => item.name), ['design-core', 'guizang-page-skill', 'dsh-ppt'])
+  assert.equal(fallback.items.some(item => item.pinned === true), false)
+  assert.deepEqual(stationOf('page'), 'page')
+  assert.equal(stationOf('home'), undefined)
 })

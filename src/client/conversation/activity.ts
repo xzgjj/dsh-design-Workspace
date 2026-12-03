@@ -46,6 +46,9 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   web_fetch: '抓取网页',
   rea_web_fetch: '抓取网页',
   skill: '加载技能',
+  skills: '加载技能',
+  tool_skill: '加载技能',
+  load_skill: '加载技能',
   design_skill: '加载技能',
   ask_user_question: '向你确认',
   todo_write: '更新计划',
@@ -53,6 +56,9 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   goal: '更新目标',
   subagent: '子代理',
   job: '后台任务',
+  multi_edit: '修改文件',
+  edit_file: '修改文件',
+  list_dir: '列出目录',
 }
 
 /** `ppt_*` 家族统一成"幻灯片"动作，细节由参数摘要承担。 */
@@ -87,6 +93,7 @@ const SUMMARY_KEYS: readonly string[] = [
   'url',
   'title',
   'name',
+  'skill',
   'prompt',
   'text',
 ]

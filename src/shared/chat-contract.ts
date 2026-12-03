@@ -91,6 +91,8 @@ export interface SkillOption {
   description?: string
   /** 是否允许模型通过 `skill` 工具加载；用户手势不受它限制。 */
   modelInvocable?: boolean
+  /** 当前落点的置顶项；缺省表示普通项。 */
+  pinned?: boolean
 }
 
 /** `/skills` 的完整目录；`complete=false` 表示注册表尚未扫完，客户端应重试。 */

@@ -40,6 +40,7 @@ import { asSubagentService, interruptSubagent, listSubagents } from '../../vendo
 import { modelAttrs, redactAttrs, type TraceAttrs } from '../../shared/trace.js'
 import type { TraceRecorder } from '../trace/recorder.js'
 import { inspectDirectory as inspectDir, STAT_TIMEOUT_MS, withTimeout } from './directory.js'
+import { sseResponse } from './sse-response.js'
 
 const runFile = promisify(execFile)
 
@@ -311,34 +312,6 @@ export function mountReaRoutes(app: Hono, routeDeps: RouteDeps): void {
 /** 释放 rea 的活 agent（插件 dispose 时调用）。 */
 export async function disposeRea(): Promise<void> {
   await disposeAgents()
-}
-
-function sseResponse(frames: AsyncIterable<string>, controller: AbortController): Response {
-  const encoder = new TextEncoder()
-  const stream = new ReadableStream<Uint8Array>({
-    async start(inner) {
-      try {
-        for await (const frame of frames) {
-          if (controller.signal.aborted) break
-          inner.enqueue(encoder.encode(frame))
-        }
-      } finally {
-        await (frames as AsyncGenerator<string>).return?.(undefined)
-        inner.close()
-      }
-    },
-    cancel() {
-      controller.abort()
-    },
-  })
-  return new Response(stream, {
-    status: 200,
-    headers: {
-      'content-type': 'text/event-stream; charset=utf-8',
-      'cache-control': 'no-store, no-transform',
-      'x-accel-buffering': 'no',
-    },
-  })
 }
 
 /** 设计场景不安装 REA 运行时；返回结构合法的空视图，避免工作台报错。 */

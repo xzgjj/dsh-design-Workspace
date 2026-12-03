@@ -45,7 +45,12 @@ export function registerChatRoutes(app: Hono, service: ChatService, dataDir: str
 
   app.get(`${API_PREFIX}/skills`, async context => {
     const conversationId = context.req.query('conversation')
-    return jsonOk(await service.skills(conversationId === undefined || conversationId === '' ? {} : { conversationId }))
+    const station = context.req.query('station')
+    const options = {
+      ...(conversationId === undefined || conversationId === '' ? {} : { conversationId }),
+      ...(station === undefined || station === '' ? {} : { station }),
+    }
+    return jsonOk(await service.skills(options))
   })
   guardMethod(app, `${API_PREFIX}/skills`, 'GET, HEAD')
 

@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { fetchSkills, listSkills } from '../../lib/conversation-skills.js'
+import { fetchSkills, listSkills, orderSkills } from '../../lib/conversation-skills.js'
 
 test('读取 items，label 缺失回落 name', async () => {
   const rows = await listSkills(async () => ({
@@ -47,4 +47,33 @@ test('HTTP 失败与坏信封返回 complete=false，避免被当成已加载', 
   assert.deepEqual(await fetchSkills(async () => ({ ok: false, json: async () => null })), { rows: [], complete: false })
   assert.deepEqual(await fetchSkills(async () => ({ ok: true, json: async () => ({ ok: false }) })), { rows: [], complete: false })
   assert.deepEqual(await fetchSkills(async () => { throw new Error('offline') }), { rows: [], complete: false })
+})
+
+test('station 进入查询串，置顶项排前面并保留 pinned（P21）', async () => {
+  const calls = []
+  const catalog = await fetchSkills(async url => {
+    calls.push(url)
+    return {
+      ok: true,
+      json: async () => ({
+        ok: true,
+        data: {
+          complete: true,
+          items: [
+            { name: 'dsh-ppt', label: 'dsh-ppt' },
+            { name: 'guizang-page-skill', label: 'guizang-page-skill', description: '网页', pinned: true },
+          ],
+        },
+      }),
+    }
+  }, 'c 1', 'page')
+  assert.deepEqual(calls, ['/des-design/api/skills?conversation=c%201&station=page'])
+  assert.deepEqual(catalog.rows.map(row => row.name), ['guizang-page-skill', 'dsh-ppt'])
+  assert.equal(catalog.rows[0].pinned, true)
+  assert.equal(catalog.rows[1].pinned, undefined)
+})
+
+test('宿主不认 pinned 时保持原顺序，不凭空造置顶', () => {
+  const rows = [{ name: 'a', label: 'a' }, { name: 'b', label: 'b' }]
+  assert.deepEqual(orderSkills(rows), rows)
 })

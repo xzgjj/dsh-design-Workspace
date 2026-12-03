@@ -184,14 +184,18 @@ export class ChatService {
   /**
    * `/` 设计技能目录。
    *
-   * @param options - `conversationId` 用于解析会话工作目录；`cwd` 为显式覆盖。
+   * @param options - `conversationId` 用于解析会话工作目录；`cwd` 为显式覆盖；
+   *   `station` 为当前落点（page/ppt/card/text），用于把本工位的技能置顶。
    */
-  async skills(options: { conversationId?: string; cwd?: string } = {}): Promise<SkillCatalog> {
+  async skills(options: { conversationId?: string; cwd?: string; station?: string } = {}): Promise<SkillCatalog> {
     const conversationId = options.conversationId
     let cwd = options.cwd
     if (cwd === undefined && conversationId !== undefined && conversationId !== '') {
       cwd = await this.deps.cwdOf?.(conversationId).catch(() => undefined)
     }
-    return listDesignSkills(this.deps.host, cwd === undefined ? {} : { cwd })
+    return listDesignSkills(this.deps.host, {
+      ...(cwd === undefined ? {} : { cwd }),
+      ...(options.station === undefined ? {} : { station: options.station }),
+    })
   }
 }
