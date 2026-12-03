@@ -71,13 +71,15 @@ export interface ComposerRowDeps {
  sendLabel: string
  stopLabel: string
  rows?: number
+ /** 输入框左下角的次要动作（工位页放「新建」）；缺省不渲染。 */
+ leading?: unknown
 }
 
 export function renderComposerRow(deps: ComposerRowDeps): unknown {
  const React = deps.React
  return React.createElement(
   'div',
-  { className: 'dsdc-input-row' },
+  { className: 'dsdc-composer' },
   React.createElement('textarea', {
    className: 'dsdc-input',
    rows: deps.rows ?? 3,
@@ -89,10 +91,15 @@ export function renderComposerRow(deps: ComposerRowDeps): unknown {
   }),
   React.createElement(
    'div',
-   { className: 'dsdc-input-actions' },
-   deps.busy
-    ? React.createElement('button', { type: 'button', className: 'dsdc-btn', onClick: deps.onStop }, deps.stopLabel)
-    : React.createElement('button', { type: 'button', className: 'dsdc-btn', 'data-primary': 'true', disabled: deps.value.trim() === '', onClick: deps.onSend }, deps.sendLabel),
+   { className: 'dsdc-composer-foot' },
+   deps.leading ?? null,
+   React.createElement(
+    'div',
+    { className: 'dsdc-input-actions' },
+    deps.busy
+     ? React.createElement('button', { type: 'button', className: 'dsdc-btn', onClick: deps.onStop }, deps.stopLabel)
+     : React.createElement('button', { type: 'button', className: 'dsdc-btn', 'data-primary': 'true', disabled: deps.value.trim() === '', onClick: deps.onSend }, deps.sendLabel),
+   ),
   ),
  )
 }

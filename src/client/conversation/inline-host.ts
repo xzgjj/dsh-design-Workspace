@@ -28,6 +28,8 @@ export function ensureInlineComponent(deps: InlineHostDeps, cache: { current: un
    chat,
    readDraft: () => deps.store.get().draft,
    onDraft: value => deps.store.setDraft(value),
+   onNew: () => deps.store.setNewOpen(true),
+   newLabel: deps.t('start.new'),
   })
  }
  return cache.current

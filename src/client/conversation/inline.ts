@@ -26,8 +26,11 @@ export interface InlineChatDeps {
   */
  readDraft: () => string
  onDraft: (value: string) => void
- /** 每回合完成后回调，工位据此判断要不要建工程。 */
- onReply?: (text: string) => void
+  /** 每回合完成后回调，工位据此判断要不要建工程。 */
+  onReply?: (text: string) => void
+  /** 对话框左下角的次要动作（工位页为「新建」）。 */
+  onNew?: () => void
+  newLabel?: string
 }
 
 function localTurn(role: TurnView['role'], text: string): TurnView {
@@ -141,6 +144,13 @@ function renderRows(deps: InlineChatDeps, state: ReturnType<typeof useInline>): 
 }
 
 function renderComposer(deps: InlineChatDeps, state: ReturnType<typeof useInline>): unknown {
+ const leading = deps.onNew === undefined
+  ? null
+  : deps.React.createElement('button', {
+    type: 'button',
+    className: 'dsdc-ghost',
+    onClick: deps.onNew,
+  }, deps.newLabel ?? '')
  return renderComposerRow({
   React: deps.React,
   rows: 2,
@@ -152,6 +162,7 @@ function renderComposer(deps: InlineChatDeps, state: ReturnType<typeof useInline
   onSend: state.send,
   onStop: state.stop,
   busy: state.busy,
+  leading,
  })
 }
 
