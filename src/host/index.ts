@@ -26,6 +26,8 @@ import { registerChatRoutes } from './routes/chat.js'
 import { ChatService } from './services/chat.js'
 import type { LlmLike } from './conversation/model-chat.js'
 import { createAgentRuntime, type AgentFactoryLike } from './conversation/agent-bridge.js'
+import { createReaDeps, disposeRea, mountReaRoutes } from './conversation/rea-mount.js'
+import type { NativeDirectoryPicker } from '../vendor/rea/host/folder-picker.js'
 import { PRESET_ID, PRESET_TOOLS, PRESET_FILE, assertToolSurface, presetDefinition, readPresetRows, toolSurface, type PresetRegistryLike } from './conversation/preset.js'
 import { createEngine, type EngineAdapter } from './adapters/engine.js'
 import { emptyStyles } from './adapters/contract.js'
@@ -154,6 +156,15 @@ export function createDataApp(
     model: model.selection,
   })
   const chat = new ChatService({ dataDir, model, host, ...(agent === undefined ? {} : { agent }) })
+  // 对话工作台的宿主依赖：失败/缺席都在 rea-mount 里降级，不阻断设计域路由。
+  const reaDeps = createReaDeps({
+    dataDir,
+    llm: model.llm,
+    selection: model.selection,
+    agents: host.get('agents') as AgentFactoryLike | undefined,
+    subagents: host.get('subagents'),
+    directoryPicker: host.get('directoryPicker') as NativeDirectoryPicker | undefined,
+  })
   const ppt = new PptService(dataDir, engine)
   const pageEngine = createWebEngine()
   // 注册表是"按家族取适配器"的唯一入口；PPT 只有真引擎（带 styles）才进表。
@@ -171,6 +182,7 @@ export function createDataApp(
       registerStationRoutes(instance, stations)
       registerEngineRoutes(instance, { pptStyles: () => ppt.styles(), webSkills: () => inspectWebSkills() })
       registerMaintenanceRoutes(instance, dataDir, metrics)
+      mountReaRoutes(instance, reaDeps)
       void engines
     },
   })
@@ -212,7 +224,10 @@ export function apply(ctx: HostContext, rawConfig?: Record<string, unknown>): vo
     handler: async request => app.fetch(request),
   })
 
-  ctx.effect?.(() => () => dispose())
+  ctx.effect?.(() => () => {
+    dispose()
+    void disposeRea()
+  })
 
   const dshHome = resolveDshHome()
   void recoverDataDir(config.dataDir)
