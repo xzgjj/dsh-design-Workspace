@@ -18,9 +18,11 @@ export interface DesignPrefs {
   density: Density
   /** 动效偏好；`reduced` 与系统 prefers-reduced-motion 等价。 */
   motion: MotionPref
+  /** 对话默认模型路由；`null` 表示交给宿主默认模型。 */
+  modelRoute: { provider: string; model: string } | null
 }
 
-const DEFAULT_PREFS: DesignPrefs = { pageStyle: 'editorial', pptTheme: 'default', density: 'balanced', motion: 'full' }
+const DEFAULT_PREFS: DesignPrefs = { pageStyle: 'editorial', pptTheme: 'default', density: 'balanced', motion: 'full', modelRoute: null }
 
 const KEY = 'dsd.design.prefs'
 
@@ -48,10 +50,20 @@ export function readPrefs(storage?: Storage): DesignPrefs {
       pptTheme: typeof raw.pptTheme === 'string' && raw.pptTheme !== '' ? raw.pptTheme : DEFAULT_PREFS.pptTheme,
       density: raw.density === 'airy' || raw.density === 'compact' ? raw.density : 'balanced',
       motion: raw.motion === 'reduced' ? 'reduced' : 'full',
+      modelRoute: routeOf(raw.modelRoute),
     }
   } catch {
     return { ...DEFAULT_PREFS }
   }
+}
+
+/** 模型路由只认 `{provider, model}` 两个非空字符串；其它形状一律当"未指定"。 */
+function routeOf(value: unknown): DesignPrefs['modelRoute'] {
+  if (typeof value !== 'object' || value === null) return null
+  const item = value as Record<string, unknown>
+  if (typeof item.provider !== 'string' || item.provider === '') return null
+  if (typeof item.model !== 'string' || item.model === '') return null
+  return { provider: item.provider, model: item.model }
 }
 
 /**

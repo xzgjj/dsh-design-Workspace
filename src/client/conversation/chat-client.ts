@@ -6,6 +6,7 @@
  */
 
 import { normalizeDialogue, type DialogueView, type StreamFrame } from '../../shared/chat-view.js'
+import { readPrefs } from '../design-prefs.js'
 import { feedSse } from './sse.js'
 import type { FetchLike } from '../types.js'
 
@@ -40,10 +41,12 @@ export function createChatClient(deps: { fetchImpl: FetchLike }): ChatClient {
     onFrame: (frame: StreamFrame) => void,
     signal: AbortSignal,
   ): Promise<void> => {
+    // 模型助手选择的默认路由随每回合下发；未选就交给宿主默认模型。
+    const route = readPrefs().modelRoute
     const response = await deps.fetchImpl(`${PREFIX}/chat/stream`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ message, conversationId }),
+      body: JSON.stringify({ message, conversationId, ...(route === null ? {} : { model: route }) }),
       signal,
     })
     if (!response.ok) {

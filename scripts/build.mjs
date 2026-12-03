@@ -123,12 +123,14 @@ await build({
   target: 'node22',
 })
 
-// 追踪三件套与 CLI：纯逻辑，单独成包便于单测直接 import，不把整个 host 入口拖进测试。
+// 追踪三件套、CLI 与模型路由：纯逻辑，单独成包便于单测直接 import，不把整个 host 入口拖进测试。
 for (const [entry, outfile] of [
   ['src/shared/trace.ts', 'lib/trace-shared.js'],
   ['src/host/trace/store.ts', 'lib/trace-store.js'],
   ['src/host/trace/recorder.ts', 'lib/trace-recorder.js'],
   ['src/cli/trace.ts', 'lib/cli-trace.js'],
+  ['src/client/design-prefs.ts', 'lib/design-prefs.js'],
+  ['src/client/conversation/chat-client.ts', 'lib/chat-client.js'],
 ]) {
   await build({
     ...shared,

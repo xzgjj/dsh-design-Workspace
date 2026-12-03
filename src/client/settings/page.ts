@@ -36,6 +36,11 @@ interface AgentInfoView {
   model: string | null
 }
 
+interface ModelsView {
+  current: { provider: string; model: string } | null
+  providers: Array<{ id: string; name: string; models: Array<{ id: string; name: string }> }>
+}
+
 const API = '/des-design/api'
 
 const FAMILY_LABEL: Record<string, string> = {
@@ -179,8 +184,38 @@ function renderStatus(React: ReactApi, t: Translate, info: AgentInfoView | null,
   ]
 }
 
-function renderModel(React: ReactApi, t: Translate, ImagePanel: unknown): unknown[] {
+function renderModel(React: ReactApi, t: Translate, prefs: DesignPrefs, models: ModelsView | null, patch: (value: Partial<DesignPrefs>) => void, ImagePanel: unknown): unknown[] {
+  const route = prefs.modelRoute ?? models?.current ?? null
+  const providers = models?.providers ?? []
+  const routeText = route === null ? t('settings.model.none') : `${route.provider} · ${route.model}`
+  const pickers = providers.length === 0
+    ? [React.createElement('p', { className: 'dsd-set2-note' }, t('set2.model.empty'))]
+    : providers.map(provider => React.createElement('div', { className: 'dsd-set2-model-group', key: provider.id },
+        React.createElement('span', { className: 'dsd-set2-model-provider' }, provider.name),
+        React.createElement('div', { className: 'dsd-set2-model-list' },
+          ...provider.models.map(model => React.createElement('button', {
+            key: `${provider.id}:${model.id}`,
+            type: 'button',
+            className: 'dsd-set2-model-pill',
+            'data-active': String(route !== null && route.provider === provider.id && route.model === model.id),
+            onClick: () => patch({ modelRoute: { provider: provider.id, model: model.id } }),
+          }, model.name)),
+        ),
+      ))
   return [
+    section(React, t('set2.model.assistant'), [
+      React.createElement('p', { className: 'dsd-set2-note' }, t('set2.model.lede')),
+      row(React, t('settings.model.current'), routeText),
+      React.createElement('div', { className: 'dsd-set2-model-list' },
+        React.createElement('button', {
+          type: 'button',
+          className: 'dsd-set2-model-pill',
+          'data-active': String(prefs.modelRoute === null),
+          onClick: () => patch({ modelRoute: null }),
+        }, t('set2.model.followHost')),
+      ),
+      ...pickers,
+    ]),
     section(React, t('set2.image.title'), [
       React.createElement('p', { className: 'dsd-set2-note' }, t('set2.image.lede')),
       React.createElement(ImagePanel, null),
@@ -204,11 +239,11 @@ function useSettingsProbe(React: ReactApi, fetchImpl: FetchLike, open: boolean, 
 }
 
 /** 按页签装配内容；未识别的值回落「设置」。 */
-function tabBody(React: ReactApi, t: Translate, tab: SettingsTab, snapshot: PanelSnapshot, info: AgentInfoView | null, skills: SkillView[], prefs: DesignPrefs, saved: boolean, patch: (value: Partial<DesignPrefs>) => void, ImagePanel: unknown): unknown[] {
+function tabBody(React: ReactApi, t: Translate, tab: SettingsTab, snapshot: PanelSnapshot, info: AgentInfoView | null, skills: SkillView[], prefs: DesignPrefs, saved: boolean, models: ModelsView | null, patch: (value: Partial<DesignPrefs>) => void, ImagePanel: unknown): unknown[] {
   if (tab === 'design') return renderDesign(React, t, prefs, saved, skills, patch)
   if (tab === 'version') return renderVersion(React, t, snapshot)
   if (tab === 'status') return renderStatus(React, t, info, snapshot)
-  if (tab === 'model') return renderModel(React, t, ImagePanel)
+  if (tab === 'model') return renderModel(React, t, prefs, models, patch, ImagePanel)
   return renderGeneral(React, t, snapshot)
 }
 
@@ -228,12 +263,23 @@ export function createSettingsPage(deps: { React: ReactApi; t: Translate; store:
     const [skills, setSkills] = React.useState<SkillView[]>([])
     const [prefs, setPrefs] = React.useState<DesignPrefs>(readPrefs())
     const [saved, setSaved] = React.useState(true)
+    const [models, setModels] = React.useState<ModelsView | null>(null)
     const dialogRef = React.useRef<HTMLElement | null>(null)
 
     useSettingsProbe(React, fetchImpl, snapshot.settingsOpen, (next, nextSkills) => {
       if (next !== null) setInfo(next)
       if (nextSkills !== null) setSkills(nextSkills)
     })
+
+    // 模型助手复用 rea 的模型目录；读不到就只显示当前选择，不伪造提供方。
+    React.useEffect(() => {
+      if (!snapshot.settingsOpen) return undefined
+      let alive = true
+      void fetchData<ModelsView>(fetchImpl, '/rea/models')
+        .then(data => { if (alive && data !== null) setModels(data) })
+        .catch(() => { /* 目录不可读时保持当前模型 */ })
+      return () => { alive = false }
+    }, [snapshot.settingsOpen])
 
     // 弹窗生命周期：Esc 关闭、打开时聚焦第一个控件、关闭后把焦点还给齿轮按钮。
     React.useEffect(() => {
@@ -261,7 +307,7 @@ export function createSettingsPage(deps: { React: ReactApi; t: Translate; store:
     const el = React.createElement
     const close = (): void => store.setSettings(false)
     const tab = snapshot.settingsTab ?? 'general'
-    const body = tabBody(React, t, tab, snapshot, info, skills, prefs, saved, patchPrefs, ImagePanel)
+    const body = tabBody(React, t, tab, snapshot, info, skills, prefs, saved, models, patchPrefs, ImagePanel)
 
     return el('div', {
       className: 'dsd-set2-mask',
