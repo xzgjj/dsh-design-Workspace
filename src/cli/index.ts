@@ -15,6 +15,7 @@ import { countIndex, listIndex } from '../host/repository/index-repo.js'
 import { gcDataDir } from '../host/storage/gc.js'
 import { migrateSources } from '../host/services/migrate.js'
 import { createEngine } from '../host/adapters/engine.js'
+import { runTrace } from './trace.js'
 
 const COMMANDS = ['doctor', 'verify', 'migrate', 'gc', 'list'] as const
 type Command = (typeof COMMANDS)[number]
@@ -75,7 +76,8 @@ function usage(): void {
     'des-design CLI',
     '',
     '用法：des-design <command> [dataDir]',
-    `命令：${COMMANDS.join(' / ')}`,
+    `命令：${COMMANDS.join(' / ')} / trace`,
+    'trace 子命令：tail / stats / export；参数见 docs/CLI.md。',
     'dataDir 省略时使用 $DSH_HOME/des-design（DSH_HOME 缺省 ~/.dsh）。',
     '示例：des-design doctor',
     '     des-design migrate D:/tmp/des-design-data',
@@ -105,6 +107,7 @@ async function main(argv: string[]): Promise<number> {
     usage()
     return 0
   }
+  if (raw === 'trace') return runTrace(argv.slice(1), resolveConfig(undefined).dataDir)
   const command = raw as Command
   const dataDir = argv[1] ?? resolveConfig(undefined).dataDir
   const dshHome = resolveDshHome()

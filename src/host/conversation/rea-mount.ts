@@ -44,6 +44,8 @@ import { ConversationStore } from '../../vendor/rea/host/history.js'
 import { saveDroppedFile } from '../../vendor/rea/host/imports.js'
 import { handleApi, statusForError, type RouteDeps } from '../../vendor/rea/host/routes.js'
 import { asSubagentService, interruptSubagent, listSubagents } from '../../vendor/rea/host/subagents.js'
+import { modelAttrs, redactAttrs, type TraceAttrs } from '../../shared/trace.js'
+import type { TraceRecorder } from '../trace/recorder.js'
 
 const runFile = promisify(execFile)
 const STAT_TIMEOUT_MS = 3_000
@@ -66,6 +68,8 @@ export interface ReaHostDeps {
   directoryPicker?: NativeDirectoryPicker | undefined
   /** 模型目录；缺省时模型选择器只显示当前选择，不假装有提供方。 */
   providers?: (() => Promise<ModelProviderView[]>) | undefined
+  /** 旁路追踪；缺省不记录。 */
+  trace?: TraceRecorder | undefined
 }
 
 /** `chatStream` 的挂钩面：沿用 RouteDeps 的声明，避免手抄一份。 */
@@ -91,6 +95,38 @@ function agentTurnInput(conversationId: string, request: StreamRequest, hooks: S
   }
 }
 
+/** 把 rea 回合的统计摊平成追踪属性；宿主没给 usage 时留空，不估算。 */
+function turnUsage(response: ChatResponse): TraceAttrs {
+  const stats = (response as { stats?: { turns?: number; inputTokens?: number; outputTokens?: number } }).stats
+  return redactAttrs({ turns: stats?.turns, tokensIn: stats?.inputTokens, tokensOut: stats?.outputTokens })
+}
+
+/**
+ * 给一条对话路径套模型事件：开始 + 结束两段，失败也留痕。
+ *
+ * 追踪是旁路：`trace` 缺省时直接执行原逻辑，零额外开销。
+ */
+async function traced<T>(
+  trace: TraceRecorder | undefined,
+  name: string,
+  route: { provider: string; model: string } | null,
+  run: () => Promise<T>,
+  usage: (result: T) => TraceAttrs,
+): Promise<T> {
+  if (trace === undefined) return run()
+  const span = trace.span({ kind: 'model', name, attrs: route === null ? {} : modelAttrs(route) })
+  const started = Date.now()
+  try {
+    const result = await run()
+    span.end({ status: 'ok', durationMs: Date.now() - started, attrs: usage(result) })
+    return result
+  } catch (error) {
+    const code = typeof (error as { code?: unknown }).code === 'string' ? String((error as { code?: unknown }).code) : 'INTERNAL'
+    span.end({ status: 'error', durationMs: Date.now() - started, error: { code, message: error instanceof Error ? error.message : String(error) } })
+    throw error
+  }
+}
+
 /**
  * 选流式回合走哪条路：批注模式或没有 agent 工厂时走裸模型，其余走 rea 的 Agent 回合。
  *
@@ -99,12 +135,13 @@ function agentTurnInput(conversationId: string, request: StreamRequest, hooks: S
  * @param selection - 模型选择器。
  */
 async function streamTurn(deps: ReaHostDeps, agents: AgentFactoryLike | undefined, selection: Selection, request: StreamRequest, hooks: StreamHooks): Promise<ChatResponse> {
+  const route = request.model ?? selection()
   if (request.mode === 'annotate' || agents === undefined) {
-    return runChat({ llm: deps.llm, selection }, request, hooks)
+    return traced(deps.trace, 'rea.chat', route ?? null, () => runChat({ llm: deps.llm, selection }, request, hooks), turnUsage)
   }
   const conversationId = hooks.conversationId ?? request.conversationId
   if (conversationId === undefined) throw new ReaError(ERROR_CODES.INVALID_REQUEST, 'conversationId is required')
-  return runAgentTurn(agents, agentTurnInput(conversationId, request, hooks, request.model ?? selection() ?? undefined))
+  return traced(deps.trace, 'rea.agent', route ?? null, () => runAgentTurn(agents, agentTurnInput(conversationId, request, hooks, route ?? undefined)), turnUsage)
 }
 
 /** 会话存储目录：复用 rea 的布局（`<dataDir>/conversations`）。 */

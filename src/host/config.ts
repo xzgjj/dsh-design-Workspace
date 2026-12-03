@@ -11,6 +11,8 @@ import { join } from 'node:path'
 export interface DesDesignConfig {
   /** 作品根目录；缺省 `$DSH_HOME/des-design`。 */
   dataDir: string
+  /** 内部追踪开关；默认开，显式 `trace: false` 才关。 */
+  trace: boolean
 }
 
 /**
@@ -38,5 +40,5 @@ export function resolveConfig(
     typeof raw?.dataDir === 'string' && raw.dataDir.trim() !== ''
       ? raw.dataDir
       : join(resolveDshHome(env), 'des-design')
-  return { dataDir }
+  return { dataDir, trace: raw?.trace !== false }
 }

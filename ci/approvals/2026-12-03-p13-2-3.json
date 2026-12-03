@@ -1,0 +1,20 @@
+{
+  "id": "2026-12-03-p13-2-3",
+  "kinds": ["rules-change", "diff-budget"],
+  "author": "agent",
+  "approvedBy": "user",
+  "approvedAt": "2026-12-03",
+  "expires": "2026-12-17",
+  "paths": [
+    "scripts/build.mjs",
+    "scripts/ci/contract-baseline.json",
+    "tests/registry.md",
+    "docs/CONTRACT.md",
+    "docs/CLI.md"
+  ],
+  "limits": {
+    "maxFiles": 40,
+    "maxLines": 1600
+  },
+  "reason": "P13-2/3：新增内部追踪模块（HTTP + CLI，带 x-dsh-trace 栅栏）与设置弹窗化。需要登记新测试、补 build 入口、把两条追踪路由写入契约快照；四个决策已由用户答复确认（HTTP+CLI / 仅模型与产物 / 回环+请求头 / 居中弹窗三路退出）。"
+}

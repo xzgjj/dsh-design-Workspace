@@ -14,6 +14,7 @@ import { applyProjectOps, createProject, projectDirectory, readProject } from '.
 import type { EngineAdapter } from '../adapters/engine.js'
 import type { StyleCatalog } from '../adapters/contract.js'
 import { createExportQueue, type ExportJobView } from '../jobs/export-queue.js'
+import type { TraceRecorder } from '../trace/recorder.js'
 
 const FRAME_TTL_MS = 24 * 60 * 60 * 1000
 const FRAME_LIMIT = 4
@@ -83,7 +84,7 @@ export class PptService {
  /** 预览 HTML 缓存：键 `id:revision`，版本一变自然失效（旧键保留一轮，容量有上限）。 */
  private readonly previewCache = new Map<string, string>()
 
- constructor(private readonly dataDir: string, private readonly engine: EngineAdapter) {}
+ constructor(private readonly dataDir: string, private readonly engine: EngineAdapter, private readonly trace?: TraceRecorder) {}
 
  /** 引擎探测结果；UI 用它决定导出按钮是否可用。 */
  async engineStatus(): Promise<unknown> {
@@ -161,6 +162,8 @@ export class PptService {
    if (result.files.html !== '') {
     await writeFile(join(outputDir, 'last.json'), JSON.stringify({ revision: project.meta.revision, html: result.files.html }), 'utf8')
    }
+   for (const file of files) this.trace?.artifact('ppt.export', file.path, file.bytes, { projectId: id, name: file.name })
+   await this.trace?.flush()
    return { revision: project.meta.revision, files, quality: result.quality }
   } catch (error) {
    if (error instanceof DesDesignError) throw error

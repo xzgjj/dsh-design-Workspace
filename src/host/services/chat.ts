@@ -20,6 +20,7 @@ import { DesDesignError } from '../errors.js'
 import { runDesignChat, type ModelDeps, type ChatOutcome } from '../conversation/model-chat.js'
 import { listDesignSkills } from '../conversation/skills.js'
 import { appendTurn, ensureThread, readHistory } from '../conversation/thread-store.js'
+import type { TraceRecorder } from '../trace/recorder.js'
 
 const KINDS: readonly ProjectKind[] = ['ppt', 'page', 'card', 'text']
 const MAX_MESSAGE = 8000
@@ -28,6 +29,8 @@ export interface ChatServiceDeps {
   dataDir: string
   model: ModelDeps
   host: { get(name: string): unknown }
+  /** 旁路追踪；缺省关闭，不影响对话主链路。 */
+  trace?: TraceRecorder
 }
 
 export type EventSink = (event: ChatStreamEvent) => void
@@ -107,7 +110,7 @@ export class ChatService {
 
     let outcome: Pick<ChatOutcome, 'reply' | 'plan' | 'stats' | 'canceled'>
     try {
-      outcome = await runDesignChat(this.deps.model, request, { signal, onDelta: text => send({ type: 'delta', text }) })
+      outcome = await runDesignChat({ ...this.deps.model, trace: this.deps.trace }, request, { signal, onDelta: text => send({ type: 'delta', text }) })
     } catch (error) {
       const code = error instanceof DesDesignError ? error.code : 'INTERNAL'
       const message = error instanceof Error ? error.message : String(error)

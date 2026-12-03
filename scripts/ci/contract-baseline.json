@@ -33,6 +33,8 @@
     "GET /des-design/api/projects/:param/station/preview",
     "GET /des-design/api/settings",
     "GET /des-design/api/skills",
+    "GET /des-design/api/trace/artifacts/:param",
+    "GET /des-design/api/trace/events",
     "PATCH /des-design/api/annotations",
     "PATCH /des-design/api/media",
     "PATCH /des-design/api/projects/:param",

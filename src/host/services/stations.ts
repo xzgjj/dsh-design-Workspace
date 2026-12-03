@@ -12,6 +12,7 @@ import { DesDesignError } from '../errors.js'
 import { addLibraryItem } from '../repository/library-repo.js'
 import { projectDirectory, readProject, replaceProjectPayload } from '../repository/project-repo.js'
 import type { EngineAdapter } from '../adapters/contract.js'
+import type { TraceRecorder } from '../trace/recorder.js'
 
 /** 检查项：错误阻断导出，警告提示可继续。 */
 export interface CheckIssue {
@@ -97,7 +98,7 @@ export class StationService {
  /** 最近一次生成留下的降级原因；预览要如实展示，不能只回一份"干净"的 HTML。 */
  private readonly degradedById = new Map<string, string[]>()
 
- constructor(private readonly dataDir: string, private readonly pageEngine?: EngineAdapter) {}
+ constructor(private readonly dataDir: string, private readonly pageEngine?: EngineAdapter, private readonly trace?: TraceRecorder) {}
 
  private async load(id: string): Promise<Project> {
   let project: Project
@@ -219,6 +220,8 @@ export class StationService {
    title: project.meta.title,
    skill: 'des-design',
   })
+  for (const file of files) this.trace?.artifact('station.export', file.path, file.bytes, { projectId: id, name: file.name })
+  await this.trace?.flush()
   return { revision: project.meta.revision, files, issues: report.issues, work, degraded: ['卡片 PNG 需外部截图', '网页 PDF 需 LibreOffice'] }
  }
 }

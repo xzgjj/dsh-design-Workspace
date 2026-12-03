@@ -9,6 +9,7 @@
  */
 
 import pkg from '../../package.json' with { type: 'json' }
+import { join } from 'node:path'
 import { API_PREFIX } from '../shared/contract.js'
 import { createApp } from './app.js'
 import { resolveConfig, resolveDshHome } from './config.js'
@@ -51,6 +52,9 @@ import { StationService } from './services/stations.js'
 import { registerStationRoutes } from './routes/stations.js'
 import { createMetrics, type Metrics } from './metrics.js'
 import { registerMaintenanceRoutes } from './routes/maintenance.js'
+import { registerTraceRoutes } from './routes/trace.js'
+import { TraceStore } from './trace/store.js'
+import { TraceRecorder } from './trace/recorder.js'
 import { DesDesignError } from './errors.js'
 import { recoverDataDir } from './storage/recovery.js'
 
@@ -145,7 +149,10 @@ export function createDataApp(
   host: { get(name: string): unknown } = { get: () => undefined },
   engine: EngineAdapter = OFFLINE_ENGINE,
   metrics: Metrics = createMetrics(),
+  trace?: TraceRecorder,
 ) {
+  const traceStore = trace?.storage ?? new TraceStore(join(dataDir, 'trace'))
+  const recorder = trace ?? new TraceRecorder(traceStore)
   const projects = new ProjectService(dataDir)
   const library = new LibraryService(dataDir)
   const model = {
@@ -161,7 +168,7 @@ export function createDataApp(
     },
   }
   // Agent 桥：宿主没有 `agents` 时返回 undefined，对话层自动退回裸模型（旧行为不变）。
-  const chat = new ChatService({ dataDir, model, host })
+  const chat = new ChatService({ dataDir, model, host, trace: recorder })
   // 对话工作台的宿主依赖：失败/缺席都在 rea-mount 里降级，不阻断设计域路由。
   const reaDeps = createReaDeps({
     dataDir,
@@ -171,12 +178,13 @@ export function createDataApp(
     subagents: host.get('subagents'),
     directoryPicker: host.get('directoryPicker') as NativeDirectoryPicker | undefined,
     providers: () => readModelProviders(host.get('llm') as LlmCatalogLike | undefined),
+    trace: recorder,
   })
-  const ppt = new PptService(dataDir, engine)
+  const ppt = new PptService(dataDir, engine, recorder)
   const pageEngine = createWebEngine()
   // 注册表是"按家族取适配器"的唯一入口；PPT 只有真引擎（带 styles）才进表。
   const engines = createEngineRegistry(typeof (engine as { styles?: unknown }).styles === 'function' ? [createPptAdapter(engine as unknown as Parameters<typeof createPptAdapter>[0]), pageEngine] : [pageEngine])
-  const stations = new StationService(dataDir, pageEngine)
+  const stations = new StationService(dataDir, pageEngine, recorder)
   const annotations = new AnnotationService(dataDir)
   const canvas = new CanvasStore(dataDir)
   const settings = new SettingsStore(dataDir)
@@ -198,6 +206,7 @@ export function createDataApp(
   registerMediaRoutes(instance, media)
       registerEngineRoutes(instance, { pptStyles: () => ppt.styles(), webSkills: () => inspectWebSkills() })
       registerMaintenanceRoutes(instance, dataDir, metrics)
+      registerTraceRoutes(instance, traceStore)
       mountReaRoutes(instance, reaDeps)
       void engines
     },
@@ -234,7 +243,7 @@ export function apply(ctx: HostContext, rawConfig?: Record<string, unknown>): vo
     })
     return { ...view, engine: { ok: probe.ok, root: probe.root, packageVersion: probe.packageVersion, capabilities: probe.capabilities }, runtime: metrics.snapshot() }
   }
-  const app = createDataApp(config.dataDir, status, host, engine, metrics)
+  const app = createDataApp(config.dataDir, status, host, engine, metrics, new TraceRecorder(new TraceStore(join(config.dataDir, 'trace')), { enabled: config.trace }))
   const dispose = registerApi(ctx, {
     prefix: API_PREFIX,
     handler: async request => app.fetch(request),

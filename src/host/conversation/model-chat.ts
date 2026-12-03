@@ -11,7 +11,9 @@ import type { ChatRequest, PlanView, TurnStats } from '../../shared/chat-contrac
 import type { Op } from '../../shared/contract.js'
 import { validateOps } from '../../shared/ops-validate.js'
 import { clipText as clip, kindOfPlan as planKind, outlineOfPlan as planOutline } from '../../shared/plan-fields.js'
+import { modelAttrs } from '../../shared/trace.js'
 import { DesDesignError } from '../errors.js'
+import type { TraceRecorder } from '../trace/recorder.js'
 
 export interface LlmChunk {
   type?: string
@@ -37,6 +39,8 @@ export interface LlmLike {
 export interface ModelDeps {
   llm?: LlmLike
   selection: () => { provider: string; model: string } | null
+  /** 旁路追踪；缺省不记录，不影响调用。 */
+  trace?: TraceRecorder
 }
 
 export interface ChatHooks {
@@ -108,28 +112,40 @@ async function streamOnce(
   maxTokens: number,
   hooks: ChatHooks,
   onUsage?: (usage: LlmChunk['usage']) => void,
+  traceName = 'chat.reply',
 ): Promise<string> {
   const route = requireRoute(deps)
   const prepared = await (deps.llm as LlmLike).prepareCall({ ...route, maxTokens }, hooks.signal, controls => controls)
-  let text = ''
-  for await (const chunk of prepared.stream({
-    ...prepared.config,
-    system,
-    messages: [{ role: 'user', content: [{ type: 'text', text: user }], source: { kind: 'des-design' } }],
-    sessionId: SESSION_ID,
-    signal: hooks.signal,
-  })) {
-    if (hooks.signal.aborted) break
-    if (chunk.type === 'text-delta' && typeof chunk.text === 'string') {
-      text += chunk.text
-      hooks.onDelta?.(chunk.text)
-    } else if (chunk.type === 'usage') {
-      onUsage?.(chunk.usage)
-    } else if (chunk.type === 'finish' && (chunk.reason?.kind === 'error' || chunk.reason?.kind === 'aborted')) {
-      throw new DesDesignError('PROVIDER_ERROR', chunk.reason?.failure?.message ?? '模型调用失败')
+  const started = Date.now()
+  const span = deps.trace?.span({ kind: 'model', name: traceName, attrs: modelAttrs(route) })
+  let usage: LlmChunk['usage']
+  try {
+    let text = ''
+    for await (const chunk of prepared.stream({
+      ...prepared.config,
+      system,
+      messages: [{ role: 'user', content: [{ type: 'text', text: user }], source: { kind: 'des-design' } }],
+      sessionId: SESSION_ID,
+      signal: hooks.signal,
+    })) {
+      if (hooks.signal.aborted) break
+      if (chunk.type === 'text-delta' && typeof chunk.text === 'string') {
+        text += chunk.text
+        hooks.onDelta?.(chunk.text)
+      } else if (chunk.type === 'usage') {
+        usage = chunk.usage
+        onUsage?.(chunk.usage)
+      } else if (chunk.type === 'finish' && (chunk.reason?.kind === 'error' || chunk.reason?.kind === 'aborted')) {
+        throw new DesDesignError('PROVIDER_ERROR', chunk.reason?.failure?.message ?? '模型调用失败')
+      }
     }
+    span?.end({ status: 'ok', durationMs: Date.now() - started, attrs: modelAttrs(route, { tokensIn: usage?.inputTokens, tokensOut: usage?.outputTokens }) })
+    return text
+  } catch (error) {
+    const code = error instanceof DesDesignError ? error.code : 'INTERNAL'
+    span?.end({ status: 'error', durationMs: Date.now() - started, error: { code, message: error instanceof Error ? error.message : String(error) } })
+    throw error
   }
-  return text
 }
 
 function extractJson(text: string): unknown {
@@ -198,7 +214,7 @@ async function readPlan(
 ): Promise<{ plan: PlanView | null; canceled: boolean }> {
  if (hooks.signal.aborted || !shouldPlan(request.message)) return { plan: null, canceled: hooks.signal.aborted }
  try {
-  const raw = await streamOnce(deps, PLAN_SYSTEM, userBlock(request), 900, { signal: hooks.signal })
+  const raw = await streamOnce(deps, PLAN_SYSTEM, userBlock(request), 900, { signal: hooks.signal }, undefined, 'chat.plan')
   return { plan: parsePlan(raw, deps.selection()?.model ?? ''), canceled: false }
  } catch (error) {
   if (hooks.signal.aborted) return { plan: null, canceled: true }

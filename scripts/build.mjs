@@ -95,6 +95,7 @@ await build({
   target: 'node22',
 })
 
+
 await build({
   ...shared,
   entryPoints: ['src/client/web/preview-tab.ts'],
@@ -112,6 +113,23 @@ await build({
   format: 'esm',
   target: 'node22',
 })
+
+// 追踪三件套与 CLI：纯逻辑，单独成包便于单测直接 import，不把整个 host 入口拖进测试。
+for (const [entry, outfile] of [
+  ['src/shared/trace.ts', 'lib/trace-shared.js'],
+  ['src/host/trace/store.ts', 'lib/trace-store.js'],
+  ['src/host/trace/recorder.ts', 'lib/trace-recorder.js'],
+  ['src/cli/trace.ts', 'lib/cli-trace.js'],
+]) {
+  await build({
+    ...shared,
+    entryPoints: [entry],
+    outfile,
+    platform: 'node',
+    format: 'esm',
+    target: 'node22',
+  })
+}
 
 // 画布工位：Excalidraw 自带 React，单独成包交给 iframe 独占，不混进主 bundle。
 // 包的 `./index.css` 带 development/production 条件，esbuild 只认 default，必须显式重定向。

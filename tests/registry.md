@@ -58,3 +58,6 @@
 | `src/client/settings` | unit | node | `tests/unit/settings-image-panel.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/client-fetch.test.mjs` | fast, isolated |
 | `src/host/conversation` | integration | node | `tests/integration/rea-catalog.test.mjs` | fast, fake-ctx |
+| `src/host/trace` | unit | node | `tests/unit/trace.test.mjs` | fast, isolated |
+| `src/host/routes` | integration | node | `tests/integration/trace-api.test.mjs` | fast, fake-ctx |
+| `src/cli` | unit | node | `tests/unit/trace-cli.test.mjs` | fast, isolated |
