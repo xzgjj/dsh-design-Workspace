@@ -63,3 +63,8 @@
 | `src/host/routes` | integration | node | `tests/integration/trace-api.test.mjs` | fast, fake-ctx |
 | `src/cli` | unit | node | `tests/unit/trace-cli.test.mjs` | fast, isolated |
 | `src/client/settings` | unit | node | `tests/unit/settings-dialog.test.mjs` | fast, isolated |
+| `src/client/conversation` | unit | node | `tests/unit/conversation-activity.test.mjs` | fast, isolated |
+| `src/client/conversation` | unit | node | `tests/unit/conversation-questions.test.mjs` | fast, isolated |
+| `src/client/conversation` | unit | node | `tests/unit/conversation-files.test.mjs` | fast, isolated |
+| `src/client/conversation` | unit | node | `tests/unit/conversation-works.test.mjs` | fast, isolated |
+| `src/host/conversation` | unit | node | `tests/unit/design-agent.test.mjs` | fast, isolated |

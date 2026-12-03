@@ -9,6 +9,9 @@
 import { createChatClient } from './chat-client.js'
 import { bindFetch } from '../fetch.js'
 import { createConversationShell } from './shell.js'
+import { createFilesClient } from './files.js'
+import { createQuestionsClient } from './questions.js'
+import { createWorksClient } from './works.js'
 import { CONVERSATION_CSS as SHELL_CSS } from './style.js'
 import type { ChatClient } from './chat-client.js'
 import type { FetchLike, ReactApi, Translate } from '../types.js'
@@ -20,6 +23,8 @@ export interface ConversationDeps {
   fetchImpl?: FetchLike | undefined
   /** 与工位共用的对话客户端；缺省时按 fetch 新建一个。 */
   chat?: ChatClient | undefined
+  /** 打开作品库（整页面板注入）；缺省时面板只列不跳。 */
+  openWorks?: () => void
 }
 
 /**
@@ -35,6 +40,10 @@ export function createConversationPage(deps: ConversationDeps): unknown {
     React: deps.React,
     t: deps.t,
     chat: deps.chat ?? createChatClient({ fetchImpl: upstream }),
+    files: createFilesClient({ fetchImpl: upstream }),
+    questions: createQuestionsClient({ fetchImpl: upstream }),
+    works: createWorksClient({ fetchImpl: upstream }),
+    ...(deps.openWorks === undefined ? {} : { openWorks: deps.openWorks }),
   })
 }
 

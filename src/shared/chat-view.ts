@@ -23,8 +23,27 @@ export interface TraceView {
 
 /** 模型输入项（轨迹页的"上下文注入"）。 */
 export interface ContextView {
+  id: string
   label: string
   detail: string | null
+}
+
+/** 一回合里的一条过程行（上下文 / 思考 / 工具）。 */
+export interface ActivityView {
+  id: string
+  kind: 'context' | 'thinking' | 'tool'
+  /** 展示标签，例如"思考""上下文注入""运行命令"。 */
+  label: string
+  /** 单行摘要；展开时另看 detail/output。 */
+  text: string
+  at: number
+  state: 'running' | 'done' | 'failed'
+  /** 线缆工具名，仅工具行有。 */
+  name?: string
+  /** 工具入参，仅展开时显示。 */
+  detail?: string
+  /** 工具输出，仅展开时显示。 */
+  output?: string
 }
 
 /** 会话累计账目（统计页）。 */
@@ -50,6 +69,14 @@ export interface TurnView {
   context: ContextView[]
   trace: TraceView[]
   stats: StatsView | null
+  /** 过程行；宿主落库后原样回放，刷新不丢。 */
+  activity: ActivityView[]
+  /** 结束状态：正常 / 被停止 / 出错。 */
+  state: 'ok' | 'interrupted' | 'error'
+  /** 机器原因（aborted/timeout/…），只用于文案。 */
+  reason: string | null
+  /** 宿主是否截断过长字段。 */
+  truncated: boolean
 }
 
 /** 会话切换后的一次完整快照。 */
@@ -71,8 +98,8 @@ export type RunEventView =
   | { type: 'turn'; turn: number; phase: 'start' | 'end'; at: number }
   | { type: 'step'; turn: number; step: number; phase: 'start' | 'end'; at: number }
   | { type: 'tool'; callId: string; name: string; phase: 'call' | 'result'; args: string; result: string | null; ok: boolean | null; at: number }
-  | { type: 'context'; label: string; detail: string | null; at: number }
-  | { type: 'thinking'; turn: number; step: number; text: string; at: number }
+  | { type: 'context'; items: ContextView[]; label: string; detail: string | null; at: number }
+  | { type: 'thinking'; turn: number; step: number; index: number; text: string; at: number }
   | { type: 'stats'; stats: StatsView; at: number }
 
 function record(value: unknown): Record<string, unknown> {
@@ -124,13 +151,38 @@ function normalizeTrace(value: unknown): TraceView[] {
 
 function normalizeContext(value: unknown): ContextView[] {
   if (!Array.isArray(value)) return []
-  return value.map(item => {
+  return value.map((item, index) => {
     const source = record(item)
     return {
+      id: text(source.id, `ctx-${index}`),
       label: text(source.label, 'context'),
       detail: typeof source.detail === 'string' ? source.detail : null,
     }
   })
+}
+
+/** 一回合的过程行；未知 kind 丢弃，避免渲染出空行。 */
+function normalizeActivity(value: unknown): ActivityView[] {
+  if (!Array.isArray(value)) return []
+  const rows: ActivityView[] = []
+  for (const item of value) {
+    const source = record(item)
+    const kind = source.kind
+    if (kind !== 'context' && kind !== 'thinking' && kind !== 'tool') continue
+    const state = source.state === 'running' || source.state === 'failed' ? source.state : 'done'
+    rows.push({
+      id: text(source.id, `act-${rows.length}`),
+      kind,
+      label: text(source.label, kind),
+      text: text(source.text),
+      at: count(source.at),
+      state,
+      ...(typeof source.name === 'string' ? { name: source.name } : {}),
+      ...(typeof source.detail === 'string' ? { detail: source.detail } : {}),
+      ...(typeof source.output === 'string' ? { output: source.output } : {}),
+    })
+  }
+  return rows
 }
 
 /** 一回合原始对象 → 视图；缺 id 时用 `at` 兜底，保证 React key 稳定。 */
@@ -138,6 +190,7 @@ export function normalizeTurn(value: unknown, index = 0): TurnView {
   const source = record(value)
   const role: TurnRole = source.role === 'user' ? 'user' : 'assistant'
   const at = count(source.at)
+  const state = source.state === 'interrupted' || source.state === 'error' ? source.state : 'ok'
   return {
     id: text(source.id, `turn-${at || index}-${role}`),
     role,
@@ -147,6 +200,10 @@ export function normalizeTurn(value: unknown, index = 0): TurnView {
     context: normalizeContext(source.context),
     trace: normalizeTrace(source.trace),
     stats: normalizeStats(source.stats),
+    activity: normalizeActivity(source.activity),
+    state,
+    reason: typeof source.reason === 'string' ? source.reason : null,
+    truncated: source.truncated === true,
   }
 }
 
@@ -187,12 +244,21 @@ function toolEvent(source: EventSource, at: number): RunEventView {
 }
 
 function contextEvent(source: EventSource, at: number): RunEventView | null {
-  const first = normalizeContext(source.items)[0]
-  return first === undefined ? null : { type: 'context', label: first.label, detail: first.detail, at }
+  const items = normalizeContext(source.items)
+  if (items.length === 0) return null
+  const first = items[0] as ContextView
+  return { type: 'context', items, label: first.label, detail: first.detail, at }
 }
 
 function thinkingEvent(source: EventSource, at: number): RunEventView {
-  return { type: 'thinking', turn: count(source.turn), step: count(source.step), text: text(source.text), at }
+  return {
+    type: 'thinking',
+    turn: count(source.turn),
+    step: count(source.step),
+    index: count(source.index),
+    text: text(source.text),
+    at,
+  }
 }
 
 function statsEvent(source: EventSource, at: number): RunEventView | null {
@@ -236,4 +302,75 @@ export function normalizeError(value: unknown): Extract<StreamFrame, { kind: 'er
     code: text(source.code, 'INTERNAL'),
     message: text(source.message, '对话失败'),
   }
+}
+
+/** 一个可选答案。 */
+export interface QuestionOptionView {
+  label: string
+  description: string | null
+}
+
+/** 宿主 `ask_user_question` 的一道题。 */
+export interface QuestionItemView {
+  id: string
+  question: string
+  header: string | null
+  detail: string | null
+  options: QuestionOptionView[]
+  multiSelect: boolean
+  /** `plan-review` 时是计划确认卡。 */
+  intent: string | null
+}
+
+/** 一批等待回答的问题。 */
+export interface PendingQuestionView {
+  conversationId: string
+  rpcId: string
+  questions: QuestionItemView[]
+}
+
+function normalizeQuestionOptions(value: unknown): QuestionOptionView[] {
+  if (!Array.isArray(value)) return []
+  const options: QuestionOptionView[] = []
+  for (const item of value) {
+    const source = record(item)
+    const label = text(source.label)
+    if (label === '') continue
+    options.push({ label, description: typeof source.description === 'string' ? source.description : null })
+  }
+  return options
+}
+
+/**
+ * `GET /questions` 载荷 → 视图。
+ *
+ * 只认 `pending` 数组里的 `question/requested` 帧；其它帧（resolved）不渲染。
+ */
+export function normalizeQuestions(value: unknown): PendingQuestionView[] {
+  const source = record(value)
+  const pending = Array.isArray(source.pending) ? source.pending : []
+  const batches: PendingQuestionView[] = []
+  for (const item of pending) {
+    const frame = record(item)
+    if (frame.type !== 'question/requested') continue
+    const questions: QuestionItemView[] = []
+    for (const raw of Array.isArray(frame.questions) ? frame.questions : []) {
+      const q = record(raw)
+      const id = text(q.id)
+      const question = text(q.question)
+      if (id === '' || question === '') continue
+      questions.push({
+        id,
+        question,
+        header: typeof q.header === 'string' ? q.header : null,
+        detail: typeof q.detail === 'string' ? q.detail : null,
+        options: normalizeQuestionOptions(q.options),
+        multiSelect: q.multiSelect === true || q.multi_select === true,
+        intent: record(q.intent).kind === 'plan-review' ? 'plan-review' : null,
+      })
+    }
+    if (questions.length === 0) continue
+    batches.push({ conversationId: text(frame.conversationId), rpcId: text(frame.rpcId), questions })
+  }
+  return batches
 }

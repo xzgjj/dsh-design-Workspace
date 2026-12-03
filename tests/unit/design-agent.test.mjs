@@ -1,0 +1,89 @@
+/**
+ * 设计域 Agent 装配单测（`src/host/conversation/design-agent.ts`）。
+ *
+ * 锁两件事：denylist 只杀危险族、不误杀普通工具；工厂包装保留原 setup，
+ * 并在其后挂人格段与单调守卫（create / resume 两条路径一致）。
+ */
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { DENIED_REASON, allowsDesignTool, designFactory, designGuard, mountDesignScope } from '../../lib/design-agent.js'
+
+/** 记录 setup 调用顺序的假 scope。 */
+function fakeScope() {
+  const calls = []
+  return {
+    calls,
+    on: () => () => {},
+    systemPrompt: {
+      section: section => {
+        calls.push(['section', section])
+        return () => {}
+      },
+    },
+    tools: {
+      guard: guard => {
+        calls.push(['guard', guard])
+        return () => {}
+      },
+    },
+  }
+}
+
+test('终端、后台任务、子代理、worktree 与 MCP 一律拒绝', () => {
+  for (const name of ['terminal', 'bash', 'pwsh', 'shell', 'job', 'subagent', 'worktree', 'mcp__rea__read_bytes']) {
+    assert.equal(allowsDesignTool(name), false, name)
+    assert.equal(designGuard({ name }), DENIED_REASON)
+  }
+})
+
+test('文件、计划、技能、ppt_*、联网与提问放行；未知普通工具不误杀', () => {
+  for (const name of ['str_replace_editor', 'read_file', 'plan', 'goal', 'skill', 'ppt_create', 'rea_web_search', 'ask_user_question', 'some_future_tool']) {
+    assert.equal(allowsDesignTool(name), true, name)
+    assert.equal(designGuard({ name }), undefined)
+  }
+})
+
+test('mountDesignScope 先挂人格段再挂守卫，人格段排在 rea-workbench 之前', () => {
+  const scope = fakeScope()
+  mountDesignScope(scope)
+  assert.deepEqual(scope.calls.map(call => call[0]), ['section', 'guard'])
+  const section = scope.calls[0][1]
+  assert.equal(section.name, 'design-workbench')
+  assert.ok(section.order < 90)
+  assert.match(section.text, /以本段为准/)
+
+  const guard = scope.calls[1][1]
+  assert.equal(guard({ name: 'bash' }), DENIED_REASON)
+  assert.equal(guard({ name: 'read_file' }), undefined)
+})
+
+test('工厂包装保留原 setup 且 create / resume 都套同一层', async () => {
+  const order = []
+  const scopes = []
+  const factory = {
+    create: async options => {
+      order.push('create')
+      const scope = fakeScope()
+      options.setup?.(scope)
+      scopes.push(scope)
+      return { agent: {}, dispose: async () => {} }
+    },
+    resume: async options => {
+      order.push('resume')
+      const scope = fakeScope()
+      options.setup?.(scope)
+      scopes.push(scope)
+      return { agent: {}, dispose: async () => {} }
+    },
+  }
+  const wrapped = designFactory(factory)
+  await wrapped.create({ sessionId: 's1', setup: () => order.push('setup') })
+  await wrapped.resume({ resumeSessionId: 's1' })
+
+  assert.deepEqual(order, ['create', 'setup', 'resume'])
+  for (const scope of scopes) {
+    assert.equal(scope.calls[0][1].name, 'design-workbench')
+    assert.equal(scope.calls[1][0], 'guard')
+  }
+})

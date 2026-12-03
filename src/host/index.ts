@@ -28,6 +28,7 @@ import { ChatService } from './services/chat.js'
 import type { LlmLike } from './conversation/model-chat.js'
 import type { AgentFactoryLike } from './host-seam.js'
 import { createReaDeps, disposeRea, mountReaRoutes } from './conversation/rea-mount.js'
+import { designFactory } from './conversation/design-agent.js'
 import { readModelProviders, type LlmCatalogLike } from './conversation/model-catalog.js'
 import { AnnotationService } from './services/annotations.js'
 import { registerAnnotationRoutes } from './routes/annotations.js'
@@ -170,11 +171,12 @@ export function createDataApp(
   // Agent 桥：宿主没有 `agents` 时返回 undefined，对话层自动退回裸模型（旧行为不变）。
   const chat = new ChatService({ dataDir, model, host, trace: recorder })
   // 对话工作台的宿主依赖：失败/缺席都在 rea-mount 里降级，不阻断设计域路由。
+  const agentFactory = host.get('agents') as AgentFactoryLike | undefined
   const reaDeps = createReaDeps({
     dataDir,
     llm: model.llm,
     selection: model.selection,
-    agents: host.get('agents') as AgentFactoryLike | undefined,
+    agents: agentFactory === undefined ? undefined : designFactory(agentFactory),
     subagents: host.get('subagents'),
     directoryPicker: host.get('directoryPicker') as NativeDirectoryPicker | undefined,
     providers: () => readModelProviders(host.get('llm') as LlmCatalogLike | undefined),

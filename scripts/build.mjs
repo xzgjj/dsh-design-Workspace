@@ -131,6 +131,11 @@ for (const [entry, outfile] of [
   ['src/cli/trace.ts', 'lib/cli-trace.js'],
   ['src/client/design-prefs.ts', 'lib/design-prefs.js'],
   ['src/client/conversation/chat-client.ts', 'lib/chat-client.js'],
+  ['src/client/conversation/activity.ts', 'lib/conversation-activity.js'],
+  ['src/client/conversation/questions.ts', 'lib/conversation-questions.js'],
+  ['src/client/conversation/files.ts', 'lib/conversation-files.js'],
+  ['src/client/conversation/works.ts', 'lib/conversation-works.js'],
+  ['src/host/conversation/design-agent.ts', 'lib/design-agent.js'],
 ]) {
   await build({
     ...shared,

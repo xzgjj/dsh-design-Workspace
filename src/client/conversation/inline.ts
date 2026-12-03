@@ -31,7 +31,20 @@ export interface InlineChatDeps {
 }
 
 function localTurn(role: TurnView['role'], text: string): TurnView {
- return { id: `inline-${role}-${Date.now()}`, role, text, at: Date.now(), model: null, context: [], trace: [], stats: null }
+ return {
+  id: `inline-${role}-${Date.now()}`,
+  role,
+  text,
+  at: Date.now(),
+  model: null,
+  context: [],
+  trace: [],
+  stats: null,
+  activity: [],
+  state: 'ok',
+  reason: null,
+  truncated: false,
+ }
 }
 
 /** 帧落到状态上的最小接口；拆出来以后协议处理不再和 hook 的 8 个 setter 绑死。 */
