@@ -266,6 +266,7 @@ export function createConversationShell(deps: ConversationShellDeps): unknown {
               { className: 'dsdc-welcome' },
               React.createElement('span', { className: 'dsdc-kicker' }, deps.t('chat.hero.kicker')),
               React.createElement('h1', { className: 'dsdc-hero-title' }, deps.t('chat.hero.title')),
+              React.createElement('p', { className: 'dsdc-hero-lead' }, deps.t('chat.hero.lead')),
               React.createElement('p', { className: 'dsdc-hero-sub' }, deps.t('chat.hero.sub')),
               composer,
               React.createElement(

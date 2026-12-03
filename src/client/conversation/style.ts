@@ -50,6 +50,14 @@ export const CONVERSATION_CSS = `
   font-weight: 600;
   text-align: center;
 }
+.dsdc-hero-lead {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.5;
+  letter-spacing: -.01em;
+  color: var(--dsdc-text);
+  text-align: center;
+}
 .dsdc-hero-sub {
   margin: 0 0 8px;
   max-width: 540px;
