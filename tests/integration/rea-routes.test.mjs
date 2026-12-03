@@ -15,6 +15,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { createDataApp } from '../../lib/host/index.js'
+import { TraceRecorder } from '../../lib/trace-recorder.js'
+import { TraceStore } from '../../lib/trace-store.js'
 
 const STATUS = {
   app: 'des-design', packageVersion: '0.1.0', contractVersion: 1, adapterVersion: 0,
@@ -26,7 +28,9 @@ const STATUS = {
 
 async function withApp(run) {
   const dataDir = await mkdtemp(join(tmpdir(), 'dsd-rea-'))
-  const app = createDataApp(dataDir, async () => STATUS, { get: () => undefined })
+  // 对话失败也会落一条追踪事件；用完先 flush 再删目录，避免异步写与清理竞争。
+  const recorder = new TraceRecorder(new TraceStore(join(dataDir, 'trace')))
+  const app = createDataApp(dataDir, async () => STATUS, { get: () => undefined }, undefined, undefined, recorder)
   const json = async (path, init) => {
     const response = await app.fetch(new Request(`http://127.0.0.1${path}`, init))
     return { status: response.status, body: await response.json() }
@@ -34,6 +38,7 @@ async function withApp(run) {
   try {
     await run({ dataDir, json, app })
   } finally {
+    await recorder.flush()
     await rm(dataDir, { recursive: true, force: true })
   }
 }
