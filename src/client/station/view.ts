@@ -6,10 +6,13 @@
 
 import type { StationPayload } from '../../shared/contract.js'
 import { emptyPayload } from '../../shared/station-payload.js'
+import { WEB_SAMPLES, findWebSample } from '../../shared/web-samples.js'
 import type { PanelStore } from '../store.js'
 import type { ReactApi, Setter, Translate } from '../types.js'
 import { ensureInlineComponent } from '../conversation/inline-host.js'
 import type { ChatClient } from '../conversation/chat-client.js'
+import type { SessionsClient } from '../conversation/sessions.js'
+import { createExportDialog, exportItemsOf } from '../conversation/export-dialog.js'
 import { describeError } from '../http.js'
 import { runBusy } from '../task.js'
 import type { StationClient, StationSnapshot } from './client.js'
@@ -25,9 +28,11 @@ export interface StationDeps {
   * 在宿主右侧栏打开网页预览页签（P7）。缺省表示宿主没有 better-sidebar，
   * 此时按钮不出现，工位内的 iframe 预览照常可用。
   */
- openPreview?: (request: { projectId: string; page?: string; title?: string }) => boolean
+ openPreview?: (request: { projectId: string; page?: string; title?: string; url?: string; html?: string }) => boolean
  /** 工位内联对话：缺省时只显示编辑区，不出「对话」按钮。 */
  chat?: ChatClient
+ /** 导出对话框的"选目录"。 */
+ sessions?: SessionsClient
 }
 
 const AUTOSAVE_MS = 600
@@ -135,18 +140,35 @@ function useStationCheck(deps: StationDeps, projectId: string, state: ReturnType
  return { checkBusy: busy, runCheck }
 }
 
-/** 导出：先保存再导出，降级项一并提示。 */
-function useStationExport(deps: StationDeps, projectId: string, state: ReturnType<typeof useStationProject>, save: () => Promise<void>) {
+/** 导出：先选地点再保存导出，降级项一并提示。 */
+function useStationExport(deps: StationDeps, projectId: string, state: ReturnType<typeof useStationProject>, save: () => Promise<void>, Dialog: unknown) {
  const [busy, setBusy] = deps.React.useState<boolean>(false)
- const runExport = async (): Promise<void> => {
+ const [dialogOpen, setDialogOpen] = deps.React.useState<boolean>(false)
+ // 点「导出」只开对话框；确认后才保存并落盘。
+ const runExport = (): void => {
   if (projectId === '') return
+  setDialogOpen(true)
+ }
+ const confirmExport = async (dest: string): Promise<void> => {
+  if (projectId === '') return
+  setDialogOpen(false)
   await runBusy(setBusy, state.fail, async () => {
    await save()
-   const result = await deps.client.exportStation(projectId)
+   const result = await deps.client.exportStation(projectId, dest)
    state.setNotice(`已导出 ${result.files.length} 个文件 · ${result.degraded.join(' / ')}`)
   })
  }
- return { exportBusy: busy, runExport }
+ const dialog = dialogOpen && Dialog !== null
+  ? deps.React.createElement(Dialog as never, {
+    title: `导出${stationTitle(deps.kind)}`,
+    items: exportItemsOf(deps.kind),
+    busy,
+    pick: (defaultPath: string) => deps.sessions?.pickFolder(defaultPath) ?? Promise.resolve(null),
+    onCancel: () => setDialogOpen(false),
+    onConfirm: (dest: string) => void confirmExport(dest),
+  })
+  : null
+ return { exportBusy: busy, runExport, dialog }
 }
 
 
@@ -250,6 +272,26 @@ async function pageUndoNow(rt: GenRuntime): Promise<void> {
  })
 }
 
+/** 示例页用固定工程位存批注（`des-sample`），不与真实工程混写。 */
+const SAMPLE_PROJECT = 'des-sample'
+
+/** 打开预置样例：走同一页签，用 `meta.html` 内联，不请求页面路由。 */
+function openSampleNow(rt: GenRuntime, sampleId: string): boolean {
+ const sample = findWebSample(sampleId)
+ if (sample === undefined) {
+  rt.state.setNotice('示例不存在')
+  return false
+ }
+ const opened = rt.deps.openPreview?.({
+  projectId: SAMPLE_PROJECT,
+  page: `${sample.id}.html`,
+  title: `示例 · ${sample.name}`,
+  html: sample.html,
+ }) ?? false
+ if (!opened) rt.state.setNotice('宿主未装 better-sidebar，无法在右侧打开示例')
+ return opened
+}
+
 /** S1/S4：网页工位的「改 → 生成 → 预览 → 采用 → 撤销」闭环。 */
 function usePageGenerate(deps: StationDeps, projectId: string, state: ReturnType<typeof useStationProject>, save: () => Promise<void>) {
  const React = deps.React
@@ -273,11 +315,13 @@ function usePageGenerate(deps: StationDeps, projectId: string, state: ReturnType
  return {
   title, setTitle, goal, setGoal, audience, setAudience, styleId, setStyleId,
   busy, degraded, html,
+  samples: WEB_SAMPLES,
   previewNow: () => pagePreviewNow(rt),
   generate: () => pageGenerateNow(rt),
   adopt: save,
   undoNow: () => pageUndoNow(rt),
   openPreviewNow: () => pageOpenPreview(rt),
+  openSample: (id: string) => openSampleNow(rt, id),
   canOpenPreview: deps.openPreview !== undefined,
  }
 }
@@ -347,6 +391,7 @@ function renderStation(context: {
   stationBar({ deps, state, busy, chatOpen: context.chatOpen, onToggleChat: context.onToggleChat, onCheck: () => void check.runCheck(), onExport: () => void exporter.runExport(), onSave: () => void work.saveAsWork(), el }),
   inline,
   stationBody(deps, state, gen),
+  exporter.dialog,
   el('p', { className: 'dsd-station-hint' }, stationHint(deps.kind)),
  )
 }
@@ -357,13 +402,14 @@ function renderStation(context: {
  * @param deps - React、状态仓、HTTP 客户端与工位类型。
  */
 export function createStationWorkbench(deps: StationDeps): unknown {
+ const ExportDialog = createExportDialog(deps)
  return function StationWorkbench(): unknown {
   const projectId = deps.store.get().selectedProject ?? ''
   const state = useStationProject(deps, projectId)
   const saver = useStationSave(deps, projectId, state)
   useStationAutosave(deps, state, saver.save)
   const check = useStationCheck(deps, projectId, state)
-  const exporter = useStationExport(deps, projectId, state, saver.save)
+  const exporter = useStationExport(deps, projectId, state, saver.save, ExportDialog)
   const work = useSaveAsWork(deps, state, saver.busy, saver.setBusy)
   const gen = usePageGenerate(deps, projectId, state, saver.save)
   const [chatOpen, setChatOpen] = deps.React.useState<boolean>(false)

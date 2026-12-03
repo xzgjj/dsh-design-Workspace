@@ -7,29 +7,14 @@
 
 import type { Annotation, AnnotationListView, AnnotationMode } from '../../shared/annotations.js'
 import type { FetchLike, FetchResponseLike, Translate } from '../types.js'
+import type { AnnotationStorePort } from './ports.js'
 
 const API = '/des-design/api'
-
-/** 一次落点的载荷；`note` 先留空，等用户决定写不写。 */
-export interface CreateInput {
-  mode: AnnotationMode
-  box: { x: number; y: number; w: number; h: number }
-  selector?: string
-  text?: string
-}
 
 interface Envelope<T> {
   ok: boolean
   data?: T
   error?: { message: string }
-}
-
-/** 批注 API 面；`error` 为用户可读文案，成功时为 `undefined`。 */
-export interface AnnotationApi {
-  list(): Promise<{ items?: Annotation[]; error?: string }>
-  create(input: CreateInput): Promise<{ item?: Annotation; error?: string }>
-  save(id: string, note: string): Promise<{ item?: Annotation; error?: string }>
-  remove(id: string): Promise<{ error?: string }>
 }
 
 /** 包一层 JSON 解析：网络异常与非 JSON 响应都折成 `error` 文案。 */
@@ -51,7 +36,7 @@ async function ask<T>(run: () => Promise<FetchResponseLike>, fallback: string): 
  * @param t - 文案翻译。
  * @param ids - 工程 id 与页面名。
  */
-export function createAnnotationApi(fetchImpl: FetchLike, t: Translate, ids: { projectId: string; page: string }): AnnotationApi {
+export function createAnnotationApi(fetchImpl: FetchLike, t: Translate, ids: { projectId: string; page: string }): AnnotationStorePort {
   const query = `projectId=${encodeURIComponent(ids.projectId)}&page=${encodeURIComponent(ids.page)}`
   const json = { 'content-type': 'application/json' }
 

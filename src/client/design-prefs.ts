@@ -22,9 +22,11 @@ export interface DesignPrefs {
   modelRoute: { provider: string; model: string } | null
   /** 思考档 id（由宿主适配器声明）；`null` 表示跟随模型默认。 */
   reasoningEffort: string | null
+  /** 导出默认目录；空串表示跟随工程默认 `<projectDir>/exports`。 */
+  exportDir: string
 }
 
-const DEFAULT_PREFS: DesignPrefs = { pageStyle: 'editorial', pptTheme: 'default', density: 'balanced', motion: 'full', modelRoute: null, reasoningEffort: null }
+const DEFAULT_PREFS: DesignPrefs = { pageStyle: 'editorial', pptTheme: 'default', density: 'balanced', motion: 'full', modelRoute: null, reasoningEffort: null, exportDir: '' }
 
 const KEY = 'dsd.design.prefs'
 
@@ -54,6 +56,7 @@ export function readPrefs(storage?: Storage): DesignPrefs {
       motion: raw.motion === 'reduced' ? 'reduced' : 'full',
       modelRoute: routeOf(raw.modelRoute),
       reasoningEffort: typeof raw.reasoningEffort === 'string' && raw.reasoningEffort !== '' ? raw.reasoningEffort : null,
+      exportDir: typeof raw.exportDir === 'string' ? raw.exportDir : '',
     }
   } catch {
     return { ...DEFAULT_PREFS }

@@ -1,5 +1,5 @@
 /**
- * 右侧浏览器页签（P7）：同源 iframe + 批注。
+ * 右侧浏览器页签（P7/P17）：同源 iframe + 批注。
  *
  * 交互按用户截图收敛成两条明确模式，不做"一个手势猜两种意图"：
  * - `region`（框选）：按下拖拽出一块矩形，松手立刻记一条；
@@ -9,18 +9,20 @@
  * 落点先成为一条带序号的批注；底部气泡里的"添加注释"只补写 note（PATCH），
  * 编号与坐标不再变，避免徽标跳位。
  *
- * 几何口径见 `anno-geometry.ts`，绘制见 `anno-marks.ts`，手势见
- * `anno-interaction.ts`，请求见 `anno-api.ts`；本文件只做状态编排与拼装。
- * 渲染期不做副作用，DOM 交互全部在 effect 里；四个 effect 各自独立，
- * 免得一个函数同时管列表、手势、光标与徽标。
+ * 发送走 `AnnotationDispatchPort`：本文件不认识对话域，也不拼 /rea/chat。
+ * 几何见 `anno-geometry.ts`，绘制见 `anno-marks.ts`，手势见
+ * `anno-interaction.ts`，动作见 `annotation-actions.ts`；本文件只做状态编排。
  */
 
 import type { Annotation, AnnotationMode } from '../../shared/annotations.js'
+import { renderAnnotationBrief } from '../../shared/annotation-brief.js'
 import type { FetchLike, ReactApi, Translate } from '../types.js'
-import { createAnnotationApi, type AnnotationApi, type CreateInput } from './anno-api.js'
+import { createAnnotationApi } from './anno-api.js'
+import { createAndReveal, dropItem, saveBubble, sendBrief, type ActionSink, type Bubble } from './annotation-actions.js'
 import { idsOf } from './anno-geometry.js'
 import { bindAnnotationInteraction } from './anno-interaction.js'
 import { drawMarks } from './anno-marks.js'
+import type { AnnotationDispatchPort, AnnotationStorePort } from './ports.js'
 import { renderBar, renderBubble } from './anno-view.js'
 
 /** better-sidebar 传给页签组件的最小面（其余字段本页不用）。 */
@@ -34,16 +36,8 @@ export interface PreviewTabDeps {
   React: ReactApi
   t: Translate
   fetchImpl: FetchLike
-}
-
-/** 气泡状态：编号锁定，只改文案。 */
-type Bubble = { id: string; note: string; seq: number }
-
-/** 组件内的状态出口；集中成对象，避免每个回调各抓四个 setter。 */
-interface Sink {
-  items: (next: Annotation[] | ((current: Annotation[]) => Annotation[])) => void
-  bubble: (next: Bubble | null) => void
-  error: (text: string) => void
+  /** 发送端口；缺省表示宿主没有接入对话，工具栏不出现发送按钮。 */
+  dispatch?: AnnotationDispatchPort
 }
 
 interface AnnotationIds {
@@ -51,48 +45,20 @@ interface AnnotationIds {
   page: string
 }
 
-/** 落一点：成功后立刻显示气泡，失败只报文案不改列表。 */
-async function createAndReveal(api: AnnotationApi, input: CreateInput, sink: Sink): Promise<void> {
-  const made = await api.create(input)
-  const item = made.item
-  if (item === undefined) {
-    sink.error(made.error ?? '')
-    return
-  }
-  sink.items(current => [...current, item])
-  sink.bubble({ id: item.id, note: '', seq: item.seq })
-  sink.error('')
+/** 示例页内联 HTML：有 `meta.html` 时用 srcdoc，不再请求页面路由。 */
+function htmlOf(props: PreviewTabProps): string {
+  const value = props.tab.meta?.html
+  return typeof value === 'string' ? value : ''
 }
 
-/** 补写注释：PATCH 后按 id 替换那一条，序号不变。 */
-async function saveBubble(api: AnnotationApi, bubble: Bubble, sink: Sink): Promise<void> {
-  const made = await api.save(bubble.id, bubble.note)
-  const item = made.item
-  if (item === undefined) {
-    sink.error(made.error ?? '')
-    return
-  }
-  sink.items(current => current.map(row => (row.id === item.id ? item : row)))
-  sink.bubble(null)
-  sink.error('')
-}
-
-/** 删除一条：气泡若正指着它，一并关掉。 */
-async function dropItem(api: AnnotationApi, id: string, bubble: Bubble | null, sink: Sink): Promise<void> {
-  const made = await api.remove(id)
-  if (made.error !== undefined) {
-    sink.error(made.error)
-    return
-  }
-  sink.items(current => current.filter(row => row.id !== id))
-  if (bubble?.id === id) sink.bubble(null)
-  sink.error('')
-}
-
-/** 列表：页签打开或页面切换时重读，不做轮询（批注只由本页产生）。 */
-function useListEffect(deps: PreviewTabDeps, ids: AnnotationIds | null, idsKey: string, sink: Sink): void {
+/** 列表：页签打开或页面切换时重读；切换页面先清空旧页批注，避免误发到新页。 */
+function useListEffect(deps: PreviewTabDeps, ids: AnnotationIds | null, idsKey: string, sink: ActionSink): void {
   deps.React.useEffect(() => {
     if (ids === null) return undefined
+    sink.items([])
+    sink.bubble(null)
+    sink.sent(false)
+    sink.error('')
     let alive = true
     void createAnnotationApi(deps.fetchImpl, deps.t, ids).list().then(made => {
       if (!alive) return
@@ -106,7 +72,7 @@ function useListEffect(deps: PreviewTabDeps, ids: AnnotationIds | null, idsKey: 
 }
 
 /** 交互：事件挂在 iframe 内容上；iframe 尚未加载完时等 load 再绑。 */
-function useInteractionEffect(deps: PreviewTabDeps, frameRef: { current: HTMLIFrameElement | null }, api: AnnotationApi | null, idsKey: string, sink: Sink, modeRef: { current: AnnotationMode }): void {
+function useInteractionEffect(deps: PreviewTabDeps, frameRef: { current: HTMLIFrameElement | null }, api: AnnotationStorePort | null, idsKey: string, sink: ActionSink, modeRef: { current: AnnotationMode }): void {
   deps.React.useEffect(() => {
     const frame = frameRef.current
     if (frame === null || api === null) return undefined
@@ -146,10 +112,47 @@ function useMarksEffect(deps: PreviewTabDeps, frameRef: { current: HTMLIFrameEle
   }, [items, idsKey])
 }
 
+/** 页面地址：内联示例页没有地址，返回空串由顶栏显示"示例页"。 */
+function pageUrlOf(props: PreviewTabProps, html: string): string {
+  if (html !== '') return ''
+  return typeof props.tab.path === 'string' ? props.tab.path : ''
+}
+
+/** 发送一回合；ref 做同步闸门，防止连点发两条。 */
+function sendNow(deps: PreviewTabDeps, title: string, url: string, items: Annotation[], sink: ActionSink, guard: { current: boolean }): void {
+  if (deps.dispatch === undefined || guard.current) return
+  guard.current = true
+  const brief = renderAnnotationBrief({ pageTitle: title, pageUrl: url, items })
+  void sendBrief(deps.dispatch, brief, sink).finally(() => {
+    guard.current = false
+  })
+}
+
+/** 底部气泡；没有气泡、没有 ids 或没有 api 时不渲染。 */
+function bubbleNodeOf(deps: PreviewTabDeps, api: AnnotationStorePort | null, bubble: Bubble | null, sink: ActionSink, setBubble: (next: Bubble | null) => void): unknown {
+  if (api === null || bubble === null) return null
+  return renderBubble({
+    h: deps.React.createElement,
+    t: deps.t,
+    state: bubble,
+    onNote: note => setBubble({ ...bubble, note }),
+    onSave: () => void saveBubble(api, bubble, sink),
+    onDrop: () => void dropItem(api, bubble.id, bubble, sink),
+    onClose: () => setBubble(null),
+  })
+}
+
+/** 预览体：示例页走 srcdoc（同源可批注），工程页走页面路由。 */
+function frameNodeOf(deps: PreviewTabDeps, frameRef: { current: HTMLIFrameElement | null }, html: string, url: string, title: string): unknown {
+  const common = { ref: frameRef, className: 'dsd-web-frame', title, 'data-testid': 'web-frame' }
+  if (html === '') return deps.React.createElement('iframe', { ...common, src: url })
+  return deps.React.createElement('iframe', { ...common, srcDoc: html })
+}
+
 /**
  * 创建右侧浏览器页签组件。
  *
- * @param deps - React、翻译与宿主 fetch。
+ * @param deps - React、翻译、宿主 fetch 与可选的发送端口。
  */
 export function createWebPreviewTab(deps: PreviewTabDeps): (props: PreviewTabProps) => unknown {
   const h = deps.React.createElement
@@ -162,45 +165,42 @@ export function createWebPreviewTab(deps: PreviewTabDeps): (props: PreviewTabPro
     const [items, setItems] = React.useState<Annotation[]>([])
     const [bubble, setBubble] = React.useState<Bubble | null>(null)
     const [error, setError] = React.useState('')
+    const [sent, setSent] = React.useState(false)
+    const [busy, setBusy] = React.useState(false)
     const frameRef = React.useRef<HTMLIFrameElement | null>(null)
+    // 发送是"一回合"，连点两次会发两条消息；用 ref 做同步闸门（state 落后一帧）。
+    const sendingRef = React.useRef<boolean>(false)
     // 事件闭包读 ref，避免切模式时重绑监听。
     const modeRef = React.useRef<AnnotationMode>(mode)
     modeRef.current = mode
-    const sink: Sink = { items: setItems, bubble: setBubble, error: setError }
+    const sink: ActionSink = { items: setItems, bubble: setBubble, error: setError, sent: setSent, busy: setBusy }
     const api = ids === null ? null : createAnnotationApi(deps.fetchImpl, deps.t, ids)
+    const html = htmlOf(props)
+    const url = pageUrlOf(props, html)
 
     useListEffect(deps, ids, idsKey, sink)
     useInteractionEffect(deps, frameRef, api, idsKey, sink, modeRef)
     useCursorEffect(deps, mode, frameRef)
     useMarksEffect(deps, frameRef, items, ids, idsKey, setBubble)
 
-    const url = typeof props.tab.path === 'string' ? props.tab.path : ''
     const bar = renderBar({
-      h, t: deps.t, mode, count: items.length, url, title: props.tab.title,
+      h, t: deps.t, mode, count: items.length, url: html === '' ? url : deps.t('web.sample.inline'), title: props.tab.title,
       onMode: value => {
         setMode(value)
         setBubble(null)
       },
+      ...(deps.dispatch === undefined ? {} : {
+        onSend: () => sendNow(deps, props.tab.title, url, items, sink, sendingRef),
+        sending: busy,
+        sent,
+      }),
     })
-    const bubbleNode = bubble === null || api === null
-      ? null
-      : renderBubble({
-        h,
-        t: deps.t,
-        state: bubble,
-        onNote: note => setBubble({ ...bubble, note }),
-        onSave: () => void saveBubble(api, bubble, sink),
-        onDrop: () => void dropItem(api, bubble.id, bubble, sink),
-        onClose: () => setBubble(null),
-      })
 
     return h('div', { className: 'dsd-web-preview', 'data-mode': mode },
       bar,
       error === '' ? null : h('p', { className: 'dsd-error', role: 'alert' }, error),
-      h('div', { className: 'dsd-web-body' },
-        h('iframe', { ref: frameRef, className: 'dsd-web-frame', src: url, title: props.tab.title, 'data-testid': 'web-frame' }),
-      ),
-      bubbleNode,
+      h('div', { className: 'dsd-web-body' }, frameNodeOf(deps, frameRef, html, url, props.tab.title)),
+      bubbleNodeOf(deps, api, bubble, sink, setBubble),
     )
   }
 }

@@ -10,7 +10,7 @@
  * - 搜索输入 320ms 防抖，空查询立即清空结果。
  */
 
-import { collapseDrafts, groupSessions, sessionMeta, type SessionSummary } from './session-model.js'
+import { collapseDrafts, groupSessions, sessionMeta, UNGROUPED, type SessionSummary } from './session-model.js'
 import type { SessionHistory, SessionSearchHit, SessionsClient } from './sessions.js'
 import type { ReactApi, Translate } from '../types.js'
 
@@ -202,7 +202,7 @@ export function renderWorkspace(deps: WorkspacePanelDeps): unknown {
               { className: 'dsdc-ws-group-head' },
               React.createElement('span', { className: 'dsdc-ws-group-name', title: group.workspace }, `📁 ${group.name}`),
               React.createElement('span', { className: 'dsdc-ws-count' }, String(group.items.length)),
-              React.createElement('button', { type: 'button', className: 'dsdc-ws-icon', title: deps.t('chat.ws.group.new'), onClick: () => createSession(group.workspace === '未分组' ? '' : group.workspace) }, '＋'),
+              React.createElement('button', { type: 'button', className: 'dsdc-ws-icon', title: deps.t('chat.ws.group.new'), onClick: () => createSession(group.workspace === UNGROUPED ? '' : group.workspace) }, '＋'),
               React.createElement('button', {
                 type: 'button',
                 className: 'dsdc-ws-icon',

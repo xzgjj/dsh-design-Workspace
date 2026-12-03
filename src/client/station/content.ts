@@ -44,6 +44,8 @@ export interface PageGenView {
  degraded: string[]
  html: string | null
  canOpenPreview: boolean
+ /** 预置样例（两套，来自共享常量）；只读，不参与生成。 */
+ samples: readonly { id: string; name: string }[]
  setTitle: Setter<string>
  setGoal: Setter<string>
  setAudience: Setter<string>
@@ -51,6 +53,7 @@ export interface PageGenView {
  generate: () => Promise<void>
  previewNow: () => Promise<void>
  openPreviewNow: () => boolean
+ openSample: (id: string) => boolean
  adopt: () => Promise<void>
  undoNow: () => Promise<void>
 }
@@ -78,6 +81,20 @@ function renderGenBar(React: ReactApi, gen: PageGenView, el: ReturnType<typeof m
  )
 }
 
+function renderSampleChips(React: ReactApi, gen: PageGenView, el: ReturnType<typeof makeEl>): unknown {
+ return el('div', { className: 'dsd-station-row dsd-sample-row' },
+  el('span', { className: 'dsd-sample-label' }, '示例'),
+  ...gen.samples.map(item => el('button', {
+   key: item.id,
+   type: 'button',
+   className: 'dsd-btn dsd-btn-quiet',
+   disabled: gen.busy || !gen.canOpenPreview,
+   title: gen.canOpenPreview ? `打开示例：${item.name}` : '宿主未装 better-sidebar，无法在右侧打开',
+   onClick: () => void gen.openSample(item.id),
+  }, item.name)),
+ )
+}
+
 export function renderGeneratePanel(React: ReactApi, gen: PageGenView): unknown {
  const el = makeEl(React)
  return el('section', { className: 'dsd-station-gen', 'aria-label': '生成' },
@@ -87,6 +104,7 @@ export function renderGeneratePanel(React: ReactApi, gen: PageGenView): unknown 
    el('input', { className: 'dsd-station-title', value: gen.audience, placeholder: '受众', 'aria-label': '受众', onChange: (event: Record<string, unknown>) => gen.setAudience(valueOf(event)) }),
   ),
   el('div', { className: 'dsd-station-row' }, ...renderStyleChips(React, gen, el)),
+  renderSampleChips(React, gen, el),
   renderGenBar(React, gen, el),
   gen.degraded.length === 0 ? null : el('p', { className: 'dsd-state is-degraded', role: 'status' }, `降级：${gen.degraded.join(' · ')}`),
   gen.html === null ? null : el('iframe', { className: 'dsd-station-preview', title: '生成结果预览', sandbox: '', srcDoc: gen.html }),

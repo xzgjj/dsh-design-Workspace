@@ -139,7 +139,7 @@ function renderGeneral(React: ReactApi, t: Translate, snapshot: PanelSnapshot): 
   ]
 }
 
-function renderDesign(React: ReactApi, t: Translate, prefs: DesignPrefs, saved: boolean, skills: SkillView[], patch: (value: Partial<DesignPrefs>) => void): unknown[] {
+function renderDesign(React: ReactApi, t: Translate, prefs: DesignPrefs, saved: boolean, skills: SkillView[], patch: (value: Partial<DesignPrefs>) => void, pickFolder: (initial: string) => Promise<string | null>): unknown[] {
   return [
     section(React, t('settings.appearance.title'), [
       row(React, t('settings.appearance.theme'), t('settings.appearance.themeValue')),
@@ -155,6 +155,24 @@ function renderDesign(React: ReactApi, t: Translate, prefs: DesignPrefs, saved: 
       fieldOf(React, t('set2.design.density'), optionSelect(React, prefs.density, value => patch({ density: value as DesignPrefs['density'] }), [['airy', DENSITY_LABELS.airy], ['balanced', DENSITY_LABELS.balanced], ['compact', DENSITY_LABELS.compact]]), 'density'),
       fieldOf(React, t('set2.design.motion'), optionSelect(React, prefs.motion, value => patch({ motion: value as DesignPrefs['motion'] }), [['full', t('settings.appearance.full')], ['reduced', t('settings.appearance.reduced')]]), 'motion'),
       row(React, t('set2.design.saved'), saved ? t('set2.design.saved.ok') : t('set2.design.saved.local'), saved ? 'ok' : 'warn'),
+    ]),
+    section(React, t('set2.export.title'), [
+      fieldOf(React, t('set2.export.path'), React.createElement('div', { className: 'dsd-set2-path' },
+        React.createElement('input', {
+          className: 'dsd-new-input',
+          value: prefs.exportDir,
+          placeholder: t('export.dialog.placeholder'),
+          onChange: (event: Record<string, unknown>) => patch({ exportDir: pick(event, '') }),
+        }),
+        React.createElement('button', {
+          type: 'button',
+          className: 'dsd-btn',
+          onClick: () => {
+            void pickFolder(prefs.exportDir).then(next => { if (next !== null) patch({ exportDir: next }) })
+          },
+        }, t('set2.export.pick')),
+      ), 'exportDir'),
+      React.createElement('p', { className: 'dsd-set2-note' }, t('set2.export.note')),
     ]),
     section(React, t('set2.design.skills'), skillRows(React, t, skills)),
   ]
@@ -239,8 +257,8 @@ function useSettingsProbe(React: ReactApi, fetchImpl: FetchLike, open: boolean, 
 }
 
 /** 按页签装配内容；未识别的值回落「设置」。 */
-function tabBody(React: ReactApi, t: Translate, tab: SettingsTab, snapshot: PanelSnapshot, info: AgentInfoView | null, skills: SkillView[], prefs: DesignPrefs, saved: boolean, models: ModelsView | null, patch: (value: Partial<DesignPrefs>) => void, ImagePanel: unknown): unknown[] {
-  if (tab === 'design') return renderDesign(React, t, prefs, saved, skills, patch)
+function tabBody(React: ReactApi, t: Translate, tab: SettingsTab, snapshot: PanelSnapshot, info: AgentInfoView | null, skills: SkillView[], prefs: DesignPrefs, saved: boolean, models: ModelsView | null, patch: (value: Partial<DesignPrefs>) => void, ImagePanel: unknown, pickFolder: (initial: string) => Promise<string | null>): unknown[] {
+  if (tab === 'design') return renderDesign(React, t, prefs, saved, skills, patch, pickFolder)
   if (tab === 'version') return renderVersion(React, t, snapshot)
   if (tab === 'status') return renderStatus(React, t, info, snapshot)
   if (tab === 'model') return renderModel(React, t, prefs, models, patch, ImagePanel)
@@ -252,9 +270,10 @@ function tabBody(React: ReactApi, t: Translate, tab: SettingsTab, snapshot: Pane
  *
  * @param deps - React、翻译、状态仓与可注入 fetch。
  */
-export function createSettingsPage(deps: { React: ReactApi; t: Translate; store: PanelStore; fetchImpl?: FetchLike }) {
+export function createSettingsPage(deps: { React: ReactApi; t: Translate; store: PanelStore; fetchImpl?: FetchLike; pickFolder?: (initial: string) => Promise<string | null> }) {
   // fetch 绑定与生图面板都只建一次：面板组件类型稳定，重渲染不会重挂、不丢草稿。
   const fetchImpl = bindFetch(deps.fetchImpl)
+  const pickFolder = deps.pickFolder ?? (() => Promise.resolve(null))
   const ImagePanel = createImagePanel({ React: deps.React, t: deps.t, fetchImpl })
   return function SettingsPage(): unknown {
     const { React, t, store } = deps
@@ -307,7 +326,7 @@ export function createSettingsPage(deps: { React: ReactApi; t: Translate; store:
     const el = React.createElement
     const close = (): void => store.setSettings(false)
     const tab = snapshot.settingsTab ?? 'general'
-    const body = tabBody(React, t, tab, snapshot, info, skills, prefs, saved, models, patchPrefs, ImagePanel)
+    const body = tabBody(React, t, tab, snapshot, info, skills, prefs, saved, models, patchPrefs, ImagePanel, pickFolder)
 
     return el('div', {
       className: 'dsd-set2-mask',

@@ -6,7 +6,8 @@
  * 给出不同答案。
  *
  * 规则（与 DeepSeek Harness 的输入器一致）：
- * - `@` 必须位于行首或空白之后，且 `@` 与光标之间没有空白；
+ * - `@` 必须位于行首、空白或非 ASCII 词字符之后，且 `@` 与光标之间没有空白；
+ *   邮箱/账号片段（前一个是 ASCII 字母数字）不触发。
  * - `/` 只认整段输入（允许前置空格）的第一个 token，查询串不含空白；
  * - 两者都只在光标之前判断，不会"看未来"。
  */
@@ -50,7 +51,9 @@ function slashHit(head: string): TokenHit | null {
 function mentionHit(head: string): TokenHit | null {
   const at = head.lastIndexOf('@')
   if (at === -1) return null
-  if (at > 0 && !/\s/u.test(head[at - 1] ?? '')) return null
+  const before = head[at - 1]
+  // 邮箱/账号里的 @ 不触发；中文紧贴 `参考@文件` 仍算引用。
+  if (before !== undefined && !/\s/u.test(before) && /[A-Za-z0-9._%+-]/u.test(before)) return null
   const query = head.slice(at + 1)
   if (/\s/u.test(query)) return null
   return { kind: 'mention', start: at, end: head.length, query }

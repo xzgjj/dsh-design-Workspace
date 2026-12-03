@@ -9,6 +9,7 @@
  */
 
 import type { ReactApi, Translate, FetchLike, ClientContext } from '../types.js'
+import type { AnnotationDispatchPort } from './ports.js'
 import { createWebPreviewTab, type PreviewTabProps } from './preview-tab.js'
 
 /** 页签类型 id；与插件命名保持同一前缀，避免与内置类型抢名字。 */
@@ -60,6 +61,8 @@ export interface PreviewRequest {
   title?: string
   /** 页面直出地址；缺省按工程与页面拼。 */
   url?: string
+  /** 内联页面（示例页）：有值时页签用 srcdoc，不再请求页面路由。 */
+  html?: string
 }
 
 /** 页面直出 URL：同源 iframe 直接加载。 */
@@ -75,10 +78,10 @@ export function previewUrlOf(request: PreviewRequest): string {
  * @param deps - React / 翻译 / fetch。
  * @returns 解绑函数；服务缺失时返回空函数。
  */
-export function registerWebPreview(ctx: ClientContext, deps: { React: ReactApi; t: Translate; fetchImpl: FetchLike }): () => void {
+export function registerWebPreview(ctx: ClientContext, deps: { React: ReactApi; t: Translate; fetchImpl: FetchLike; dispatch?: AnnotationDispatchPort }): () => void {
   const sidebar = readSidebar(ctx)
   if (sidebar === null) return () => {}
-  const component = createWebPreviewTab(deps)
+  const component = createWebPreviewTab({ React: deps.React, t: deps.t, fetchImpl: deps.fetchImpl, ...(deps.dispatch === undefined ? {} : { dispatch: deps.dispatch }) })
   return sidebar.registerTab({
     id: PREVIEW_TAB_ID,
     title: () => deps.t('web.tab.title'),
@@ -107,7 +110,11 @@ export function openWebPreview(ctx: ClientContext, request: PreviewRequest): boo
     type: PREVIEW_TAB_ID,
     title: request.title ?? '网页预览',
     url: request.url ?? previewUrlOf(request),
-    meta: { projectId: request.projectId, page: request.page ?? 'page.html' },
+    meta: {
+      projectId: request.projectId,
+      page: request.page ?? 'page.html',
+      ...(request.html === undefined ? {} : { html: request.html }),
+    },
   })
   return true
 }

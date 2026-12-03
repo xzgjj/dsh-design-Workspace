@@ -335,11 +335,12 @@ function renderStationFallback(deps: StageDeps, page: ReturnType<typeof findPage
  */
 export function createStage(deps: StageDeps): unknown {
  const chatPart = deps.chat === undefined ? {} : { chat: deps.chat }
+ const sessionPart = deps.sessions === undefined ? {} : { sessions: deps.sessions }
  const components: Record<WorkbenchKey, unknown> = {
-  ppt: createPptWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.ppt, ...chatPart }),
-  page: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'page', ...chatPart, ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }) }),
-  card: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'card', ...chatPart }),
-  text: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'text', ...chatPart }),
+  ppt: createPptWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.ppt, ...chatPart, ...sessionPart }),
+  page: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'page', ...chatPart, ...sessionPart, ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }) }),
+  card: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'card', ...chatPart, ...sessionPart }),
+  text: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'text', ...chatPart, ...sessionPart }),
   canvas: createCanvasWorkbench({ React: deps.React, t: deps.t, store: deps.store }),
  }
  return function Stage(): unknown {

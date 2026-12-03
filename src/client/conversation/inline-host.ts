@@ -6,15 +6,20 @@
  */
 
 import type { PanelStore } from '../store.js'
-import type { ReactApi, Translate } from '../types.js'
+import type { FetchLike, ReactApi, Translate } from '../types.js'
 import type { ChatClient } from './chat-client.js'
 import { createInlineChat } from './inline.js'
+import { bindFetch } from '../fetch.js'
+import { createFilesClient } from './files.js'
+import { listSkills } from './skills.js'
 
 export interface InlineHostDeps {
  React: ReactApi
  t: Translate
  chat?: ChatClient
  store: PanelStore
+ /** 测试注入的 fetch；缺省时用宿主全局。 */
+ fetchImpl?: FetchLike
 }
 
 /** 返回可直接渲染的组件；宿主没给对话客户端时返回 null。 */
@@ -22,10 +27,13 @@ export function ensureInlineComponent(deps: InlineHostDeps, cache: { current: un
  const chat = deps.chat
  if (chat === undefined) return null
  if (cache.current === null) {
+  const upstream = bindFetch(deps.fetchImpl)
   cache.current = createInlineChat({
    React: deps.React,
    t: deps.t,
    chat,
+   files: createFilesClient({ fetchImpl: upstream }),
+   skills: () => listSkills(upstream),
    readDraft: () => deps.store.get().draft,
    onDraft: value => deps.store.setDraft(value),
    onNew: () => deps.store.setNewOpen(true),

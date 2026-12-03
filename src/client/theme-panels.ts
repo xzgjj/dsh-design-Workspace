@@ -64,20 +64,24 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsd-chip-btn:hover { background: rgba(255,255,255,.86); transform: translateY(-1px); }
 /* 内联对话：只保留一个输入卡片，没有外层白框；新建与发送都压在卡片内部两角。 */
 .dsdc-inline { display: flex; flex-direction: column; gap: 10px; }
-.dsdc-inline .dsdc-thread { flex: none; max-height: 140px; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+.dsdc-inline .dsdc-thread { flex: none; max-height: 132px; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+.dsd-sample-row { align-items: center; }
+.dsd-sample-label { font-size: 12px; color: var(--dsd-text-4); margin-right: 2px; }
+.dsd-sample-row { align-items: center; }
+.dsd-sample-label { font-size: 12px; color: var(--dsd-text-4); margin-right: 2px; }
 .dsdc-inline .dsdc-turn { display: flex; flex-direction: column; gap: 4px; padding: 9px 12px; border-radius: 12px;
   border: 1px solid rgba(27,26,23,.08); background: rgba(255,255,255,.7); font-size: 12.5px; color: var(--dsd-text-1); }
 .dsdc-inline .dsdc-turn[data-role="user"] { align-self: flex-end; max-width: 82%; background: rgba(244,243,240,.9); }
 .dsdc-inline .dsdc-turn-head { font-size: 11px; color: var(--dsd-text-4); }
 .dsdc-inline .dsdc-turn-body { line-height: 1.55; white-space: pre-wrap; }
-.dsdc-inline .dsdc-composer { position: relative; height: 200px; display: block; padding: 14px 14px 52px;
+.dsdc-inline .dsdc-composer { position: relative; height: 132px; display: block; padding: 0; }
+.dsdc-inline .dsdc-box { position: relative; box-sizing: border-box; height: 100%; padding: 12px 14px 44px;
   border-radius: 16px; border: 1px solid rgba(27,26,23,.08); background: rgba(255,255,255,.82);
   backdrop-filter: blur(20px) saturate(150%); box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 12px 30px rgba(27,26,23,.06); }
-.dsdc-inline .dsdc-input-row { display: flex; align-items: flex-end; gap: 10px; }
-.dsdc-inline .dsdc-input { width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; resize: none;
-  background: transparent; outline: none; font: inherit; font-size: 13px; color: var(--dsd-text-1); }
+.dsdc-inline .dsdc-input { width: 100%; height: 100%; min-height: 0; max-height: none; padding: 0; border: 0; border-radius: 0; resize: none;
+  background: transparent; outline: none; font: inherit; font-size: 13px; line-height: 1.5; color: var(--dsd-text-1); }
 .dsdc-inline .dsdc-composer-foot { position: absolute; left: 12px; right: 12px; bottom: 10px;
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  display: flex; align-items: center; gap: 10px; }
 .dsdc-inline .dsdc-ghost { height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(27,26,23,.1);
   background: rgba(255,255,255,.72); color: var(--dsd-text-2); font: inherit; font-size: 12.5px; cursor: pointer;
   backdrop-filter: blur(12px); box-shadow: inset 0 1px 0 rgba(255,255,255,.9);
@@ -104,7 +108,7 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 /* P13-3 设置弹窗：遮罩 + 居中面板 + 顶部横排玻璃页签（交互对齐 dsh-media-desk） */
 .dsd-set2-mask { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px;
   background: rgba(240,243,247,.42); backdrop-filter: blur(16px) saturate(130%); }
-.dsd-set2 { width: min(900px, 94vw); height: min(760px, 88vh); display: flex; flex-direction: column; overflow: hidden;
+.dsd-set2 { width: min(900px, 94vw); height: auto; max-height: min(760px, 88vh); min-height: 360px; display: flex; flex-direction: column; overflow: hidden;
   border: 1px solid rgba(255,255,255,.72); border-radius: 20px;
   background: rgba(255,255,255,.9);
   backdrop-filter: blur(30px) saturate(150%);
@@ -161,7 +165,7 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsd-set2 .dsd-btn-primary:hover { background: rgba(38,37,33,.98); }
 .dsd-set2 .dsd-btn:disabled, .dsd-set2 .dsd-icon-btn:disabled { opacity: .45; transform: none; cursor: not-allowed; }
 @media (max-width: 720px) {
-  .dsd-set2 { width: 96vw; height: 92vh; }
+  .dsd-set2 { width: 96vw; max-height: 92vh; }
   .dsd-set2-head { flex-wrap: wrap; }
 }
 @media (max-width: 1180px) {
@@ -210,6 +214,9 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
   background: rgba(255,255,255,.62); font: inherit; font-size: 12px; color: var(--dsd-text-1); backdrop-filter: blur(10px);
   transition: background .16s ease, border-color .16s ease; }
 .dsd-set2-field input:hover, .dsd-set2-field select:hover { background: rgba(255,255,255,.78); }
+.dsd-set2-path { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dsd-set2-path input { flex: 1; min-width: 0; }
+.dsd-set2-path .dsd-btn { flex: none; padding: 6px 10px; font-size: 12px; }
 .dsd-set2-check { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dsd-text-2); }
 .dsd-set2-check input { accent-color: #1B1A17; }
 .dsd-set2-actions { display: flex; gap: 8px; flex-wrap: wrap; }

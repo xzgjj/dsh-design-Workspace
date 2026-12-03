@@ -8,6 +8,7 @@
 import type { StationClient } from './station/client.js'
 import type { PptClient } from './ppt/client.js'
 import type { ChatClient } from './conversation/chat-client.js'
+import type { SessionsClient } from './conversation/sessions.js'
 import type { PanelStore } from './store.js'
 import type { ReactApi, Translate } from './types.js'
 
@@ -22,5 +23,7 @@ export interface WorkbenchDeps {
  station: StationClient
  /** 工位内联对话用它；缺省时工位仍可用"新建/打开"，只是不能就地对话。 */
  chat?: ChatClient
+ /** 会话/工作区客户端：导出对话框的"选目录"与工位会话共用。 */
+ sessions?: SessionsClient
  openPreview?: OpenPreview
 }

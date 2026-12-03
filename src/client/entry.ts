@@ -17,9 +17,11 @@ import { createPanel } from './shell.js'
 import { CONVERSATION_CSS } from './conversation/view.js'
 import { WEB_PREVIEW_CSS } from './web/style.js'
 import { registerWebPreview, openWebPreview } from './web/register.js'
+import { createChatDispatch } from './web/dispatch-chat.js'
 import { registerSettingsTab } from './settings/tab.js'
 import { createPanelStore } from './store.js'
 import { createChatClient } from './conversation/chat-client.js'
+import { createSessionsClient } from './conversation/sessions.js'
 import { bindFetch } from './fetch.js'
 import { CSS } from './theme.js'
 import { runDisposers } from '../shared/dispose.js'
@@ -86,14 +88,16 @@ function installOnContext(ctx: ClientContext, React: ReactApi, options: { fetchI
   const store = createPanelStore({ fetchImpl })
  // 对话与工位共用同一个会话客户端，避免两处各自新建会话。
  const chat = createChatClient({ fetchImpl })
+ const sessions = createSessionsClient({ fetchImpl })
   const ppt = createPptClient({ fetchImpl })
   const station = createStationClient({ fetchImpl })
-  const openPreview = (request: { projectId: string; page?: string; title?: string }): boolean => openWebPreview(ctx, request)
-  const Panel = createPanel({ React, t, store, ppt, station, chat, fetchImpl, document: documentRef, openPreview })
+  const openPreview = (request: { projectId: string; page?: string; title?: string; url?: string; html?: string }): boolean => openWebPreview(ctx, request)
+  const Panel = createPanel({ React, t, store, ppt, station, chat, sessions, fetchImpl, document: documentRef, openPreview })
   const SidebarIcon = createSidebarIcon(React)
 
   // 右侧栏页签：宿主没有 better-sidebar 时 registerWebPreview 返回空解绑，面板照常工作。
-  const disposePreview = registerWebPreview(ctx, { React, t, fetchImpl })
+  // 发送端口由入口装配：web 域只拿 `chat` 的实现，不 import 对话模块。
+  const disposePreview = registerWebPreview(ctx, { React, t, fetchImpl, dispatch: createChatDispatch(chat) })
   const disposeSettings = registerSettingsTab(ctx, { React, t, fetchImpl })
   effect(() => () => {
     disposePreview()

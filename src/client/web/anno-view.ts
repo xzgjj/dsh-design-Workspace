@@ -19,6 +19,12 @@ export interface BarDeps {
   url: string
   title: string
   onMode(value: AnnotationMode): void
+  /** 发送给助手；缺省表示宿主未接入对话，按钮不出现。 */
+  onSend?: () => void
+  /** 正在发送：按钮禁用并显示进度文案。 */
+  sending?: boolean
+  /** 已发送：按钮回到可再发，但文案提示上一次已送出。 */
+  sent?: boolean
 }
 
 /** 气泡所需。 */
@@ -32,7 +38,7 @@ export interface BubbleDeps {
   onClose(): void
 }
 
-/** 顶栏：正在注释 + URL + 两个模式按钮 + 条数。 */
+/** 顶栏：正在注释 + URL + 两个模式按钮 + 条数 + 发送。 */
 export function renderBar(deps: BarDeps): unknown {
   const button = (value: AnnotationMode, label: string): unknown =>
     deps.h('button', {
@@ -45,6 +51,24 @@ export function renderBar(deps: BarDeps): unknown {
       onClick: () => deps.onMode(value),
     }, label)
 
+  const sending = deps.sending === true
+  const sent = deps.sent === true
+  const sendLabel = sending
+    ? deps.t('web.annotate.sending')
+    : sent
+      ? deps.t('web.annotate.sent')
+      : `${deps.t('web.annotate.send')} · ${String(deps.count)}`
+  const sendButton = deps.onSend === undefined
+    ? null
+    : deps.h('button', {
+      type: 'button',
+      className: 'dsd-anno-send',
+      'data-sent': String(sent),
+      disabled: sending || deps.count === 0,
+      title: deps.count === 0 ? deps.t('web.annotate.sendEmpty') : deps.t('web.annotate.send'),
+      onClick: () => deps.onSend?.(),
+    }, sendLabel)
+
   return deps.h('header', { className: 'dsd-web-bar' },
     deps.h('span', { className: 'dsd-web-bar-title' }, deps.t('web.annotate.annotating')),
     deps.h('span', { className: 'dsd-web-bar-url' }, deps.url),
@@ -53,6 +77,7 @@ export function renderBar(deps: BarDeps): unknown {
       button('point', deps.t('web.annotate.point')),
     ),
     deps.h('span', { className: 'dsd-anno-count' }, `${String(deps.count)}`),
+    sendButton,
   )
 }
 

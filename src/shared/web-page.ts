@@ -39,6 +39,11 @@ export interface PageBrief {
   kicker?: string
   lede?: string
   sections: string[]
+  /**
+   * 每节正文，按 `sections` 下标对应；缺省或该位为空时写占位句。
+   * 只影响正文，不改变分节数量——样例页与生成链共用同一套结构。
+   */
+  bodies?: readonly string[]
   styleId: string
   /** 行动号召，可省。 */
   cta?: string
@@ -64,7 +69,11 @@ export function buildPageHtml(brief: PageBrief): string {
   const t = style.tokens
   const sections = brief.sections.filter(item => item.trim() !== '').slice(0, 12)
   const sectionHtml = sections
-    .map((title, index) => `<section class="sec"><span class="no">${String(index + 1).padStart(2, '0')}</span><h2>${escapeHtml(title)}</h2><p class="body">此节待补正文：${escapeHtml(title)}。</p></section>`)
+    .map((title, index) => {
+      const body = brief.bodies?.[index]?.trim()
+      const text = body === undefined || body === '' ? `此节待补正文：${title}。` : body
+      return `<section class="sec"><span class="no">${String(index + 1).padStart(2, '0')}</span><h2>${escapeHtml(title)}</h2><p class="body">${escapeHtml(text)}</p></section>`
+    })
     .join('')
   const cta = brief.cta === undefined || brief.cta === '' ? '' : `<a class="cta" href="#start">${escapeHtml(brief.cta)}</a>`
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=${style.measure}"><title>${escapeHtml(brief.title)}</title><style>

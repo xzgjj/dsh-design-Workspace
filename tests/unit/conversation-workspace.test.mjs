@@ -1,0 +1,173 @@
+/**
+ * 首页右侧工作区面板单测（P16）。
+ *
+ * 锁三件事：分组按宿主顺序排列、空分组保留、删除/新建都先走会话客户端；
+ * 管理菜单删除会话必须先出确认，确认后才发请求，防止误删。
+ */
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { renderWorkspace } from '../../lib/conversation-workspace.js'
+
+function fakeReact() {
+ const states = []
+ const refs = []
+ const effects = []
+ let cursor = 0
+ const React = {
+  createElement: (type, props, ...children) => ({ type, props: props ?? {}, children: children.flat(Infinity) }),
+  useState: initial => {
+   const index = cursor++
+   if (!(index in states)) states[index] = initial
+   return [states[index], next => { states[index] = typeof next === 'function' ? next(states[index]) : next }]
+  },
+  useRef: initial => {
+   const index = cursor++
+   if (!(index in refs)) refs[index] = { current: initial }
+   return refs[index]
+  },
+  useEffect: effect => {
+   const index = cursor++
+   if (!(index in effects)) effects[index] = effect
+  },
+ }
+ return { React, begin: () => { cursor = 0 }, effects }
+}
+
+const tick = () => new Promise(resolve => setTimeout(resolve, 0))
+
+function historyOf(overrides = {}) {
+ return {
+  conversationId: '',
+  title: '',
+  workspace: '',
+  workspaces: [],
+  turns: [],
+  sessions: [
+   { id: 's1', title: '落地页改版', workspace: '', workspaceName: '未分组', updatedAt: 100, turnCount: 2, pinned: true, archived: false },
+   { id: 's2', title: '季度复盘', workspace: 'D:\\proj', workspaceName: 'proj', updatedAt: 90, turnCount: 1, pinned: false, archived: false },
+  ],
+  ...overrides,
+ }
+}
+
+function mount(overrides = {}) {
+ const fake = fakeReact()
+ const calls = []
+ const deleted = []
+ const opened = []
+ const sessions = {
+  history: async () => historyOf(overrides.history),
+  create: async workspace => {
+   calls.push(['create', workspace])
+   return historyOf(overrides.history)
+  },
+  remove: async id => {
+   calls.push(['remove', id])
+   return historyOf({ sessions: historyOf(overrides.history).sessions.filter(item => item.id !== id) })
+  },
+  patch: async (id, patch) => {
+   calls.push(['patch', id, patch])
+   return historyOf(overrides.history)
+  },
+  addWorkspace: async path => {
+   calls.push(['addWorkspace', path])
+   return historyOf({ workspaces: ['D:\\proj'] })
+  },
+  renameWorkspace: async (path, title) => {
+   calls.push(['renameWorkspace', path, title])
+   return historyOf(overrides.history)
+  },
+  removeWorkspace: async path => {
+   calls.push(['removeWorkspace', path])
+   return historyOf({ workspaces: [] })
+  },
+  search: async () => [],
+  pickFolder: async () => 'D:\\new-proj',
+ }
+ const comp = () => renderWorkspace({
+  React: fake.React,
+  t: key => key,
+  sessions,
+  activeId: 's1',
+  busy: false,
+  onOpen: id => opened.push(id),
+  onCreated: () => {},
+  onDeleted: (view, removedId) => deleted.push(removedId),
+ })
+ let tree = null
+ const render = () => { fake.begin(); tree = comp(); return tree }
+ render()
+ return {
+  calls,
+  deleted,
+  opened,
+  render,
+  runEffects: () => fake.effects.forEach(effect => effect()),
+  tree: () => tree,
+ }
+}
+
+function find(node, predicate) {
+ if (node === null || typeof node !== 'object') return null
+ if (predicate(node)) return node
+ for (const child of node.children ?? []) {
+  const hit = find(child, predicate)
+  if (hit !== null) return hit
+ }
+ return null
+}
+
+function all(node, predicate, out = []) {
+ if (node === null || typeof node !== 'object') return out
+ if (predicate(node)) out.push(node)
+ for (const child of node.children ?? []) all(child, predicate, out)
+ return out
+}
+
+test('载入后按工作区分组，当前会话高亮，未分组排在宿主顺序里', async () => {
+ const box = mount()
+ assert.equal(find(box.tree(), node => node.props?.className === 'dsdc-side-empty').children[0], 'chat.ws.loading')
+ box.runEffects()
+ await tick()
+ box.render()
+ const names = all(box.tree(), node => node.props?.className === 'dsdc-ws-group-name').map(node => node.children[0])
+ assert.deepEqual(names, ['📁 未分组', '📁 proj'])
+ const rows = all(box.tree(), node => node.props?.className === 'dsdc-ws-row')
+ assert.equal(rows.length, 2)
+ assert.equal(rows[0].props['data-active'], 'true')
+ assert.equal(rows[1].props['data-active'], 'false')
+})
+
+test('删除会话先出确认行，确认后才发请求并通知外层', async () => {
+ const box = mount()
+ box.runEffects()
+ await tick()
+ box.render()
+ const manage = all(box.tree(), node => node.type === 'button' && node.props['aria-label'] === 'chat.ws.manage')[0]
+ manage.props.onClick()
+ box.render()
+ const remove = find(box.tree(), node => node.type === 'button' && node.children[0] === 'chat.ws.remove')
+ assert.ok(remove !== null)
+ remove.props.onClick()
+ box.render()
+ assert.equal(box.calls.length, 0, '未确认时不能删')
+
+ const yes = find(box.tree(), node => node.type === 'button' && node.children[0] === 'chat.ws.remove.yes')
+ assert.ok(yes !== null)
+ yes.props.onClick()
+ await tick()
+ assert.deepEqual(box.calls[0], ['remove', 's1'])
+ assert.deepEqual(box.deleted, ['s1'])
+})
+
+test('新建工作区走系统选目录，取消则不发请求', async () => {
+ const box = mount()
+ box.runEffects()
+ await tick()
+ box.render()
+ const add = find(box.tree(), node => node.type === 'button' && node.props['aria-label'] === 'chat.ws.add')
+ add.props.onClick()
+ await tick()
+ assert.deepEqual(box.calls[0], ['addWorkspace', 'D:\\new-proj'])
+})

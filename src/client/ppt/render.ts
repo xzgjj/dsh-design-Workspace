@@ -270,7 +270,7 @@ export interface PptGridContext {
  adopt: (frame: FrameCandidate) => Promise<void>
  exportView: ExportView | null
  actionsBusy: boolean
- exportNow: () => Promise<void>
+ exportNow: () => void
  previewUrl: string
  previewNow: () => Promise<void>
  closePreview: () => void
@@ -285,7 +285,7 @@ export interface PptGridContext {
  applyLayout: (layout: string) => Promise<void>
  setDensity: (density: Density) => void
  job: ExportJobView | null
- startJob: () => Promise<void>
+ startJob: () => void
  cancelJob: () => Promise<void>
 }
 

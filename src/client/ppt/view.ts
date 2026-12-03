@@ -11,6 +11,8 @@ import type { ReactApi, Setter, Translate } from '../types.js'
 import type { ExportJobView, PptClient, StyleCatalogView } from './client.js'
 import { createInlineChat } from '../conversation/inline.js'
 import type { ChatClient } from '../conversation/chat-client.js'
+import type { SessionsClient } from '../conversation/sessions.js'
+import { createExportDialog, exportItemsOf } from '../conversation/export-dialog.js'
 import { describeError } from '../http.js'
 import { runBusy } from '../task.js'
 import { itemsText, pptBar, pptGrid, slidesOf } from './render.js'
@@ -23,6 +25,8 @@ export interface PptDeps {
  client: PptClient
  /** 工位内联对话：缺省时不出「对话」按钮，编辑功能不受影响。 */
  chat?: ChatClient
+ /** 导出对话框的"选目录"。 */
+ sessions?: SessionsClient
 }
 
 const AUTOSAVE_MS = 600
@@ -155,23 +159,42 @@ export function usePptFrames(deps: PptDeps, client: PptClient, state: ReturnType
  return { frames, busy, makeFrames, adopt }
 }
 
-export function usePptExport(deps: PptDeps, client: PptClient, state: ReturnType<typeof usePptProject>, save: () => Promise<void>) {
+export function usePptExport(deps: PptDeps, client: PptClient, state: ReturnType<typeof usePptProject>, save: () => Promise<void>, Dialog: unknown) {
  const [exportView, setExportView] = deps.React.useState<ExportView | null>(null)
  const [busy, setBusy] = deps.React.useState<boolean>(false)
+ const [dialogOpen, setDialogOpen] = deps.React.useState<boolean>(false)
  const { project, engine, setNotice, fail } = state
 
- const exportNow = async (): Promise<void> => {
+ // 点「导出」先开对话框；真正落盘在 confirmExport。
+ const exportNow = (): void => {
   if (project === null) return
   if (engine !== null && !engine.ok) return setNotice(engine.reason ?? 'PPT 引擎未接通')
+  setDialogOpen(true)
+ }
+
+ const confirmExport = async (dest: string): Promise<void> => {
+  if (project === null) return
+  setDialogOpen(false)
   await runBusy(setBusy, fail, async () => {
    await save()
-   const result = await client.exportDeck(project.meta.id)
+   const result = await client.exportDeck(project.meta.id, dest)
    setExportView(result)
    setNotice(`已导出 ${result.files.length} 个文件`)
   })
  }
 
- return { exportView, busy, exportNow }
+ const dialog = dialogOpen && project !== null && Dialog !== null
+  ? deps.React.createElement(Dialog as never, {
+    title: '导出演示文稿',
+    items: exportItemsOf('ppt'),
+    busy,
+    pick: (defaultPath: string) => deps.sessions?.pickFolder(defaultPath) ?? Promise.resolve(null),
+    onCancel: () => setDialogOpen(false),
+    onConfirm: (dest: string) => void confirmExport(dest),
+  })
+  : null
+
+ return { exportView, busy, exportNow, dialog }
 }
 
 export function usePptPreview(deps: PptDeps, client: PptClient, state: ReturnType<typeof usePptProject>) {
@@ -259,14 +282,22 @@ export function usePptDesign(deps: PptDeps, client: PptClient, state: ReturnType
 }
 
 /** S5：异步导出——排队、轮询、可取消；不再让按钮转圈等引擎。 */
-export function usePptJob(deps: PptDeps, client: PptClient, state: ReturnType<typeof usePptProject>) {
+export function usePptJob(deps: PptDeps, client: PptClient, state: ReturnType<typeof usePptProject>, Dialog: unknown) {
  const [job, setJob] = deps.React.useState<ExportJobView | null>(null)
+ const [dialogOpen, setDialogOpen] = deps.React.useState<boolean>(false)
  const { project, setNotice, fail } = state
 
- const start = async (): Promise<void> => {
+ // 「后台导出」同样先选地点，确认才入队。
+ const start = (): void => {
   if (project === null) return
+  setDialogOpen(true)
+ }
+
+ const confirmQueue = async (dest: string): Promise<void> => {
+  if (project === null) return
+  setDialogOpen(false)
   try {
-   const queued = await client.enqueueExport(project.meta.id)
+   const queued = await client.enqueueExport(project.meta.id, dest)
    setJob(queued)
    setNotice(`已进入导出队列（${queued.state}）`)
   } catch (error) {
@@ -287,7 +318,18 @@ export function usePptJob(deps: PptDeps, client: PptClient, state: ReturnType<ty
   await client.cancelJob(job.projectId, job.id).catch(error => fail(error))
  }
 
- return { job, start, cancel }
+ const dialog = dialogOpen && project !== null && Dialog !== null
+  ? deps.React.createElement(Dialog as never, {
+    title: '后台导出演示文稿',
+    items: exportItemsOf('ppt'),
+    busy: job !== null && (job.state === 'queued' || job.state === 'running'),
+    pick: (defaultPath: string) => deps.sessions?.pickFolder(defaultPath) ?? Promise.resolve(null),
+    onCancel: () => setDialogOpen(false),
+    onConfirm: (dest: string) => void confirmQueue(dest),
+  })
+  : null
+
+ return { job, start, cancel, dialog }
 }
 
 /**
@@ -297,17 +339,18 @@ export function usePptJob(deps: PptDeps, client: PptClient, state: ReturnType<ty
  */
 export function createPptWorkbench(deps: PptDeps): unknown {
  const client = deps.client
+ const ExportDialog = createExportDialog(deps)
  return function PptWorkbench(): unknown {
   const projectId = deps.store.get().selectedProject ?? ''
   const state = usePptProject(deps, projectId)
   const editor = usePptSave(deps, client, state)
   const frames = usePptFrames(deps, client, state)
-  const actions = usePptExport(deps, client, state, editor.save)
+  const actions = usePptExport(deps, client, state, editor.save, ExportDialog)
   const preview = usePptPreview(deps, client, state)
   const undo = usePptUndo(deps, client, state)
   const styles = usePptStyles(deps, client, projectId)
   const design = usePptDesign(deps, client, state)
-  const job = usePptJob(deps, client, state)
+  const job = usePptJob(deps, client, state, ExportDialog)
   const [chatOpen, setChatOpen] = deps.React.useState<boolean>(false)
   const inlineRef = deps.React.useRef<unknown>(null)
 
@@ -321,6 +364,8 @@ export function createPptWorkbench(deps: PptDeps): unknown {
    pptBar(barInputOf(deps, parts, chatOpen, setChatOpen)),
    chatBlock(deps, Inline, chatOpen),
    pptGrid(gridInputOf(deps, parts)),
+   actions.dialog,
+   job.dialog,
    previewDrawer(deps, preview.previewUrl, preview.closePreview),
   )
  }

@@ -1,36 +1,48 @@
 /**
- * 工位内联对话：工位自己的输入框与消息流，不跳首页、不复制草稿。
+ * 工位内联对话：工位自己的输入卡与消息流，不跳首页、不复制草稿。
  *
- * 与首页对话壳共用同一批样式（`dsdc-`）、同一套帧解析（`sse.ts`）与同一套
- * 发送动作（`send-loop.ts`），但不共享状态：工位里的对话属于这个工位，切页不带走它的草稿。
+ * 与首页共用 `composer-token` / `picker` / 帧解析，因此：
+ * - `@` / `/` 同样由输入触发，Esc / 点外部 / 失焦 / 选中都能收起；
+ * - 打开工位时载入该会话的全部历史回合（多轮可见）；
+ * - 拖入文件后把 `@path` 追加进草稿。
  *
- * 同样按 `useInline`（状态 + 协议）与 `render*`（纯渲染）分层，
- * 任何一层单独替换都不影响另外一层。
+ * 工位不出现工作区面板：只保留消息流 + 一张紧凑输入卡（132px）。
  */
 
 import type { StreamFrame, TurnView } from '../../shared/chat-view.js'
 import type { ChatClient } from './chat-client.js'
+import type { FilesClient } from './files.js'
+import type { SkillRow } from './skills.js'
+import { appendTurn } from './sse.js'
+import { useSendRunner } from './send-loop.js'
+import { replaceToken, quoteMention, type TokenHit } from './composer-token.js'
+import { usePicker, renderPicker } from './picker.js'
+import { renderMarkdown } from './render-turn.js'
+import { restoreCaret } from './composer.js'
+import { readFileAsBase64, MAX_DROP_FILE_BYTES } from './files.js'
 import type { ReactApi, Translate } from '../types.js'
-import { renderComposerRow, useSendRunner } from './send-loop.js'
 
+/** 内联对话依赖。 */
 export interface InlineChatDeps {
  React: ReactApi
  t: Translate
  chat: ChatClient
+ /** 文件引用、拖入与技能清单；缺省时 `@` 只有空列表。 */
+ files?: FilesClient
+ skills?: () => Promise<SkillRow[]>
  /**
   * 受控草稿的读取函数（不是快照值）。
   *
-  * 工位组件由外壳在每次状态变化时重渲染，草稿必须"读最新"，否则示例卡
-  * 填进去的字会被上一帧的旧值盖掉。用 getter 也让组件实例可以被缓存，
-  * 避免每帧新建组件类型导致输入框重挂、焦点丢失。
+  * 工位组件由外壳在每次状态变化时重渲染，草稿必须"读最新"，
+  * 否则示例卡填进去的字会被上一帧的旧值盖掉。
   */
  readDraft: () => string
  onDraft: (value: string) => void
-  /** 每回合完成后回调，工位据此判断要不要建工程。 */
-  onReply?: (text: string) => void
-  /** 对话框左下角的次要动作（工位页为「新建」）。 */
-  onNew?: () => void
-  newLabel?: string
+ /** 每回合完成后回调，工位据此判断要不要建工程。 */
+ onReply?: (text: string) => void
+ /** 对话框左下角的次要动作（工位页为「新建」）。 */
+ onNew?: () => void
+ newLabel?: string
 }
 
 function localTurn(role: TurnView['role'], text: string): TurnView {
@@ -50,12 +62,13 @@ function localTurn(role: TurnView['role'], text: string): TurnView {
  }
 }
 
-/** 帧落到状态上的最小接口；拆出来以后协议处理不再和 hook 的 8 个 setter 绑死。 */
 interface InlineSink {
  append: (turn: TurnView) => void
  push: (text: string) => void
  clearStream: () => void
  fail: (message: string) => void
+ /** 回合结束后回读历史：拿到宿主生成的真实 conversationId，后续回合才能续上。 */
+ refresh: () => void
 }
 
 function finishInline(frame: Extract<StreamFrame, { kind: 'done' }>, deps: InlineChatDeps, sink: InlineSink): void {
@@ -65,6 +78,7 @@ function finishInline(frame: Extract<StreamFrame, { kind: 'done' }>, deps: Inlin
  else if (frame.reply !== '') sink.append(localTurn('assistant', frame.reply))
  const reply = finished?.text ?? frame.reply
  if (reply !== '') deps.onReply?.(reply)
+ sink.refresh()
 }
 
 function applyInline(frame: StreamFrame, deps: InlineChatDeps, sink: InlineSink): void {
@@ -76,7 +90,7 @@ function applyInline(frame: StreamFrame, deps: InlineChatDeps, sink: InlineSink)
  }
 }
 
-/** 内联对话状态机：加载历史、接流式帧、发送与取消。 */
+/** 内联对话状态机：载入历史、接流式帧、发送与取消。 */
 function useInline(deps: InlineChatDeps) {
  const React = deps.React
  const [conversationId, setConversationId] = React.useState('')
@@ -88,7 +102,9 @@ function useInline(deps: InlineChatDeps) {
  React.useEffect(() => {
   let alive = true
   void deps.chat.loadHistory().then(view => {
-   if (alive) setConversationId(view.conversationId)
+   if (!alive) return
+   setConversationId(view.conversationId)
+   setTurns(view.turns)
   }).catch(() => {
    if (alive) setConversationId('')
   })
@@ -98,16 +114,23 @@ function useInline(deps: InlineChatDeps) {
  }, [])
 
  const sink: InlineSink = {
-  append: turn => setTurns(previous => (turn.id === '' || previous.some(item => item.id === turn.id) ? previous : [...previous, turn])),
+  append: turn => setTurns(previous => (turn.id === '' ? previous : appendTurn(previous, turn))),
   push: text => setStreaming(previous => previous + text),
   clearStream: () => setStreaming(''),
   fail: message => setFailure(message),
+  refresh: () => {
+   void deps.chat.loadHistory().then(view => {
+    setConversationId(view.conversationId)
+    if (view.conversationId !== '') setTurns(view.turns)
+   }).catch(() => { /* 回读失败保留本地回合，不把已完成的回复吞掉 */ })
+  },
  }
 
  const stop = (): void => runner.stop(conversationId)
 
  const send = (): void => {
   const message = deps.readDraft().trim()
+  if (message === '') return
   runner.start({
    message,
    conversationId,
@@ -122,48 +145,28 @@ function useInline(deps: InlineChatDeps) {
   })
  }
 
- return { turns, streaming, busy: runner.busy, failure, send, stop }
+ return { conversationId, turns, streaming, busy: runner.busy, failure, send, stop, setFailure }
 }
 
 function renderRows(deps: InlineChatDeps, state: ReturnType<typeof useInline>): unknown[] {
  const React = deps.React
- const rows = state.turns.map(turn =>
-  React.createElement(
-   'div',
-   { className: 'dsdc-turn', key: turn.id, 'data-role': turn.role },
-   React.createElement('div', { className: 'dsdc-turn-head' },
-     React.createElement('span', { className: 'dsdc-turn-who' }, turn.role === 'user' ? deps.t('chat.role.user') : deps.t('chat.role.assistant'))),
-   React.createElement('div', { className: 'dsdc-turn-body' }, turn.text),
-  ),
- )
+ const rows = state.turns.map(turn => React.createElement(
+  'div',
+  { className: 'dsdc-turn', key: turn.id, 'data-role': turn.role },
+  React.createElement('div', { className: 'dsdc-turn-head' },
+    React.createElement('span', { className: 'dsdc-turn-who' }, turn.role === 'user' ? deps.t('chat.role.user') : deps.t('chat.role.assistant'))),
+  turn.role === 'user'
+   ? React.createElement('div', { className: 'dsdc-turn-body' }, turn.text)
+   : React.createElement('div', { className: 'dsdc-turn-body' }, renderMarkdown(React, turn.text)),
+ ))
  if (state.streaming !== '') {
-  rows.push(React.createElement('div', { className: 'dsdc-turn', key: 'live', 'data-role': 'assistant', 'data-live': 'true' },
-   React.createElement('div', { className: 'dsdc-turn-body' }, state.streaming)))
+  rows.push(React.createElement(
+   'div',
+   { className: 'dsdc-turn', key: 'live', 'data-role': 'assistant', 'data-live': 'true' },
+   React.createElement('div', { className: 'dsdc-turn-body' }, renderMarkdown(React, state.streaming)),
+  ))
  }
  return rows
-}
-
-function renderComposer(deps: InlineChatDeps, state: ReturnType<typeof useInline>): unknown {
- const leading = deps.onNew === undefined
-  ? null
-  : deps.React.createElement('button', {
-    type: 'button',
-    className: 'dsdc-ghost',
-    onClick: deps.onNew,
-  }, deps.newLabel ?? '')
- return renderComposerRow({
-  React: deps.React,
-  rows: 2,
-  placeholder: deps.t('chat.placeholder'),
-  sendLabel: deps.t('chat.send'),
-  stopLabel: deps.t('chat.stop'),
-  value: deps.readDraft(),
-  onChange: value => deps.onDraft(value),
-  onSend: state.send,
-  onStop: state.stop,
-  busy: state.busy,
-  leading,
- })
 }
 
 /**
@@ -175,12 +178,147 @@ export function createInlineChat(deps: InlineChatDeps): unknown {
  return function InlineChat(): unknown {
   const React = deps.React
   const state = useInline(deps)
+  const [dragActive, setDragActive] = React.useState(false)
+  const [skillRows, setSkillRows] = React.useState<SkillRow[]>([])
+  const boxRef = React.useRef<unknown>(null)
+  const inputRef = React.useRef<unknown>(null)
+  const caretRef = React.useRef<number | null>(null)
+  const picker = usePicker(React, {
+   ...(deps.files === undefined ? {} : { files: deps.files }),
+   skills: skillRows,
+   boxRef,
+   onInsert: (insert: string, token: TokenHit) => {
+    const next = replaceToken(deps.readDraft(), token, insert)
+    caretRef.current = next.caret
+    deps.onDraft(next.text)
+   },
+  })
+
+  React.useEffect(() => {
+   if (caretRef.current === null) return
+   const caret = caretRef.current
+   caretRef.current = null
+   restoreCaret(inputRef, caret)
+  }, [deps.readDraft()])
+
+  React.useEffect(() => {
+   if (picker.view?.kind !== 'slash' || skillRows.length > 0 || deps.skills === undefined) return
+   let alive = true
+   void deps.skills().then(list => {
+    if (alive) setSkillRows(list)
+   }).catch(() => {
+    if (alive) setSkillRows([])
+   })
+   return () => {
+    alive = false
+   }
+  }, [picker.view?.kind, skillRows.length, deps.skills])
+
+  const importFiles = async (files: FileList | File[]): Promise<void> => {
+   if (deps.files === undefined) return
+   for (const file of Array.from(files)) {
+    if (file.size > MAX_DROP_FILE_BYTES) {
+     state.setFailure(`${deps.t('chat.drop.tooLarge')}: ${file.name}`)
+     continue
+    }
+    try {
+     const saved = await deps.files.importFile(file.name, await readFileAsBase64(file))
+     const draft = deps.readDraft()
+     deps.onDraft(`${draft}${draft === '' ? '' : ' '}${quoteMention(saved.path)} `)
+    } catch (error) {
+     state.setFailure(error instanceof Error ? error.message : String(error))
+    }
+   }
+  }
+
+  const onDrop = (event: { preventDefault?: () => void; dataTransfer?: { files?: FileList | null } }): void => {
+   event.preventDefault?.()
+   setDragActive(false)
+   const files = event.dataTransfer?.files
+   if (files !== undefined && files !== null) void importFiles(files)
+  }
+
+  const leading = deps.onNew === undefined
+   ? null
+   : React.createElement('button', { type: 'button', className: 'dsdc-ghost', onClick: deps.onNew }, deps.newLabel ?? '')
+
   return React.createElement(
    'div',
-   { className: 'dsdc-inline' },
-   React.createElement('div', { className: 'dsdc-thread' }, ...renderRows(deps, state)),
+   {
+    className: 'dsdc-inline',
+    'data-drag': String(dragActive),
+    onDragOver: (event: { preventDefault?: () => void }) => {
+     event.preventDefault?.()
+     setDragActive(true)
+    },
+    onDragLeave: () => setDragActive(false),
+    onDrop,
+   },
+   state.turns.length === 0 && state.streaming === '' ? null : React.createElement('div', { className: 'dsdc-thread' }, ...renderRows(deps, state)),
    state.failure === '' ? null : React.createElement('p', { className: 'dsdc-error' }, state.failure),
-   renderComposer(deps, state),
+   React.createElement(
+    'div',
+    { className: 'dsdc-composer', ref: boxRef },
+    React.createElement(
+     'div',
+     { className: 'dsdc-box', 'data-drag': String(dragActive), 'data-picker': String(picker.view !== null) },
+     dragActive ? React.createElement('div', { className: 'dsdc-drop' }, deps.t('chat.drop.hint')) : null,
+     React.createElement('textarea', {
+      className: 'dsdc-input',
+      rows: 3,
+      value: deps.readDraft(),
+      placeholder: deps.t('chat.placeholder'),
+      'aria-label': deps.t('chat.placeholder'),
+      ref: inputRef,
+      onKeyDown: (event: unknown) => {
+       const key = event as { key?: string; shiftKey?: boolean; preventDefault?: () => void }
+       if (picker.onKey(key)) return
+       if (key.key !== 'Enter' || key.shiftKey === true) return
+       key.preventDefault?.()
+       picker.close()
+       state.send()
+      },
+      onChange: (event: unknown) => {
+       const input = event as { target: { value: string; selectionStart?: number | null } }
+       deps.onDraft(input.target.value)
+       picker.sync(input.target.value, input.target.selectionStart ?? input.target.value.length)
+      },
+      onKeyUp: (event: unknown) => {
+       const node = event as { target: { value: string; selectionStart?: number | null } }
+       picker.sync(node.target.value, node.target.selectionStart ?? node.target.value.length)
+      },
+      onClick: (event: unknown) => {
+       const node = event as { target: { value: string; selectionStart?: number | null } }
+       picker.sync(node.target.value, node.target.selectionStart ?? node.target.value.length)
+      },
+      onBlur: () => picker.close(),
+     }),
+     React.createElement(
+      'div',
+      { className: 'dsdc-composer-foot' },
+      leading,
+      React.createElement('span', { className: 'dsdc-tool-hint' }, deps.t('chat.composer.hint')),
+      React.createElement('button', {
+       type: 'button',
+       className: 'dsdc-btn',
+       'data-primary': 'true',
+       disabled: state.busy ? false : deps.readDraft().trim() === '',
+       onClick: () => {
+        picker.close()
+        if (state.busy) state.stop()
+        else state.send()
+       },
+      }, deps.t(state.busy ? 'chat.stop' : 'chat.send')),
+     ),
+     renderPicker({ React, t: deps.t }, picker.view, skillRows, {
+      pick: index => picker.pickIndex(index),
+      hover: index => {
+       if (picker.view === null || picker.view.active === index) return
+       picker.move(index - picker.view.active)
+      },
+     }),
+    ),
+   ),
   )
  }
 }

@@ -18,6 +18,10 @@ export const WEB_PREVIEW_CSS = `
 .dsd-anno-mode[data-active="true"]::after { content: " ✓"; font-size: 10px; }
 .dsd-anno-mode:focus-visible { outline: 2px solid #2F5BFF; outline-offset: -2px; }
 .dsd-anno-count { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #EFEDE9; color: #3B3934; font: 11px/20px ui-monospace, Consolas, monospace; text-align: center; }
+.dsd-anno-send { flex: none; height: 26px; padding: 0 12px; border: 1px solid #1B1A17; border-radius: 7px; background: #1B1A17; color: #FFFFFF; font: inherit; font-size: 12px; cursor: pointer; transition: opacity 120ms ease-out, background 120ms ease-out; }
+.dsd-anno-send:disabled { opacity: .35; cursor: not-allowed; }
+.dsd-anno-send[data-sent="true"] { background: #FFFFFF; color: #1B1A17; }
+.dsd-anno-send:focus-visible { outline: 2px solid #2F5BFF; outline-offset: 2px; }
 .dsd-web-body { position: relative; flex: 1; min-height: 0; }
 .dsd-web-frame { display: block; width: 100%; height: 100%; border: 0; background: #FFFFFF; }
 .dsd-web-preview[data-mode="region"] .dsd-web-frame { cursor: crosshair; }

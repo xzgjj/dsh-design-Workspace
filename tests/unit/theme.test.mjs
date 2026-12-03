@@ -81,7 +81,7 @@ test('工位开始页：不改背景、单层玻璃对话、玻璃控件与动�
 
   assert.match(source, /\.dsd-page-start\s*\{[^}]*background: transparent/, '对话外只露页面底色')
   assert.doesNotMatch(source, /\.dsd-page-start\s*\{[^}]*min-height: calc\(100vh/, '开始页不再用空白撑满整页')
-  assert.match(source, /\.dsdc-inline \.dsdc-composer\s*\{[^}]*height: 200px/, '输入卡片高度为原输入区约 1.5 倍')
+  assert.match(source, /\.dsdc-inline \.dsdc-composer\s*\{[^}]*height: 132px/, '输入卡按 P16 收紧到 132px（三行文本 + 一行脚注）')
   assert.doesNotMatch(source, /\.dsdc-inline\s*\{[^}]*background:/, '对话外不得再套白框')
   assert.match(source, /\.dsdc-inline \.dsdc-composer-foot\s*\{[^}]*position: absolute/, '新建与发送压在卡片内部两角')
   assert.match(source, /\.dsdc-inline \.dsdc-ghost\s*\{/, '左下角新建按钮存在')

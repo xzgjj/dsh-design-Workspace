@@ -131,6 +131,21 @@ test('说明超长拒收，避免单文件无限膨胀', async () => {
   })
 })
 
+test('预置样例页可批注：固定工程量 des-sample + 样例文件名', async () => {
+  await withApp(async ({ post, json }) => {
+    const created = await post({
+      projectId: 'des-sample', page: 'swiss-demo.html', mode: 'region',
+      anchor: { box: { x: 0.1, y: 0.2, w: 0.3, h: 0.1 }, text: '结论先行' },
+      note: '结论应更短',
+    })
+    assert.equal(created.status, 201)
+    const listed = await json('/des-design/api/annotations?projectId=des-sample&page=swiss-demo.html')
+    assert.equal(listed.status, 200)
+    assert.equal(listed.body.data.items.length, 1)
+    assert.equal(listed.body.data.items[0].page, 'swiss-demo.html')
+  })
+})
+
 test('不支持的方法返回 405，不落 404', async () => {
   await withApp(async ({ json }) => {
     const put = await json('/des-design/api/annotations', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{}' })

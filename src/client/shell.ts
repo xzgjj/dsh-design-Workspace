@@ -280,10 +280,16 @@ function renderPanelFrame(deps: PanelDeps, snapshot: ReturnType<PanelStore['get'
 }
 
 export function createPanel(deps: PanelDeps): unknown {
- const Conversation = createConversationPage({ React: deps.React, t: deps.t, fetchImpl: deps.fetchImpl, ...(deps.chat === undefined ? {} : { chat: deps.chat }) })
+ const Conversation = createConversationPage({ React: deps.React, t: deps.t, fetchImpl: deps.fetchImpl, ...(deps.chat === undefined ? {} : { chat: deps.chat }), ...(deps.sessions === undefined ? {} : { sessions: deps.sessions }) })
  const Works = createWorks(deps)
- const Stage = createStage({ React: deps.React, t: deps.t, store: deps.store, ppt: deps.ppt, station: deps.station, ...(deps.chat === undefined ? {} : { chat: deps.chat }), ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }) })
- const Settings = createSettingsPage({ React: deps.React, t: deps.t, store: deps.store, ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }) })
+ const Stage = createStage({ React: deps.React, t: deps.t, store: deps.store, ppt: deps.ppt, station: deps.station, ...(deps.chat === undefined ? {} : { chat: deps.chat }), ...(deps.sessions === undefined ? {} : { sessions: deps.sessions }), ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }) })
+ const Settings = createSettingsPage({
+  React: deps.React,
+  t: deps.t,
+  store: deps.store,
+  ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+  ...(deps.sessions === undefined ? {} : { pickFolder: (initial: string) => deps.sessions?.pickFolder(initial) ?? Promise.resolve(null) }),
+ })
  const scrollMemory = new Map<string, number>()
  const chrome = { pillsReady: false, mounted: false }
  return function Panel(): unknown {

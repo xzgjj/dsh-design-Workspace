@@ -20,6 +20,16 @@
 | `src/client` | unit | node | `tests/unit/conversation-composer.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/conversation-sessions.test.mjs` | fast, isolated |
 | `src/host` | unit | node | `tests/unit/export-dest.test.mjs` | fast, tmpdir |
+| `src/client` | unit | node | `tests/unit/conversation-picker.test.mjs` | fast, isolated |
+| `src/client` | unit | node | `tests/unit/conversation-workspace.test.mjs` | fast, isolated |
+| `src/client` | unit | node | `tests/unit/export-dialog.test.mjs` | fast, isolated |
+| `src/client` | unit | node | `tests/unit/conversation-inline.test.mjs` | fast, isolated |
+| `src/client` | unit | node | `tests/unit/settings-export.test.mjs` | fast, isolated |
+| `src/shared` | unit | node | `tests/unit/web-samples.test.mjs` | fast, isolated |
+| `src/shared` | unit | node | `tests/unit/annotation-brief.test.mjs` | fast, isolated |
+| `src/client` | unit | node | `tests/unit/annotation-dispatch.test.mjs` | fast, isolated |
+| `src/client` | unit | node | `tests/unit/station-composer-width.test.mjs` | fast, isolated |
+| `src/host` | integration | node | `tests/integration/stations-export-dest.test.mjs` | fast, tmpdir |
 | `src/shared` | unit | node | `tests/unit/motion.test.mjs` | fast, isolated |
 | `src/host` | unit | node | `tests/unit/thread-store.test.mjs` | fast, tmpdir |
 | `src/host` | unit | node | `tests/unit/model-chat.test.mjs` | fast, fake-ctx |

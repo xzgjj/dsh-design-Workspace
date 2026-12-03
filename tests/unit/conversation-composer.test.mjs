@@ -12,6 +12,7 @@ import { filterEntries, findToken, quoteMention, replaceToken } from '../../lib/
 test('@ 只在行首或空白之后触发，邮箱片段不触发', () => {
   assert.deepEqual(findToken('@', 1), { kind: 'mention', start: 0, end: 1, query: '' })
   assert.deepEqual(findToken('请参考 @设', 6), { kind: 'mention', start: 4, end: 6, query: '设' })
+  assert.deepEqual(findToken('请参考@设', 5), { kind: 'mention', start: 3, end: 5, query: '设' }, '中文后紧贴 @ 也算引用')
   assert.equal(findToken('a@b', 3), null)
   assert.equal(findToken('abc@x:', 6), null)
 })

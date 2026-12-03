@@ -11,10 +11,10 @@
 
 import type { AnnotationMode } from '../../shared/annotations.js'
 import { POINT_TAP_PX, REGION_MIN_PX, contextAt, toNormalized } from './anno-geometry.js'
-import type { CreateInput } from './anno-api.js'
+import type { AnnotationCreateInput } from './ports.js'
 
 /** 一次落点的回调；`create` 由组件层负责串行化与错误展示。 */
-export type CreateHandler = (input: CreateInput) => void
+export type CreateHandler = (input: AnnotationCreateInput) => void
 
 /** 绑定所需的最小面。 */
 export interface InteractionDeps {
