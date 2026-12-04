@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import type { Deck, Project, ProjectMeta, Slide } from '../../shared/contract.js'
 import { FRAME_ID_PATTERN } from '../../shared/frame-id.js'
 import { DesDesignError } from '../errors.js'
-import { applyProjectOps, createProject, projectDirectory, readProject } from '../repository/project-repo.js'
+import { projectRepo, type ProjectRepo } from '../repository/project-repo.js'
 import type { EngineAdapter } from '../adapters/engine.js'
 import type { StyleCatalog } from '../adapters/contract.js'
 import { createExportQueue, type ExportJobView } from '../jobs/export-queue.js'
@@ -92,6 +92,8 @@ export class PptService {
   private readonly trace?: TraceRecorder,
   /** 默认导出目录设置；空串表示各工程自己的 exports。 */
   private readonly exportDefaults: () => Promise<string> = async () => '',
+  /** 仓储可替换：测试注入替身，生产用默认本机实现。 */
+  private readonly repo: ProjectRepo = projectRepo,
  ) {}
 
  /** 引擎探测结果；UI 用它决定导出按钮是否可用。 */
@@ -123,7 +125,7 @@ export class PptService {
   if (!Array.isArray(deck.slides) || deck.slides.length === 0) {
    throw new DesDesignError('OP_UNSUPPORTED', '引擎返回的不是可编辑稿件（缺 slides）')
   }
-  return createProject({
+  return this.repo.create({
    dataDir: this.dataDir,
    kind: 'ppt',
    title: input.title ?? (typeof deck.title === 'string' ? deck.title : '导入的演示文稿'),
@@ -156,9 +158,9 @@ export class PptService {
  * @param dest - 用户指定的绝对目录；缺省走工程默认 exports。
   */
  async exportDeck(id: string, signal?: AbortSignal, dest?: string): Promise<unknown> {
-  const project = (await readProject(this.dataDir, id, 'full')) as Project
+  const project = (await this.repo.read(this.dataDir, id, 'full')) as Project
   if (project.meta.kind !== 'ppt') throw new DesDesignError('BAD_REQUEST', '只有演示文稿工程可以导出')
-  const defaultDir = join(projectDirectory(this.dataDir, id), 'exports')
+  const defaultDir = join(this.repo.directory(this.dataDir, id), 'exports')
   const outputDir = (await prepareExportDir(dest))
    ?? (await prepareExportDir(await this.exportDefaults()))
    ?? defaultDir
@@ -187,7 +189,7 @@ export class PptService {
 
  /** 渲染不装 LibreOffice 时必须降级，不抛 500。 */
  async renderInfo(id: string): Promise<unknown> {
-  const project = (await readProject(this.dataDir, id, 'meta')) as { meta: ProjectMeta }
+  const project = (await this.repo.read(this.dataDir, id, 'meta')) as { meta: ProjectMeta }
   return { available: false, revision: project.meta.revision, reason: '缺少 LibreOffice 渲染组件，HTML/PPTX 仍可导出' }
  }
 
@@ -197,11 +199,11 @@ export class PptService {
   * @returns 与当前 revision 对得上的 HTML；过期则 null，避免展示旧稿冒充新稿。
   */
  async previewHtml(id: string): Promise<string | null> {
-  const project = (await readProject(this.dataDir, id, 'meta')) as { meta: ProjectMeta }
+  const project = (await this.repo.read(this.dataDir, id, 'meta')) as { meta: ProjectMeta }
   const key = `${id}:${project.meta.revision}`
   const cached = this.previewCache.get(key)
   if (cached !== undefined) return cached
-  const pointer = join(projectDirectory(this.dataDir, id), 'exports', 'last.json')
+  const pointer = join(this.repo.directory(this.dataDir, id), 'exports', 'last.json')
   try {
    const record = JSON.parse(await readFile(pointer, 'utf8')) as { revision?: number; html?: string }
    if (record.revision !== project.meta.revision || typeof record.html !== 'string') return null
@@ -217,7 +219,7 @@ export class PptService {
 
  private fileOf(id: string, frameId: string): string {
   if (!FRAME_ID_PATTERN.test(frameId)) throw new DesDesignError('BAD_REQUEST', '候选 id 非法')
-  return join(projectDirectory(this.dataDir, id), 'frames', `${frameId}.json`)
+  return join(this.repo.directory(this.dataDir, id), 'frames', `${frameId}.json`)
  }
 
  /**
@@ -227,12 +229,12 @@ export class PptService {
   * @param slideId - 页 id；缺省取第一页。
   */
  async createFrames(id: string, slideId?: string): Promise<FrameRecord[]> {
-  const project = (await readProject(this.dataDir, id, 'full')) as Project
+  const project = (await this.repo.read(this.dataDir, id, 'full')) as Project
   if (project.meta.kind !== 'ppt') throw new DesDesignError('BAD_REQUEST', '只有演示文稿工程可以出候选')
   const slide = project.deck.slides.find(item => item.id === slideId) ?? project.deck.slides[0]
   if (slide === undefined) throw new DesDesignError('BAD_REQUEST', '工程没有可出候选的页')
   const frames = buildFrames(slide, 3)
-  const dir = join(projectDirectory(this.dataDir, id), 'frames')
+  const dir = join(this.repo.directory(this.dataDir, id), 'frames')
   await mkdir(dir, { recursive: true })
   await Promise.all(frames.map(frame => writeFile(this.fileOf(id, frame.id), JSON.stringify(frame), 'utf8')))
   return frames
@@ -260,7 +262,7 @@ export class PptService {
   }
   let result: { revision: number; affected: string[] }
   try {
-   result = await applyProjectOps(this.dataDir, id, baseRevision, [{ type: 'set-layout', slideId: frame.slideId, layout: frame.layout, variant: frame.variant }], 'chat')
+   result = await this.repo.applyOps(this.dataDir, id, baseRevision, [{ type: 'set-layout', slideId: frame.slideId, layout: frame.layout, variant: frame.variant }], 'chat')
   } catch (error) {
    const message = error instanceof Error ? error.message : String(error)
    if (message.startsWith('REVISION_CONFLICT')) {

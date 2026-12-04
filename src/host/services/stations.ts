@@ -12,7 +12,7 @@ import { normalizeCardPlan, planToCards } from '../../shared/card-plan.js'
 import { renderCardDeck } from '../../shared/card-render.js'
 import { DesDesignError } from '../errors.js'
 import { addLibraryItem } from '../repository/library-repo.js'
-import { projectDirectory, readProject, replaceProjectPayload } from '../repository/project-repo.js'
+import { projectRepo, type ProjectRepo } from '../repository/project-repo.js'
 import { writeFileAtomic } from '../storage/atomic.js'
 import { readTextIfExists, writeDerived } from '../storage/derived.js'
 import { projectRootOf } from '../storage/paths.js'
@@ -110,12 +110,22 @@ export class StationService {
   private readonly trace?: TraceRecorder,
   /** 默认导出目录设置；空串表示各工程自己的 exports。 */
   private readonly exportDefaults: () => Promise<string> = async () => '',
+  /** 仓储可替换：测试注入替身，生产用默认本机实现。 */
+  private readonly repo: ProjectRepo = projectRepo,
  ) {}
 
+ private dirOf(id: string): string {
+  return this.repo.directory(this.dataDir, id)
+ }
+
+ /** 提交新载荷；所有工位写盘都从这一个出口升版本。 */
+ private commit(id: string, baseRevision: number, payload: StationPayload, actor: 'chat' | 'user' = 'user'): Promise<{ revision: number }> {
+  return this.repo.replacePayload(this.dataDir, id, baseRevision, payload, actor)
+ }
  private async load(id: string): Promise<Project> {
   let project: Project
   try {
-   project = (await readProject(this.dataDir, id, 'full')) as Project
+   project = (await this.repo.read(this.dataDir, id, 'full')) as Project
   } catch (error) {
    // 仓储抛 `PROJECT_NOT_FOUND:<id>` 字符串错误；翻成对外错误码，别把内部 id 漏进响应。
    const message = error instanceof Error ? error.message : String(error)
@@ -156,7 +166,7 @@ export class StationService {
   if (this.pageEngine === undefined) {
    return { ok: false, revision: project.meta.revision, degraded: ['page-engine-missing'], reason: '网页引擎未注入' }
   }
-  const root = projectDirectory(this.dataDir, id)
+  const root = this.dirOf(id)
   const outputDir = join(root, 'exports')
   const first = payload.web
   const firstPage = first.pages[0]
@@ -182,7 +192,7 @@ export class StationService {
      pages: first.pages.map((page, index) => (index === 0 ? { ...page, html, status: 'ready' as const } : page)),
     },
    }
-   const saved = await replaceProjectPayload(this.dataDir, id, project.meta.revision, next)
+   const saved = await this.commit(id, project.meta.revision, next)
    return {
     ok: result.ok,
     revision: saved.revision,
@@ -198,7 +208,7 @@ export class StationService {
  async pagePreview(id: string): Promise<unknown> {
   const project = await this.load(id)
   if (this.pageEngine === undefined) return { available: false, html: null, degraded: ['page-engine-missing'], reason: '网页引擎未注入' }
-  const preview = await this.pageEngine.preview({ projectId: id, outputDir: join(projectDirectory(this.dataDir, id), 'exports') })
+  const preview = await this.pageEngine.preview({ projectId: id, outputDir: join(this.dirOf(id), 'exports') })
   return { ...preview, degraded: this.degradedById.get(id) ?? preview.degraded ?? [] }
  }
 
@@ -208,13 +218,7 @@ export class StationService {
   * @param id - 工程 id。
   */
  async readPage(id: string): Promise<{ available: boolean; html: string | null; revision: number }> {
-  const project = await this.load(id)
-  try {
-   const html = await readFile(join(projectDirectory(this.dataDir, id), 'exports', 'page.html'), 'utf8')
-   return { available: true, html, revision: project.meta.revision }
-  } catch {
-   return { available: false, html: null, revision: project.meta.revision }
-  }
+  return this.artifactOf(id, 'page.html')
  }
 
  /**
@@ -231,7 +235,7 @@ export class StationService {
   if (html.trim() === '') throw new DesDesignError('BAD_REQUEST', '网页 HTML 不能为空')
   if (html.length > 2_000_000) throw new DesDesignError('BAD_REQUEST', '网页 HTML 超过 2MB')
   const { project, payload } = await this.loadOf(id, 'page')
-  const outputDir = join(projectDirectory(this.dataDir, id), 'exports')
+  const outputDir = join(this.dirOf(id), 'exports')
   const htmlPath = join(outputDir, 'page.html')
   const current = await readTextIfExists(htmlPath)
   // 模型重试同一份 HTML 时不要白涨 revision：内容相同直接回当前版本。
@@ -243,7 +247,7 @@ export class StationService {
    : { ...payload, web: { ...payload.web, pages: [{ ...first, html, status: 'ready' as const }, ...payload.web.pages.slice(1)] } }
   // 先把产物写到目标位置，再提交版本；提交失败由 writeDerived 把页面回滚到旧内容。
   const saved = await writeDerived(htmlPath, html, () =>
-   replaceProjectPayload(this.dataDir, id, project.meta.revision, next, 'chat'))
+   this.commit(id, project.meta.revision, next, 'chat'))
   return { ok: true, revision: saved.revision, files: ['page.html'] }
  }
 
@@ -272,11 +276,11 @@ export class StationService {
   // 先渲染再落盘：渲染是纯函数，产物与载荷必须同向提交。
   const html = renderCardDeck(plan)
   const next: StationPayload = { kind: 'card', cards: planToCards(plan, payload.cards.groupId) }
-  const dir = join(projectDirectory(this.dataDir, id), 'exports')
+  const dir = join(this.dirOf(id), 'exports')
   await mkdir(dir, { recursive: true })
   // 产物先落地，再升版本；提交失败时由 writeDerived 回滚 cards.html。
   const saved = await writeDerived(join(dir, 'cards.html'), html, () =>
-   replaceProjectPayload(this.dataDir, id, project.meta.revision, next, 'chat'))
+   this.commit(id, project.meta.revision, next, 'chat'))
   return { ok: true, revision: saved.revision, files: ['cards.html'], warnings }
  }
 
@@ -286,11 +290,19 @@ export class StationService {
   * @param id - 工程 id。
   */
  async cardsPreview(id: string): Promise<{ available: boolean; html: string | null; revision: number }> {
+  return this.artifactOf(id, 'cards.html')
+ }
+
+ /**
+  * 读工位导出产物；没写过就 vailable:false，不区分"没写"与"暂时读不了"。
+  */
+ private async artifactOf(id: string, file: string): Promise<{ available: boolean; html: string | null; revision: number }> {
   const project = await this.load(id)
   try {
-   const html = await readFile(join(projectDirectory(this.dataDir, id), 'exports', 'cards.html'), 'utf8')
+   const html = await readFile(join(this.dirOf(id), 'exports', file), 'utf8')
    return { available: true, html, revision: project.meta.revision }
   } catch {
+   // 产物不存在或暂不可读：界面按"未生成"展示，版本仍取工程当前值。
    return { available: false, html: null, revision: project.meta.revision }
   }
  }
@@ -323,11 +335,11 @@ export class StationService {
   if (!report.ok) throw new DesDesignError('BAD_REQUEST', `导出前检查未通过：${report.issues.filter(item => item.level === 'error').map(item => item.message).join('；')}`)
   const custom = await prepareExportDir(dest)
   const configured = custom ?? await prepareExportDir(await this.exportDefaults())
-  const dir = configured ?? join(projectDirectory(this.dataDir, id), 'exports')
+  const dir = configured ?? join(this.dirOf(id), 'exports')
   await mkdir(dir, { recursive: true })
   const payload = project.payload as StationPayload
   const files: ExportFileInfo[] = []
-  const root = projectDirectory(this.dataDir, id)
+  const root = this.dirOf(id)
   if (payload.kind === 'page') {
    for (const page of payload.web.pages) {
     files.push(await writeArtifact(dir, `page-${page.id}.html`, page.html === '' ? '<!doctype html><meta charset="utf-8"><p>空白页</p>' : page.html))

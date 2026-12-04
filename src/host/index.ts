@@ -122,6 +122,7 @@ export { createProject, readProject, applyProjectOps, undoProject, restoreProjec
 export { writeDerived, readTextIfExists } from './storage/derived.js'
 export { readJsonBody, readJsonBodyOr, MAX_BODY_BYTES } from './http.js'
 export { FRAME_ID_PATTERN } from '../shared/frame-id.js'
+export { STATIONS, isStationKind, stationOf, isPayloadKind } from '../shared/station-kind.js'
 export { listIndex, upsertIndex, countIndex } from './repository/index-repo.js'
 export { addLibraryItem, listLibrary, relinkLibraryItem } from './repository/library-repo.js'
 export { isSafeRelativePath, resolveInside, ensureInside, safeFileName, projectPath } from './storage/paths.js'

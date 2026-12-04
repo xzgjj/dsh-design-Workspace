@@ -152,3 +152,5 @@
 | `src/host` | integration | node | `tests/integration/stations-write-closure.test.mjs` | fast, tmpdir |
 | `src/host` | unit | node | `tests/unit/json-body-limit.test.mjs` | fast, isolated |
 | `src/host` | integration | node | `tests/integration/http-body-limit.test.mjs` | fast, tmpdir, needs-host |
+| `src/shared` | unit | node | `tests/unit/station-kind.test.mjs` | fast, isolated |
+| `src/host` | unit | node | `tests/unit/station-repo-injection.test.mjs` | fast, tmpdir, isolated |

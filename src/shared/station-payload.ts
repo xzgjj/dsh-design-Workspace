@@ -7,6 +7,7 @@
 
 import type { CardSet, StationPayload, TextDoc, WebProject } from './contract.js'
 import { isRecord } from './guards.js'
+import { isPayloadKind, type PayloadKind } from './station-kind.js'
 
 const ASPECTS = ['3:4', '4:5', '1:1', '21:9', '9:16'] as const
 const PAGE_HTML_LIMIT = 2 * 1024 * 1024
@@ -123,11 +124,9 @@ function checkText(raw: Record<string, unknown>): StationPayload {
  */
 export function validateStationPayload(kind: string, raw: unknown): StationResult {
  if (!isRecord(raw)) return issue('payload 必须是对象')
+ if (!isPayloadKind(raw.kind)) return issue('payload.kind 只支持 page/card/text')
  try {
-  const payload = raw.kind === 'page' ? checkPage(raw.web as Record<string, unknown>)
-   : raw.kind === 'card' ? checkCard(raw.cards as Record<string, unknown>)
-   : raw.kind === 'text' ? checkText(raw.text as Record<string, unknown>)
-   : (() => { throw new Error('payload.kind 只支持 page/card/text') })()
+  const payload = CHECKS[raw.kind](raw)
   if (payload.kind !== kind) return issue(`payload.kind (${payload.kind}) 与工程类型 (${kind}) 不一致`)
   return { ok: true, payload }
  } catch (error) {
@@ -135,9 +134,20 @@ export function validateStationPayload(kind: string, raw: unknown): StationResul
  }
 }
 
+/** 每种载荷一个校验器；新增工位只加一行，不再改 if 链。 */
+const CHECKS: Record<PayloadKind, (raw: Record<string, unknown>) => StationPayload> = {
+ page: raw => checkPage(raw.web as Record<string, unknown>),
+ card: raw => checkCard(raw.cards as Record<string, unknown>),
+ text: raw => checkText(raw.text as Record<string, unknown>),
+}
+
 /** 新工程的空载荷；文字工位默认不建工程，只有显式保存才调用。 */
-export function emptyPayload(kind: 'page' | 'card' | 'text', title: string): StationPayload {
- if (kind === 'page') {
+export function emptyPayload(kind: PayloadKind, title: string): StationPayload {
+ return BUILDERS[kind](title)
+}
+
+const BUILDERS: Record<PayloadKind, (title: string) => StationPayload> = {
+ page: title => {
   const web: WebProject = {
    kind: 'landing',
    brief: { title },
@@ -147,7 +157,7 @@ export function emptyPayload(kind: 'page' | 'card' | 'text', title: string): Sta
    assets: [],
   }
   return { kind: 'page', web }
- }
- if (kind === 'card') return { kind: 'card', cards: { aspect: '3:4', groupId: 'g1', cards: [{ id: 'c1', title, body: '', status: 'draft' }] } }
- return { kind: 'text', text: { source: '', rewritten: '', segments: [] } }
+ },
+ card: title => ({ kind: 'card', cards: { aspect: '3:4', groupId: 'g1', cards: [{ id: 'c1', title, body: '', status: 'draft' }] } }),
+ text: () => ({ kind: 'text', text: { source: '', rewritten: '', segments: [] } }),
 }

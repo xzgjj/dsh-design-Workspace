@@ -328,3 +328,26 @@ export async function recoverProject(dataDir: string, id: string): Promise<numbe
 }
 
 
+
+/**
+ * 工程仓储接口：服务只依赖这五个动作。
+ *
+ * 默认实现直接落本机磁盘；测试可注入替身，不必真的建目录。
+ * 方法签名与下面的自由函数一致，迁移时不用改调用形状。
+ */
+export interface ProjectRepo {
+  create: typeof createProject
+  read: typeof readProject
+  directory: typeof projectDirectory
+  replacePayload: typeof replaceProjectPayload
+  applyOps: typeof applyProjectOps
+}
+
+/** 默认仓储：本机 `dataDir` 下的 `projects/`。 */
+export const projectRepo: ProjectRepo = {
+  create: createProject,
+  read: readProject,
+  directory: projectDirectory,
+  replacePayload: replaceProjectPayload,
+  applyOps: applyProjectOps,
+}
