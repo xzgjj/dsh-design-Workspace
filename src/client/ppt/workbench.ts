@@ -185,8 +185,7 @@ function railOf(m: Model): unknown {
     el('p', { className: 'dsd-wb-rail-hint' }, '对话改稿：预览后确认，或直接应用后可撤销。'))
 }
 
-/** 外壳入参：标题、引擎状态、页签、返回/撤销/导出与冲突横幅。 */
-function shellPropsOf(deps: PptDeps, m: Model, panels: PanelMap, toggleMode: () => void): WbShellContext {
+/** 外壳入参：标题、引擎状态、页签、返回/撤销/导出与冲突横幅。 */function shellPropsOf(deps: PptDeps, m: Model, panels: PanelMap, toggleMode: () => void): WbShellContext {
   const importer = m.importer
   return {
     React: m.R, title: m.state.project?.meta.title ?? '演示文稿', revision: m.revision,
@@ -209,6 +208,11 @@ function workbenchView(deps: PptDeps, client: PptDeps['client'], ExportDialog: u
   const projectId = deps.store.get().selectedProject ?? ''
   const m = useWorkbenchModel(deps, client, projectId, ExportDialog)
   const el = m.R.createElement
+  // 所有 hook 必须在任何 return 之前跑完：工程从"空"变成"有"时会多渲染一帧，
+  // 一旦 hook 数量变化，React 抛 "Rendered more hooks than during the previous render."，
+  // 整块区域直接变白（曾把 useWbDirectApply 放在早退之后，就是这个症状）。
+  const apply = makeApply({ client, state: m.state, conflict: m.conflict, projectId, selectedId: m.selectedId })
+  useWbDirectApply(m.R, m.pick, m.applyMode, apply)
   if (m.state.project === null) {
     // 空白页是最差的失败态：加载中、失败、未选工程都给出可读原因与动作。
     const failed = m.state.notice !== '' && !m.state.loading
@@ -223,7 +227,6 @@ function workbenchView(deps: PptDeps, client: PptDeps['client'], ExportDialog: u
       ),
     )
   }
-  const apply = makeApply({ client, state: m.state, conflict: m.conflict, projectId, selectedId: m.selectedId })
   const derived = assembleDerived(m.state.project.deck, m.data.dataId, m.data.draft, m.data.scenarios)
   const panels: PanelMap = {
     content: contentOf(m, apply, derived),
@@ -232,7 +235,6 @@ function workbenchView(deps: PptDeps, client: PptDeps['client'], ExportDialog: u
     rehearse: rehearseOf(m, apply),
     data: dataOf(m, apply, derived),
   }
-  useWbDirectApply(m.R, m.pick, m.applyMode, apply)
   const toggleMode = (): void => {
     const next: WbApplyMode = m.applyMode === 'direct' ? 'preview' : 'direct'
     m.setApplyMode(next)
