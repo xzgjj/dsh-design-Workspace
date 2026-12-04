@@ -5,16 +5,17 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 
 import { applyProjectOps, createEngine, createProject, LiveDeckService } from '../../lib/host/index.js'
+import { edgePath, engineRoot } from './host-env.mjs'
 
-const ENGINE_ROOT = 'C:/Users/72440/.dsh/profiles/desktop/node_modules/dsh-ppt'
-const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
+const ENGINE_ROOT = engineRoot()
+const EDGE = edgePath()
+const noBrowser = (EDGE === null || ENGINE_ROOT === null) && '本机没有 Edge 或 dsh-ppt 引擎'
 
 const DECK = {
   version: 1, schemaVersion: 1, deckId: 'e2e', revision: 1, title: '端到端校验', theme: 'swiss', language: 'zh', motion: 'fade', assets: [], history: [],
@@ -40,7 +41,7 @@ async function withDeck(run) {
   }
 }
 
-test('计划→引擎→帧→改字→新帧：一条链路跑通，桥内联且带稿 id', { skip: !existsSync(ENGINE_ROOT) && '本机没有 dsh-ppt 引擎' }, async () => {
+test('计划→引擎→帧→改字→新帧：一条链路跑通，桥内联且带稿 id', { skip: ENGINE_ROOT === null && '本机没有 dsh-ppt 引擎' }, async () => {
   await withDeck(async ({ live, id }) => {
     const first = await live.frameHtml(id)
     assert.match(first, /data-dsd-ppt-bridge/)
@@ -50,7 +51,7 @@ test('计划→引擎→帧→改字→新帧：一条链路跑通，桥内联�
   })
 })
 
-test('改字后按 revision 重新出帧，画面里能看到新标题', { skip: !existsSync(ENGINE_ROOT) && '本机没有 dsh-ppt 引擎' }, async () => {
+test('改字后按 revision 重新出帧，画面里能看到新标题', { skip: ENGINE_ROOT === null && '本机没有 dsh-ppt 引擎' }, async () => {
   await withDeck(async ({ dir, live, id }) => {
     const before = await live.frameHtml(id)
     assert.ok(before.includes('封面标题文字'))
@@ -75,7 +76,7 @@ async function cdpJson(port, path, method = 'GET') {
   throw new Error('CDP 端口未就绪')
 }
 
-test('真实浏览器：哈希定位到第 2 页，双击标题回报 pick', { skip: (!existsSync(EDGE) || !existsSync(ENGINE_ROOT)) && '本机没有 Edge 或引擎' }, async () => {
+test('真实浏览器：哈希定位到第 2 页，双击标题回报 pick', { skip: noBrowser }, async () => {
   await withDeck(async ({ dir, live, id }) => {
     const html = await live.frameHtml(id)
     const file = join(dir, 'deck.html')

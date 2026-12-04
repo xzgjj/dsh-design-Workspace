@@ -5,7 +5,6 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,9 +12,10 @@ import { join } from 'node:path'
 import { createEngine, createProject, LiveDeckService, readProject, reviewDeck, applyProjectOps } from '../../lib/host/index.js'
 import { PptService } from '../../lib/host/index.js'
 import { artifactLine, missingFormats } from '../../lib/host/index.js'
+import { engineRoot } from './host-env.mjs'
 
-const ENGINE_ROOT = 'C:/Users/72440/.dsh/profiles/desktop/node_modules/dsh-ppt'
-const noEngine = !existsSync(ENGINE_ROOT) && '本机没有 dsh-ppt 引擎'
+const ENGINE_ROOT = engineRoot()
+const noEngine = ENGINE_ROOT === null && '本机没有 dsh-ppt 引擎'
 
 /** 三页稿：封面 + 要点 + KPI，覆盖常见槽位。 */
 const DECK = {

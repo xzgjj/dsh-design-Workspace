@@ -1,0 +1,13 @@
+{
+  "id": "2026-12-04-p31-e2e-portable-tests",
+  "kinds": ["test-change"],
+  "author": "agent",
+  "approvedBy": "user",
+  "approvedAt": "2026-12-04",
+  "expires": "2027-12-04",
+  "paths": [
+    "tests/e2e/ppt-flow.test.mjs",
+    "tests/e2e/ppt-workbench.test.mjs"
+  ],
+  "reason": "P31-E 仓库治理：两条端到端脚本把本机引擎与 Edge 的绝对路径写死在文件头，换机器或换 profile 直接红。改为统一走 tests/e2e/host-env.mjs 探测（DSD_E2E_ENGINE_ROOT / DSD_E2E_EDGE / DSD_PROFILE_DIR 优先，其次按用户目录与常见安装位置），探测不到仍跳过并记录原因。用例正文、断言与覆盖范围未改；本机实跑 4 例通过。"
+}
