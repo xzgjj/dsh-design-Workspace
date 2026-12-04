@@ -104,10 +104,12 @@ async function writeResponse(res: ServerResponse, response: Response, req: Incom
     res.setHeader('cache-control', 'no-store')
     res.flushHeaders?.()
     const reader = (response.body as ReadableStream<Uint8Array>).getReader()
+    // 断线只能看响应侧：`req` 的 'close' 在请求体读完后就会触发，用它当断线信号
+    // 会把正常的 POST 流当成"客户端已走"（见 `createNodeHandler` 的注释）。
     const onClose = (): void => {
-      void reader.cancel().catch(() => undefined)
+      if (!res.writableEnded) void reader.cancel().catch(() => undefined)
     }
-    req.once('close', onClose)
+    res.once('close', onClose)
     try {
       while (true) {
         const chunk = await reader.read()
@@ -119,7 +121,7 @@ async function writeResponse(res: ServerResponse, response: Response, req: Incom
       // 客户端已断开（EPIPE/ERR_STREAM_DESTROYED）：结束本地响应即可，SSE 无信封可回。
       res.end()
     } finally {
-      req.off('close', onClose)
+      res.off('close', onClose)
     }
     return
   }
@@ -130,7 +132,17 @@ async function writeResponse(res: ServerResponse, response: Response, req: Incom
 function createNodeHandler(options: RegisterOptions) {
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const abort = new AbortController()
-    req.once('close', () => abort.abort())
+    // 断线信号必须是"客户端真的走了"，不能拿 `req` 的 'close' 顶替：
+    // Node ≥ 16 的 IncomingMessage 在请求体读完时就发 'close'，那样每个 POST
+    // 一进 handler 就是 aborted，SSE 会在第一帧之前被自己掐掉（P35 回归现场：
+    // 200 + text/event-stream + 0 字节）。请求侧只看 'aborted'（传到一半断开），
+    // 响应侧看 'close' 且尚未写完。
+    const onAborted = (): void => abort.abort()
+    const onResponseClose = (): void => {
+      if (!res.writableEnded) abort.abort()
+    }
+    req.once('aborted', onAborted)
+    res.once('close', onResponseClose)
     try {
       const body = await readBody(req, BODY_LIMIT_BYTES)
       if (body.kind === 'too-large') {
@@ -151,6 +163,9 @@ function createNodeHandler(options: RegisterOptions) {
         return
       }
       await writeResponse(res, jsonError(error), req)
+    } finally {
+      req.off('aborted', onAborted)
+      res.off('close', onResponseClose)
     }
   }
 }

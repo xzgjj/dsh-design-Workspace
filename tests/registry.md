@@ -164,3 +164,4 @@
 | `src/client` | unit | node | `tests/unit/bridge-sections.test.mjs` | fast, isolated |
 | `src/host` | unit | node | `tests/unit/error-codes-assert.test.mjs` | fast, tmpdir, isolated |
 | `src/client/conversation` | unit | node | `tests/unit/question-flow.test.mjs` | fast, isolated |
+| `src/host` | integration | node | `tests/integration/transport-sse.test.mjs` | fast, tmpdir, needs-host |
