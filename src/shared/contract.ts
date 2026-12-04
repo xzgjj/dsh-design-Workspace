@@ -192,6 +192,8 @@ export interface Project {
   assets: string[]
   warnings: string[]
   payload?: StationPayload
+  /** 工程目录绝对路径；仅详情接口返回，供工位把对话绑定到项目工作区。 */
+  workspace?: string
 }
 
 /** 网页工位载荷：结构、风格、页面 HTML 与素材。 */

@@ -24,6 +24,8 @@ export interface StationBarProps {
   workspaceOpen: boolean
   canWorkspace: boolean
   canChat: boolean
+  /** 网页工位对话优先，不放“作品库”返回入口。 */
+  canBack: boolean
   /** 文字工位才出现的"存为作品"。 */
   canSaveAsWork: boolean
   onBack: () => void
@@ -39,7 +41,7 @@ export function renderStationBar(props: StationBarProps): unknown {
   const h = props.React.createElement
   const title = props.title === '' ? stationTitle(props.kind) : props.title
   return h('div', { className: 'dsd-ppt-bar' },
-    h('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', onClick: props.onBack }, '作品库'),
+    props.canBack ? h('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', onClick: props.onBack }, '作品库') : null,
     h('strong', { className: 'dsd-station-title', title }, title),
     h('span', { className: 'dsd-ppt-rev' }, `R${String(props.revision)}`),
     props.notice === '' ? null : h('span', { className: 'dsd-ppt-notice', role: 'status' }, props.notice),

@@ -32,6 +32,10 @@ export interface WorkspacePanelDeps {
   onDeleted: (view: SessionHistory, removedId: string) => void
   /** 工位专属工作区；顶部「新建」默认落到这里。分组行内的＋仍可显式改选。 */
   defaultWorkspace?: string
+  /** 工作区目录 → 展示名；网页工程用它把 `des-xxxx` 换成作品标题。 */
+  labelOf?: (path: string) => string | undefined
+  /** 只保留该工位相关的工作区；网页工位用它排除其它技能的通用对话。 */
+  filterWorkspace?: (path: string) => boolean
   /** 嵌在工位停靠列里：用满高样式，不再套浮层边框与阴影（P26）。 */
   embedded?: boolean
 }
@@ -188,7 +192,13 @@ export function renderWorkspace(deps: WorkspacePanelDeps): unknown {
   }
 
   const rows = snapshot === null ? [] : collapseDrafts(snapshot.sessions, deps.activeId)
-  const groups = groupSessions(rows, snapshot?.workspaces ?? [])
+   .filter(item => deps.filterWorkspace?.(item.workspace) ?? true)
+  const visibleWorkspaces = (snapshot?.workspaces ?? [])
+   .filter(path => deps.filterWorkspace?.(path) ?? true)
+  const groups = groupSessions(rows, visibleWorkspaces).map(group => {
+   const label = deps.labelOf?.(group.workspace)
+   return label === undefined || label === '' ? group : { ...group, name: label }
+  })
   const current = snapshot?.workspace ?? ''
 
   return React.createElement(

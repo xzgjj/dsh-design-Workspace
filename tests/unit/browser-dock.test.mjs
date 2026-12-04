@@ -14,6 +14,7 @@ import {
   defaultWidth,
   isBlank,
   pageNameOf,
+  pageRequestOf,
   pageUrlOf,
   parseZoom,
   resolveAddress,
@@ -93,5 +94,11 @@ test('地址栏文案：工程页显示标题与文件名，内联示例单独�
 
 test('工程页地址编码：id 与文件名都转义，避免拼出第二个路径段', () => {
   assert.equal(pageUrlOf('des-1', 'page.html'), '/des-design/api/projects/des-1/page/page.html')
+  assert.deepEqual(pageRequestOf('des-1', '标题'), {
+    projectId: 'des-1',
+    page: 'page.html',
+    title: '标题',
+    url: '/des-design/api/projects/des-1/page/page.html',
+  })
   assert.equal(pageUrlOf('a/b', 'about page.html'), '/des-design/api/projects/a%2Fb/page/about%20page.html')
 })

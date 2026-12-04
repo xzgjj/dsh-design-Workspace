@@ -15,8 +15,8 @@ const PREFIX = '/des-design/api/rea'
 export interface ChatClient {
   /** 读指定会话或宿主当前会话；没有会话时宿主会新建一个并返回它。 */
   loadHistory(conversationId?: string): Promise<DialogueView>
-  /** 新建一条空会话，供互相隔离的工位使用。 */
-  createConversation(): Promise<DialogueView>
+  /** 新建一条空会话，供互相隔离的工位使用；给了 workspace 就绑定到该绝对目录。 */
+  createConversation(workspace?: string): Promise<DialogueView>
   /** 发一回合，帧逐条回调；返回时的 Promise 只表示连接结束，不代表成功。 */
   stream(message: string, conversationId: string, onFrame: (frame: StreamFrame) => void, signal: AbortSignal): Promise<void>
   /** 请求宿主停止当前回合；失败不抛，交给界面显示离线态。 */
@@ -40,11 +40,11 @@ export function createChatClient(deps: { fetchImpl: FetchLike }): ChatClient {
     return normalizeDialogue(payload.data)
   }
 
-  const createConversation = async (): Promise<DialogueView> => {
+  const createConversation = async (workspace?: string): Promise<DialogueView> => {
     const response = await deps.fetchImpl(`${PREFIX}/chat/history`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: '{}',
+      body: JSON.stringify(workspace === undefined || workspace === '' ? {} : { workspace }),
     })
     if (!response.ok) throw new Error(`history ${response.status}`)
     const payload = (await response.json()) as { ok?: boolean; data?: unknown } | null

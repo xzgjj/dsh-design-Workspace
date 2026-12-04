@@ -13,7 +13,7 @@ import { DesDesignError } from '../errors.js'
 import { listIndex } from '../repository/index-repo.js'
 import {
   applyProjectOps, createProject, deleteProject, duplicateProject, listHistory,
-  patchProject, readProject, replaceProjectPayload, restoreProject, undoProject,
+  patchProject, projectDirectory, readProject, replaceProjectPayload, restoreProject, undoProject,
 } from '../repository/project-repo.js'
 
 const KINDS: readonly ProjectKind[] = ['ppt', 'page', 'card', 'text']
@@ -124,7 +124,8 @@ export class ProjectService {
   async get(id: string, view?: string): Promise<unknown> {
     if (view !== undefined && view !== 'meta' && view !== 'full') throw new DesDesignError('BAD_REQUEST', 'view 只允许 meta/full')
     try {
-      return await readProject(this.dataDir, id, view === 'meta' ? 'meta' : 'full')
+      const project = await readProject(this.dataDir, id, view === 'meta' ? 'meta' : 'full')
+      return { ...project, workspace: projectDirectory(this.dataDir, id) }
     } catch (error) {
       fail(error)
     }

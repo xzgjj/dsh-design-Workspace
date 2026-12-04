@@ -40,6 +40,15 @@ test('工作区面板固定在工位右上，窄屏仍显示', async () => {
   assert.match(side, /display: flex/)
 })
 
+test('网页工位（P28）左栏只有对话，正文让位给右侧浏览器', async () => {
+  const source = await sourceOf()
+  const main = ruleOf(source, '.dsd-station[data-kind="page"][data-chat="true"] .dsd-station-main')
+  assert.match(main, /display: none/)
+  const chat = ruleOf(source, '.dsd-station[data-kind="page"][data-chat="true"] .dsd-station-chat')
+  assert.match(chat, /min-height: 0/)
+  assert.match(chat, /border-top: 0/)
+})
+
 test('PPT 工位把对话排到最后一行，消息流可伸展', async () => {
   const source = await sourceOf()
   const grid = ruleOf(source, '.dsd-ppt[data-chat="true"]')

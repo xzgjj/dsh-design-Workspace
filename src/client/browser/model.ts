@@ -49,6 +49,11 @@ export function pageUrlOf(projectId: string, page: string): string {
   return `/des-design/api/projects/${encodeURIComponent(projectId)}/page/${encodeURIComponent(page)}`
 }
 
+/** 打开某个工程当前页的请求对象；标题只用于页签，不参与路由。 */
+export function pageRequestOf(projectId: string, title = '网页预览', page = 'page.html'): BrowserRequest {
+  return { projectId, page, title, url: pageUrlOf(projectId, page) }
+}
+
 /** 生成结果给的是绝对文件路径；路由只认文件名，这里取最后一段并兜底 page.html。 */
 export function pageNameOf(primary: string | null): string {
   if (primary === null) return 'page.html'

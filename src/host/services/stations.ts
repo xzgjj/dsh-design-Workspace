@@ -176,6 +176,51 @@ export class StationService {
   const preview = await this.pageEngine.preview({ projectId: id, outputDir: join(projectDirectory(this.dataDir, id), 'exports') })
   return { ...preview, degraded: this.degradedById.get(id) ?? preview.degraded ?? [] }
  }
+ /**
+  * 读当前网页 HTML 与版本；智能体改页前必须先读，避免凭记忆覆盖。
+  *
+  * @param id - 工程 id。
+  */
+ async readPage(id: string): Promise<{ available: boolean; html: string | null; revision: number }> {
+  const project = await this.load(id)
+  try {
+   const html = await readFile(join(projectDirectory(this.dataDir, id), 'exports', 'page.html'), 'utf8')
+   return { available: true, html, revision: project.meta.revision }
+  } catch {
+   return { available: false, html: null, revision: project.meta.revision }
+  }
+ }
+
+ /**
+  * 用整份 HTML 替换当前网页并升版本；给智能体 `web_page_update` 使用。
+  *
+  * 写入前只做体积与空内容校验，不试图清洗 HTML：网页是用户资产，
+  * 结构性错误交给 `check` 报，而不是在写入口偷偷改写。
+  *
+  * @param id - 工程 id。
+  * @param html - 完整网页 HTML。
+  * @throws DesDesignError BAD_REQUEST 空内容或超过 2MB。
+  */
+ async writePage(id: string, html: string): Promise<{ ok: true; revision: number; files: string[] }> {
+  if (html.trim() === '') throw new DesDesignError('BAD_REQUEST', '网页 HTML 不能为空')
+  if (html.length > 2_000_000) throw new DesDesignError('BAD_REQUEST', '网页 HTML 超过 2MB')
+  const project = await this.load(id)
+  const payload = project.payload as StationPayload
+  if (payload.kind !== 'page') throw new DesDesignError('OP_UNSUPPORTED', '只有网页工位支持写页面')
+  const outputDir = join(projectDirectory(this.dataDir, id), 'exports')
+  const htmlPath = join(outputDir, 'page.html')
+  const current = await readFile(htmlPath, 'utf8').catch(() => null)
+  // 模型重试同一份 HTML 时不要白涨 revision：内容相同直接回当前版本。
+  if (current === html) return { ok: true, revision: project.meta.revision, files: ['page.html'] }
+  await mkdir(outputDir, { recursive: true })
+  await writeFile(htmlPath, html, 'utf8')
+  const first = payload.web.pages[0]
+  const next: StationPayload = first === undefined
+   ? payload
+   : { ...payload, web: { ...payload.web, pages: [{ ...first, html, status: 'ready' as const }, ...payload.web.pages.slice(1)] } }
+  const saved = await replaceProjectPayload(this.dataDir, id, project.meta.revision, next, 'chat')
+  return { ok: true, revision: saved.revision, files: ['page.html'] }
+ }
 
  /** 只读检查；不写盘。 */
  async check(id: string): Promise<CheckReport> {

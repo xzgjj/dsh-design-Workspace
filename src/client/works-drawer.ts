@@ -6,10 +6,9 @@
  */
 
 import { screenState } from './states.js'
+import { openWork } from './open-work.js'
 import type { PanelStore } from './store.js'
 import type { ReactApi, Translate } from './types.js'
-
-const KIND_PAGE: Record<string, string> = { ppt: 'ppt', page: 'page', card: 'card', text: 'text' }
 
 export interface WorksDrawerDeps {
   React: ReactApi
@@ -49,9 +48,7 @@ export function createWorksDrawer(deps: WorksDrawerDeps) {
                   type: 'button',
                   className: 'dsd-drawer-item',
                   onClick: () => {
-                    store.setSelectedProject(work.id)
-                    const page = KIND_PAGE[work.kind] ?? 'ppt'
-                    store.setPage(page as never)
+                    openWork(store, work)
                     store.setWorksOpen(false)
                   },
                 },

@@ -39,7 +39,7 @@ const ROWS: readonly PageRow[] = [
   ['home', 'nav.home', 'home', []],
   ['works', 'nav.works', 'works', WORK_TABS],
   ['ppt', 'nav.ppt', 'deck', STAGE_TABS],
-  ['page', 'nav.page', 'page', SIMPLE_STAGE_TABS],
+  ['page', 'nav.page', 'page', []],
   ['card', 'nav.card', 'card', SIMPLE_STAGE_TABS],
   ['text', 'nav.text', 'text', TEXT_TABS],
   ['canvas', 'nav.canvas', 'page', SIMPLE_STAGE_TABS],
@@ -62,6 +62,12 @@ export function findPage(id: PageId): PageDef {
 /** 取页面默认子标签；没有标签时返回 null。 */
 export function defaultTab(id: PageId): string | null {
   return findPage(id).tabs[0]?.id ?? null
+}
+
+/** 没有选中作品时是否落到开始对话页；网页工位不受旧 templates 偏好影响。 */
+export function showsStationStart(pageId: PageId, selectedProject: string | null, tab: string | undefined): boolean {
+  if (selectedProject !== null) return false
+  return pageId === 'page' || tab === undefined || tab === 'start'
 }
 
 /** 导航形态：`expanded` 是完整侧栏，`rail` 是只留图标的窄轨。 */

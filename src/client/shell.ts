@@ -86,6 +86,8 @@ function renderNav(deps: PanelDeps): unknown {
 
 function renderTabs(deps: PanelDeps, page: PageDef): unknown {
  const snapshot = deps.store.get()
+ // 打开作品后画的是"这份作品的工作台"：开始/模板属于新建，收起，避免两套入口并存。
+ if (page.group === 'station' && snapshot.selectedProject !== null) return null
  // 对话页的子页签由 vendor 工作台自己渲染，这层只画工位页的标签。
  const tabs = page.tabs
  if (tabs.length === 0) return null

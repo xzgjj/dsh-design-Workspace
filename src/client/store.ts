@@ -7,6 +7,7 @@
 
 import type { ProjectSummary, StatusView } from '../shared/contract.js'
 import { defaultTab, PAGE_IDS, type PageId } from './nav.js'
+import { selectionAfterPage } from './open-work.js'
 import type { FetchLike, ProjectsPayload, StatusPayload } from './types.js'
 
 export interface PanelSnapshot {
@@ -136,7 +137,8 @@ export function createPanelStore(deps: { fetchImpl: FetchLike }): PanelStore {
   setOnline,
   setQuery: value => emit({ query: value }),
   setDraft: value => emit({ draft: value }),
-  setPage: page => emit({ page }),
+  // 切页时守住"一页只装同类作品"：手动切到别类工位就清掉选择，避免错装。
+  setPage: page => emit({ page, selectedProject: selectionAfterPage(page, snapshot.selectedProject, snapshot.works) }),
   setTab: (page, tab) => emit({ tab: { ...snapshot.tab, [page]: tab } }),
   setSettings: open => emit({ settingsOpen: open }),
   setSettingsTab: settingsTab => emit({ settingsTab }),

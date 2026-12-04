@@ -6,7 +6,7 @@
  * 打开走作品库抽屉（复用 `/projects` 列表），不另写页面。
  */
 
-import { findPage, type PageId } from './nav.js'
+import { findPage, showsStationStart, type PageId } from './nav.js'
 import { emptyPayload } from '../shared/station-payload.js'
 import { createPptWorkbench } from './ppt/workbench.js'
 import { createCanvasWorkbench } from './canvas/view.js'
@@ -266,7 +266,11 @@ function useStartState(deps: StageDeps, kind: WorkKind): StartState {
  // 组件实例只建一次：每帧新建组件类型会让输入框重挂、丢焦点。
  const inlineRef = React.useRef<unknown>(null)
  const Inline = ensureInlineComponent(deps, inlineRef)
- const workspace = useStationWorkspace({ ...deps, embedded: true })
+ const workspace = useStationWorkspace({
+  ...deps,
+  embedded: true,
+  ...(kind === 'page' ? { onProject: (id: string | null) => deps.store.setSelectedProject(id) } : {}),
+ })
  const inlineApiRef = React.useRef<InlineApi | null>(null)
  const pendingRef = React.useRef<string>('')
  const browser = useStationBrowser({
@@ -281,6 +285,8 @@ function useStartState(deps: StageDeps, kind: WorkKind): StartState {
   pendingRef,
   // 开始页的对话常驻，不存在“先打开对话”这一步。
   openChat: () => {},
+  // 首页网页保留工作区入口；默认收起，用户点右缘再展开。
+  showWorkspace: true,
  }, workspace.panel)
  const onReady = (api: InlineApi): void => {
   inlineApiRef.current = api
@@ -418,7 +424,8 @@ function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, state: S
 
 /** 开始页：标题 → 工位内对话 → 新建/打开 → 示例与最近。 */
 function renderStart(deps: StageDeps, page: PageId): unknown {
- const view = deps.store.get().tab[page] ?? 'start'
+ // 网页是对话优先：不保留“开始/模板”页签，旧偏好也一律回到对话开始页。
+ const view = page === 'page' ? 'start' : (deps.store.get().tab[page] ?? 'start')
  const kind: WorkKind = page === 'page' || page === 'card' || page === 'text' ? page : 'ppt'
  const state = useStartState(deps, kind)
  if (view === 'templates') return renderTemplates(deps, kind, state.catalog, state.busy, state.error, state.onApplyTheme)
@@ -439,7 +446,8 @@ function workbenchOf(pageId: PageId, hasProject: boolean): WorkbenchKey | null {
 /** 非编辑态：开始页或"该页签尚未有编辑器"的说明页。 */
 function renderStationFallback(deps: StageDeps, page: ReturnType<typeof findPage>, snapshot: ReturnType<PanelStore['get']>): unknown {
  const tab = snapshot.tab[page.id]
- if (snapshot.selectedProject === null && (tab === undefined || tab === 'start')) return renderStart(deps, page.id)
+ // 网页工位没有页签：旧偏好可能还停在 templates，不能让空选择落进“尚未有编辑器”占位页。
+ if (showsStationStart(page.id, snapshot.selectedProject, tab)) return renderStart(deps, page.id)
  const tabDef = page.tabs.find(item => item.id === tab) ?? page.tabs[0]
  const head = el(
   deps,

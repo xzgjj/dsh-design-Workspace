@@ -82,3 +82,48 @@ test('批注开关关闭时不显示十字光标，由会话层控制绑定', as
   assert.match(testFile, /idsKey, deps\.enabled/)
 })
 
+
+/** 深度遍历 React 元素树，收集 className。 */
+function classesOf(node, found = []) {
+ if (node === null || node === undefined || typeof node !== 'object') return found
+ if (Array.isArray(node)) { node.forEach(item => classesOf(item, found)); return found }
+ if (node.props?.className) found.push(String(node.props.className))
+ classesOf(node.children ?? node.props?.children, found)
+ return found
+}
+
+test('P28 网页工程态：工作区与浏览器入口都在，默认不展开工作区，浏览器可收起', async () => {
+ const { renderDock, renderDockRail } = await import('../../lib/station-dock.js')
+ const h = (tag, props, ...children) => ({ tag, props, children })
+ const dock = renderDock({
+  h, t: key => key, active: 'browser', open: true,
+  allowBrowser: true, allowWorkspace: true, allowClose: true,
+  width: 360, panes: [{ tab: 'workspace', content: null }, { tab: 'browser', content: null }],
+  onClose: () => {}, onResizeStart: () => {}, onNudge: () => {},
+ })
+ const names = classesOf(dock)
+ assert.ok(names.includes('dsd-dock-close'), '浏览器列必须能收起')
+ assert.ok(names.includes('dsd-dock-pane'), '工作区 pane 仍在挂载，默认隐藏')
+ const rail = renderDockRail({ h, t: key => key, active: 'browser', allowBrowser: true, allowWorkspace: true, onOpen: () => {} })
+ const labels = JSON.stringify(rail)
+ assert.ok(labels.includes('dock.workspace'), '工程态右缘保留工作区入口')
+ assert.ok(labels.includes('dock.browser'), '右缘保留浏览器')
+})
+
+test('P28 网页首页：工作区入口与浏览器入口都在，浏览器也能收起', async () => {
+ const { renderDock, renderDockRail } = await import('../../lib/station-dock.js')
+ const h = (tag, props, ...children) => ({ tag, props, children })
+ const dock = renderDock({
+  h, t: key => key, active: 'workspace', open: true,
+  allowBrowser: true, allowWorkspace: true, allowClose: true,
+  width: 238, panes: [{ tab: 'workspace', content: null }, { tab: 'browser', content: null }],
+  onClose: () => {}, onResizeStart: () => {}, onNudge: () => {},
+ })
+ const names = classesOf(dock)
+ assert.ok(names.includes('dsd-dock-close'))
+ assert.ok(names.includes('dsd-dock-pane'))
+ const rail = renderDockRail({ h, t: key => key, active: 'workspace', allowBrowser: true, allowWorkspace: true, onOpen: () => {} })
+ const labels = JSON.stringify(rail)
+ assert.ok(labels.includes('dock.workspace'), '网页首页恢复右侧工作区入口')
+ assert.ok(labels.includes('dock.browser'), '网页首页同时有浏览器入口')
+})

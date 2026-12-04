@@ -30,6 +30,8 @@ export interface StationBrowserDeps {
  pendingRef: { current: string }
  /** 打开工位内联对话（发送批注前若关着）。 */
  openChat: () => void
+ /** 是否允许工作区列；网页首页为 true，已有工程的网页工位为 false。 */
+ showWorkspace?: boolean
 }
 
 /** 停靠层交给工作台的渲染结果与动作。 */
@@ -40,7 +42,7 @@ export interface StationBrowser {
  rail: unknown
  /** 当前标签的渲染宽度（工作区未测时按 238px 兜底），供外层网格写 CSS 变量。 */
  width: number
- openPage: (request: BrowserRequest) => void
+ openPage: (request: BrowserRequest, options?: { autoOpen?: boolean }) => void
  toggleDock: (tab: DockTab) => void
 }
 
@@ -72,6 +74,7 @@ function writeZoomOf(kind: string, value: number): void {
 export function useStationBrowser(deps: StationBrowserDeps, workspacePanel: unknown): StationBrowser {
  const React = deps.React
  const allowBrowser = deps.kind === 'page'
+ const allowWorkspace = deps.showWorkspace === true && deps.sessions !== undefined
  const idRef = React.useRef<number>(1)
  const nextId = (): string => `tab-${String(idRef.current++)}`
  const initialTab = React.useRef<BrowserTab | null>(null)
@@ -118,10 +121,12 @@ export function useStationBrowser(deps: StationBrowserDeps, workspacePanel: unkn
   })
  }
 
- const openPage = (request: BrowserRequest): void => {
+ const openPage = (request: BrowserRequest, options?: { autoOpen?: boolean }): void => {
   const id = nextId()
   setTabState(previous => openTab(previous.tabs, request, id))
   setRefreshToken(value => value + 1)
+  // 只有首次打开工程才强制展开；用户手动收起后，模型改页只刷新页签，不再把列弹回来。
+  if (options?.autoOpen === false) return
   const total = widthOf(bodyRef.current)
   setDock(previous => ({
    ...openDock(previous, 'browser'),
@@ -197,13 +202,16 @@ export function useStationBrowser(deps: StationBrowserDeps, workspacePanel: unkn
    active: dock.tab,
    open: dock.open,
    allowBrowser,
-   allowWorkspace: deps.sessions !== undefined,
+   allowWorkspace,
    width: displayWidthOf(dock),
-   panes: [
-    { tab: 'workspace', content: workspacePanel },
-    { tab: 'browser', content: browserPane },
-   ],
+   panes: allowWorkspace
+    ? [
+       { tab: 'workspace', content: workspacePanel },
+       { tab: 'browser', content: browserPane },
+      ]
+    : [{ tab: 'browser', content: browserPane }],
    tabs: dock.tab === 'browser' ? tabsNode : undefined,
+   allowClose: true,
    onClose: () => setDock(closeDock),
    onResizeStart: event => beginDockResize(event, {
     body: bodyRef.current,
@@ -224,7 +232,7 @@ export function useStationBrowser(deps: StationBrowserDeps, workspacePanel: unkn
   t: deps.t,
   active: dock.open ? dock.tab : null,
   allowBrowser,
-  allowWorkspace: deps.sessions !== undefined,
+  allowWorkspace,
   onOpen: toggleDock,
  })
 

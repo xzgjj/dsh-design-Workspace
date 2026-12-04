@@ -189,11 +189,19 @@ export function createDataApp(
   // Agent 桥：宿主没有 `agents` 时返回 undefined，对话层自动退回裸模型（旧行为不变）。
   // 对话工作台的宿主依赖：失败/缺席都在 rea-mount 里降级，不阻断设计域路由。
   const agentFactory = host.get('agents') as AgentFactoryLike | undefined
+  // 网页工具晚于对话装配：用延迟引用拿到同一次 createDataApp 里的 StationService。
+  let stations: StationService | undefined
   const reaDeps = createReaDeps({
     dataDir,
     llm: model.llm,
     selection: model.selection,
-    agents: agentFactory === undefined ? undefined : designFactory(agentFactory, host.get('agentPresets') as PresetRegistryLike | undefined),
+    agents: agentFactory === undefined
+      ? undefined
+      : designFactory(
+        agentFactory,
+        host.get('agentPresets') as PresetRegistryLike | undefined,
+        cwd => stations === undefined ? null : { dataDir, station: stations, projectDir: cwd },
+      ),
     subagents: host.get('subagents'),
     directoryPicker: host.get('directoryPicker') as NativeDirectoryPicker | undefined,
     providers: () => readModelProviders(host.get('llm') as LlmCatalogLike | undefined),
@@ -221,7 +229,7 @@ export function createDataApp(
   const pageEngine = createWebEngine()
   // 注册表是"按家族取适配器"的唯一入口；PPT 只有真引擎（带 styles）才进表。
   const engines = createEngineRegistry(typeof (engine as { styles?: unknown }).styles === 'function' ? [createPptAdapter(engine as unknown as Parameters<typeof createPptAdapter>[0]), pageEngine] : [pageEngine])
-  const stations = new StationService(dataDir, pageEngine, recorder)
+  stations = new StationService(dataDir, pageEngine, recorder)
   const annotations = new AnnotationService(dataDir)
   const canvas = new CanvasStore(dataDir)
   const drawaiCanvas = new DrawaiCanvasStore(dataDir)

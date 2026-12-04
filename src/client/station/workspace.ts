@@ -9,6 +9,8 @@ import type { Translate, ReactApi } from '../types.js'
 import type { InlineSessionView } from '../conversation/inline.js'
 import { workspaceElement } from '../conversation/workspace.js'
 import type { SessionHistory, SessionsClient } from '../conversation/sessions.js'
+import { rememberConversation } from '../conversation/registry.js'
+import { projectIdOfWorkspace } from '../open-work.js'
 import type { ProjectKind } from '../../shared/contract.js'
 
 /** 工位工作区桥的依赖；`sessions` 缺省时整个入口不出现。 */
@@ -18,10 +20,14 @@ export interface StationWorkspaceDeps {
  sessions?: SessionsClient
  /** 当前工位；缺省时从 store 的 page 推导。 */
  stationKey?: ProjectKind
- /** 只用来读当前 page；桥不持有业务状态。 */
- store?: { get(): { page: string } }
+ /** 网页工程传项目目录：工作区与会话都落到该项目，而不是公共 page 目录。 */
+ projectWorkspace?: string
+ /** 只用来读当前 page 与作品标题；桥不持有业务状态。 */
+ store?: { get(): { page: string; works?: ReadonlyArray<{ id: string; title: string }> } }
  /** 嵌在工位停靠列里：去掉浮层与关闭按钮，由列头负责收起（P26）。 */
  embedded?: boolean
+ /** 网页工位切会话时同步切换所选作品；传 null 表示回到网页首页。 */
+ onProject?: (id: string | null) => void
 }
 
 /** 页面名就是工位名；首页与作品库不算工位。 */
@@ -61,7 +67,11 @@ export function useStationWorkspace(deps: StationWorkspaceDeps): StationWorkspac
  React.useEffect(() => {
   if (deps.sessions === undefined || key === null) return undefined
   let alive = true
-  void deps.sessions.stationWorkspace(key).then(path => {
+  const project = deps.projectWorkspace ?? ''
+  const prepare = project === ''
+    ? deps.sessions.stationWorkspace(key)
+    : Promise.resolve(project)
+  void prepare.then(path => {
    if (!alive) return
    setDefaultWorkspace(path)
    return deps.sessions?.addWorkspace(path).catch(() => undefined)
@@ -69,12 +79,17 @@ export function useStationWorkspace(deps: StationWorkspaceDeps): StationWorkspac
    if (alive) setDefaultWorkspace('')
   })
   return () => { alive = false }
- }, [deps.sessions, key])
+ }, [deps.sessions, key, deps.projectWorkspace])
 
  const applyHistory = (view: SessionHistory): void => {
   setSession({ id: view.conversationId, turns: view.turns })
   setActiveId(view.conversationId)
   close()
+  if (deps.onProject !== undefined) {
+   const projectId = projectIdOfWorkspace(view.workspace)
+   rememberConversation(projectId === null ? 'page' : `page:${projectId}`, view.conversationId)
+   deps.onProject(projectId)
+  }
  }
 
  const sessions = deps.sessions
@@ -86,6 +101,21 @@ export function useStationWorkspace(deps: StationWorkspaceDeps): StationWorkspac
   onOpen: (id: string) => sessions?.history(id).then(applyHistory) ?? Promise.resolve(),
   onCreated: applyHistory,
   onDeleted: (view: SessionHistory) => applyHistory(view),
+  ...(deps.store === undefined ? {} : {
+   labelOf: (path: string) => {
+    const normalized = path.replaceAll('\\', '/').replace(/\/+$/u, '')
+    if (/\/workspaces\/page$/u.test(normalized)) return deps.t('nav.page')
+    const projectId = projectIdOfWorkspace(normalized)
+    if (projectId === null) return undefined
+    return deps.store?.get().works?.find(work => work.id === projectId)?.title
+   },
+  }),
+  ...(key === 'page' ? {
+   filterWorkspace: (path: string) => {
+    const normalized = path.replaceAll('\\', '/').replace(/\/+$/u, '')
+    return projectIdOfWorkspace(normalized) !== null || /\/workspaces\/page$/u.test(normalized)
+   },
+  } : {}),
   ...(defaultWorkspace === '' ? {} : { defaultWorkspace }),
  }
  const panel = sessions === undefined

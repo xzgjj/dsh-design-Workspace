@@ -11,6 +11,7 @@ import type { PanelStore } from './store.js'
 import type { ReactApi } from './types.js'
 import type { Translate } from './types.js'
 import { filterWorks, formatUpdated, tabToKind } from './view-state.js'
+import { openWork } from './open-work.js'
 
 export interface WorksDeps {
  React: ReactApi
@@ -45,10 +46,7 @@ function workCard(deps: WorksDeps, work: ProjectSummary): unknown {
   {
    className: 'dsd-work',
    type: 'button',
-   onClick: () => {
-    deps.store.setSelectedProject(work.id)
-    deps.store.setPage(work.kind)
-   },
+   onClick: () => { openWork(deps.store, work) },
    id: `dsd-work-${work.id}`,
   },
   cover,

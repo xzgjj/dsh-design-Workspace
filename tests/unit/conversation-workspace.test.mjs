@@ -95,6 +95,8 @@ function mount(overrides = {}) {
   onCreated: () => {},
   onDeleted: (view, removedId) => deleted.push(removedId),
   ...(overrides.defaultWorkspace === undefined ? {} : { defaultWorkspace: overrides.defaultWorkspace }),
+  ...(overrides.filterWorkspace === undefined ? {} : { filterWorkspace: overrides.filterWorkspace }),
+  ...(overrides.labelOf === undefined ? {} : { labelOf: overrides.labelOf }),
  })
  let tree = null
  const render = () => { fake.begin(); tree = comp(); return tree }
@@ -225,4 +227,27 @@ test('顶部新建默认落到工位工作区，分组行内新建仍可显式�
  top.props.onClick()
  await tick()
  assert.deepEqual(box.calls[0], ['create', 'D:\\data\\workspaces\\ppt'])
+})
+
+test('网页工位只显示网页公共目录与作品目录', async () => {
+ const history = {
+  conversationId: 's1',
+  title: '当前',
+  workspace: 'D:\\data\\workspaces\\page',
+  workspaces: ['D:\\data\\workspaces\\page', 'D:\\data\\workspaces\\ppt', 'D:\\data\\projects\\des-abc'],
+  sessions: [
+   { id: 's1', title: '网页会话', workspace: 'D:\\data\\workspaces\\page', workspaceName: 'page', updatedAt: 100, turnCount: 1, pinned: false, archived: false },
+   { id: 's2', title: 'PPT 会话', workspace: 'D:\\data\\workspaces\\ppt', workspaceName: 'ppt', updatedAt: 90, turnCount: 1, pinned: false, archived: false },
+   { id: 's3', title: '作品会话', workspace: 'D:\\data\\projects\\des-abc', workspaceName: 'des-abc', updatedAt: 80, turnCount: 1, pinned: false, archived: false },
+  ],
+ }
+ const keep = path => path.includes('workspaces\\page') || path.includes('projects\\des-')
+ const box = mount({ history, activeId: 's1', filterWorkspace: keep })
+ box.runEffects()
+ await tick()
+ box.render()
+ const names = all(box.tree(), node => node.props?.className === 'dsdc-ws-group-name').map(node => node.children[0])
+ assert.deepEqual(names, ['📁 page', '📁 des-abc'])
+ const rows = all(box.tree(), node => node.props?.className === 'dsdc-ws-item').map(node => node.children[0].children[0])
+ assert.deepEqual(rows, ['网页会话', '作品会话'])
 })

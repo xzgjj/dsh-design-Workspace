@@ -18,9 +18,9 @@ import { createExportDialog, exportItemsOf } from '../conversation/export-dialog
 import { describeError } from '../http.js'
 import { runBusy } from '../task.js'
 import type { StationClient, StationSnapshot } from './client.js'
-import { renderCardView, renderGeneratePanel, renderPageView, renderTextView } from './content.js'
-import { usePageGenerate } from './page-gen.js'
+import { renderCardView, renderTextView } from './content.js'
 import { useStationBrowser } from './browser-dock.js'
+import { pageRequestOf } from '../browser/model.js'
 import { renderStation, renderStationBar } from './shell.js'
 import type { OpenPreview } from '../deps.js'
 
@@ -122,11 +122,11 @@ function useStationSave(deps: StationDeps, projectId: string, state: ReturnType<
  return { busy, save, setBusy, notice }
 }
 
-/** 自动保存：仅在 page/card 且载荷变化后触发，文字工位不自动建工程。 */
+/** 自动保存：card 载荷变化后写盘；网页由模型工具直接写文件，文字默认不建工程。 */
 function useStationAutosave(deps: StationDeps, state: ReturnType<typeof useStationProject>, save: () => Promise<void>): void {
  const { project, payload, lastSavedRef } = state
  deps.React.useEffect(() => {
-  if (deps.kind === 'text' || project === null) return undefined
+  if (deps.kind === 'page' || deps.kind === 'text' || project === null) return undefined
   if (JSON.stringify(payload) === lastSavedRef.current) return undefined
   const timer = setTimeout(() => void save(), AUTOSAVE_MS)
   return () => clearTimeout(timer)
@@ -161,7 +161,8 @@ function useStationExport(deps: StationDeps, projectId: string, state: ReturnTyp
   if (projectId === '') return
   setDialogOpen(false)
   await runBusy(setBusy, state.fail, async () => {
-   await save()
+   // 网页没有客户端载荷编辑：模型工具已直接落盘，导出前再 save 会拿旧载荷覆盖新页面。
+   if (deps.kind !== 'page') await save()
    const result = await deps.client.exportStation(projectId, dest)
    state.setNotice(`已导出 ${result.files.length} 个文件 · ${result.degraded.join(' / ')}`)
   })
@@ -197,12 +198,9 @@ function useSaveAsWork(deps: StationDeps, state: ReturnType<typeof useStationPro
 }
 
 
-function stationBody(deps: StationDeps, state: ReturnType<typeof useStationProject>, gen: ReturnType<typeof usePageGenerate> | null): unknown {
- if (state.payload.kind === 'page') {
-  const view = renderPageView(deps.React, state.payload.web, state.selected, state.setSelected, web => state.setPayload({ kind: 'page', web }))
-  if (gen === null) return view
-  return deps.React.createElement('div', null, renderGeneratePanel(deps.React, gen), view)
- }
+function stationBody(deps: StationDeps, state: ReturnType<typeof useStationProject>): unknown {
+ // 网页工位是对话优先：页面只显示在右侧浏览器，正文不再挂编辑器/生成面板。
+ if (state.payload.kind === 'page') return null
  if (state.payload.kind === 'card') return renderCardView(deps.React, state.payload.cards, cards => state.setPayload({ kind: 'card', cards }))
  return renderTextView(deps.React, state.payload.text, text => state.setPayload({ kind: 'text', text }))
 }
@@ -216,18 +214,31 @@ export function createStationWorkbench(deps: StationDeps): unknown {
  const ExportDialog = createExportDialog(deps)
  return function StationWorkbench(): unknown {
   const projectId = deps.store.get().selectedProject ?? ''
+  const pageHome = deps.kind === 'page' && projectId === ''
   const state = useStationProject(deps, projectId)
   const saver = useStationSave(deps, projectId, state)
   useStationAutosave(deps, state, saver.save)
   const check = useStationCheck(deps, projectId, state)
   const exporter = useStationExport(deps, projectId, state, saver.save, ExportDialog)
   const work = useSaveAsWork(deps, state, saver.busy, saver.setBusy)
-  const [chatOpen, setChatOpen] = deps.React.useState<boolean>(false)
+  // 网页是对话优先：左栏常驻对话；卡片/文字保持原来的折叠行为。
+  const [chatOpen, setChatOpen] = deps.React.useState<boolean>(deps.kind === 'page')
   const inlineRef = deps.React.useRef<unknown>(null)
   const inlineApiRef = deps.React.useRef<InlineApi | null>(null)
   const pendingRef = deps.React.useRef<string>('')
-  const Inline = ensureInlineComponent(deps, inlineRef)
-  const workspace = useStationWorkspace({ ...deps, embedded: true })
+  const stationKey = deps.kind === 'page' && projectId !== '' ? `page:${projectId}` : deps.kind
+  const pageWorkspace = state.project?.workspace
+  const Inline = ensureInlineComponent({
+    ...deps,
+    stationKey,
+    ...(pageWorkspace === undefined || pageWorkspace === '' ? {} : { workspace: pageWorkspace }),
+  }, inlineRef)
+  const workspace = useStationWorkspace({
+    ...deps,
+    embedded: true,
+    ...(deps.kind === 'page' ? { onProject: (id: string | null) => deps.store.setSelectedProject(id) } : {}),
+    ...(pageWorkspace === undefined || pageWorkspace === '' ? {} : { projectWorkspace: pageWorkspace }),
+  })
   const browser = useStationBrowser({
    React: deps.React,
    t: deps.t,
@@ -239,10 +250,38 @@ export function createStationWorkbench(deps: StationDeps): unknown {
    inlineApiRef,
    pendingRef,
    openChat: () => setChatOpen(true),
+   showWorkspace: true,
   }, workspace.panel)
-  const gen = usePageGenerate(deps, projectId, state, saver.save, browser.openPage)
+  const autoPage = deps.React.useRef<string>('')
+  const pageRevision = deps.React.useRef<number>(0)
 
-  const inline = Inline === null || !chatOpen
+  // 从作品库打开网页工程：不等人点“预览”，直接展开浏览器并加载 page.html。
+  deps.React.useEffect(() => {
+   if (deps.kind !== 'page' || projectId === '' || state.project === null) return undefined
+   if (autoPage.current === projectId) return undefined
+   autoPage.current = projectId
+   pageRevision.current = state.project.meta.revision
+   browser.openPage(pageRequestOf(projectId, state.project.meta.title), { autoOpen: true })
+   return undefined
+  }, [projectId, state.project?.meta.revision])
+
+  // 模型在对话里改完文件后，工位不需要手动刷新：revision 变了就重载当前页。
+  deps.React.useEffect(() => {
+   if (deps.kind !== 'page' || projectId === '') return undefined
+   let alive = true
+   const timer = setInterval(() => {
+    void deps.client.load(projectId).then(next => {
+     if (!alive || next.meta.revision <= pageRevision.current) return
+     pageRevision.current = next.meta.revision
+     state.setProject(next)
+     if (next.payload?.kind === 'page') state.setPayload(next.payload)
+     browser.openPage(pageRequestOf(projectId, next.meta.title), { autoOpen: false })
+    }).catch(() => undefined)
+   }, 1500)
+   return () => { alive = false; clearInterval(timer) }
+  }, [projectId, deps.kind])
+
+  const inline = Inline === null || !chatOpen || (deps.kind === 'page' && (projectId === '' || state.project === null))
    ? null
    : deps.React.createElement('div', { className: 'dsd-station-chat' }, deps.React.createElement(Inline, {
       session: workspace.session,
@@ -258,7 +297,7 @@ export function createStationWorkbench(deps: StationDeps): unknown {
       },
      }))
 
-  const busy = saver.busy || check.checkBusy || exporter.exportBusy || gen.busy
+  const busy = saver.busy || check.checkBusy || exporter.exportBusy
   const bar = renderStationBar({
    React: deps.React,
    t: deps.t,
@@ -269,8 +308,9 @@ export function createStationWorkbench(deps: StationDeps): unknown {
    busy,
    chatOpen,
    workspaceOpen: browser.dock.open && browser.dock.tab === 'workspace',
-   canWorkspace: deps.sessions !== undefined,
-   canChat: deps.chat !== undefined,
+   canWorkspace: (deps.kind !== 'page' || pageHome) && deps.sessions !== undefined,
+   canChat: deps.kind !== 'page' && deps.chat !== undefined,
+   canBack: deps.kind !== 'page',
    canSaveAsWork: deps.kind === 'text',
    onBack: () => { deps.store.setSelectedProject(null); deps.store.setPage('works') },
    onToggleWorkspace: () => browser.toggleDock('workspace'),
@@ -288,7 +328,7 @@ export function createStationWorkbench(deps: StationDeps): unknown {
    t: deps.t,
    kind: deps.kind,
    bar,
-   stage: deps.React.createElement('div', { className: 'dsd-station-main' }, stationBody(deps, state, deps.kind === 'page' ? gen : null)),
+   stage: deps.kind === 'page' ? null : deps.React.createElement('div', { className: 'dsd-station-main' }, stationBody(deps, state)),
    inline,
    dialog: exporter.dialog,
    dock: browser.dockNode,

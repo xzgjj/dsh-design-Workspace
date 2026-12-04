@@ -17,8 +17,6 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsd-job { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--dsd-text-3); }
 .dsd-job[data-state="failed"] { color: var(--dsd-danger); }
 .dsd-job[data-state="done"] { color: var(--dsd-success); }
-/* 生成闭环 */
-.dsd-station-gen { display: flex; flex-direction: column; gap: 8px; padding: 12px; margin-bottom: 12px; border: 1px solid var(--dsd-border); border-radius: 8px; background: var(--dsd-surface-1); }
 /* 五态 */
 .dsd-state { margin: 0; padding: 8px 10px; border-radius: 6px; font-size: 12px; }
 .dsd-state.is-empty { color: var(--dsd-text-3); background: var(--dsd-surface-2); }
@@ -97,10 +95,6 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 /* 内联对话：只保留一个输入卡片，没有外层白框；新建与发送都压在卡片内部两角。 */
 .dsdc-inline { display: flex; flex-direction: column; gap: 10px; }
 .dsdc-inline .dsdc-thread { flex: none; max-height: 132px; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
-.dsd-sample-row { align-items: center; }
-.dsd-sample-label { font-size: 12px; color: var(--dsd-text-4); margin-right: 2px; }
-.dsd-sample-row { align-items: center; }
-.dsd-sample-label { font-size: 12px; color: var(--dsd-text-4); margin-right: 2px; }
 .dsdc-inline .dsdc-turn { display: flex; flex-direction: column; gap: 4px; padding: 9px 12px; border-radius: 12px;
   border: 1px solid rgba(27,26,23,.08); background: rgba(255,255,255,.7); font-size: 12.5px; color: var(--dsd-text-1); }
 .dsdc-inline .dsdc-turn[data-role="user"] { align-self: flex-end; max-width: 82%; background: rgba(244,243,240,.9); }
@@ -180,6 +174,7 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
   border: 1px solid rgba(255,255,255,.55); background: rgba(255,255,255,.5); }
 .dsd-set2-card h3 { margin: 0; font-size: 13px; color: var(--dsd-text-2); }
 .dsd-set2-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+.dsd-set2-row-value { min-width: 0; max-width: 72%; text-align: right; overflow-wrap: anywhere; }
 .dsd-set2-row[data-tone="ok"] .dsd-set2-row-value { color: var(--dsd-success); }
 .dsd-set2-row[data-tone="warn"] .dsd-set2-row-value { color: var(--dsd-warn); }
 .dsd-set2-note { margin: 0; font-size: 11px; color: var(--dsd-text-4); }

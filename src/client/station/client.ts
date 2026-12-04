@@ -10,8 +10,8 @@ import { callJson } from '../http.js'
 
 const API = '/des-design/api'
 
-/** 工程 + 三工位载荷。 */
-export type StationSnapshot = WorkbenchProject & { payload?: StationPayload }
+/** 工程 + 三工位载荷；详情接口会带回工程目录，供对话绑定工作区。 */
+export type StationSnapshot = WorkbenchProject & { payload?: StationPayload; workspace?: string }
 
 /** 创建三工位客户端。 */
 export function createStationClient(deps: { fetchImpl: FetchLike }) {

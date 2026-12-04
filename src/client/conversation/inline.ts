@@ -53,6 +53,8 @@ export interface InlineChatDeps {
   questions?: QuestionsClient
   /** 非空时该入口拥有独立会话，不与首页/其他工位复用。 */
   stationKey?: string
+  /** 新会话要绑定的工程工作区绝对路径；用于让模型在正确目录里读改页面。 */
+  workspace?: string
   /** 文件引用、拖入与技能清单；缺省时 `@` 只有空列表。 */
   files?: FilesClient
   skills?: (conversationId?: string) => Promise<SkillCatalogView>
@@ -174,11 +176,11 @@ function useInline(deps: InlineChatDeps, controlled: InlineSessionView | null) {
     const bootstrap: Promise<{ conversationId: string; turns: TurnView[] }> = key === undefined
       ? deps.chat.loadHistory()
       : remembered === ''
-        ? deps.chat.createConversation()
+        ? deps.chat.createConversation(deps.workspace)
         : deps.chat.loadHistory(remembered).catch(() => {
           // 宿主上已删除的历史：清掉记录，给这个工位重新开一条，不能落回首页会话。
           rememberConversation(key, '')
-          return deps.chat.createConversation()
+          return deps.chat.createConversation(deps.workspace)
         })
     void bootstrap.then(view => {
       if (!alive) return

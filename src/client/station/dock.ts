@@ -207,6 +207,8 @@ export function renderDock(context: {
   panes: Array<{ tab: DockTab; content: unknown }>
   /** 浏览器页签条；只在浏览器列出现，画在列名右侧。 */
   tabs?: unknown
+  /** 默认显示收起按钮；网页工程态也保留，浏览器列可收起。 */
+  allowClose?: boolean
   onClose: () => void
   onResizeStart: (event: ResizeStart) => void
   onNudge: (delta: number) => void
@@ -215,7 +217,7 @@ export function renderDock(context: {
   const head = h('header', { className: 'dsd-dock-head' },
     h('strong', { className: 'dsd-dock-title' }, t(context.active === 'browser' ? 'dock.browser' : 'dock.workspace')),
     context.tabs ?? null,
-    h('button', {
+    context.allowClose === false ? null : h('button', {
       type: 'button',
       className: 'dsd-dock-close',
       title: t('dock.collapse'),

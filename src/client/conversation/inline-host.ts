@@ -25,6 +25,8 @@ export interface InlineHostDeps {
   store: PanelStore
   /** 非空时该工位拥有独立会话与草稿，不借首页的 draft。 */
   stationKey?: string
+  /** 新会话绑定的工作区；网页工程传项目目录，其余工位不传。 */
+  workspace?: string
   /** 测试注入的 fetch；缺省时用宿主全局。 */
   fetchImpl?: FetchLike
 }
@@ -38,6 +40,8 @@ function stationKeyOf(deps: InlineHostDeps): string | undefined {
 
 /** 技能置顶用的落点：只有四个工位参与，其余（画布等）按缺省顺序。 */
 function skillStationOf(key: string | undefined): 'page' | 'ppt' | 'card' | 'text' | undefined {
+  if (key === undefined) return undefined
+  if (key.startsWith('page:')) return 'page'
   if (key === 'page' || key === 'ppt' || key === 'card' || key === 'text') return key
   return undefined
 }
@@ -51,7 +55,7 @@ export function ensureInlineComponent(deps: InlineHostDeps, cache: { current: un
   if (chat === undefined) return null
   const stationKey = stationKeyOf(deps)
   const skillStation = skillStationOf(stationKey)
-  const key = stationKey ?? ''
+  const key = `${stationKey ?? ''}|${deps.workspace ?? ''}`
   const cached = cache.current
   if (cached !== null && componentKeys.get(cached as object) !== key) cache.current = null
   if (cache.current === null) {
@@ -76,6 +80,7 @@ export function ensureInlineComponent(deps: InlineHostDeps, cache: { current: un
       chat,
       questions: createQuestionsClient({ fetchImpl: upstream }),
       ...(stationKey === undefined ? {} : { stationKey }),
+      ...(deps.workspace === undefined ? {} : { workspace: deps.workspace }),
       files: createFilesClient({ fetchImpl: upstream }),
       skills: conversationId => fetchSkills(upstream, conversationId, skillStation),
       readDraft,

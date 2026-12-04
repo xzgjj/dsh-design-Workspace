@@ -345,6 +345,15 @@ export const CORE_CSS = `.dsd-root {
 .dsd-station[data-chat="true"] .dsd-station-chat { margin-top: auto; flex: 1; min-height: 240px; border-top: 1px solid var(--dsd-line); border-bottom: 0; padding-top: 8px; }
 .dsd-station-chat { display: flex; min-height: 0; }
 .dsd-station-chat > * { flex: 1; min-width: 0; }
+/* 网页工位（P28）：左栏只有对话，页面只进右侧浏览器。 */
+.dsd-station[data-kind="page"][data-chat="true"] .dsd-station-main { display: none; }
+.dsd-station[data-kind="page"][data-chat="true"] .dsd-station-chat {
+  margin-top: 0;
+  min-height: 0;
+  border-top: 0;
+  border-bottom: 0;
+  padding-top: 0;
+}
 /* 工位里复用首页工作区面板：浮在右上，不挤压正文。 */
 .dsd-ws-pop {
   --dsdc-ink: var(--dsd-text-1);
@@ -373,23 +382,15 @@ export const CORE_CSS = `.dsd-root {
 .dsd-ws-pop-close { width: 26px; height: 26px; border: 0; border-radius: 7px; background: transparent; color: var(--dsd-text-3); cursor: pointer; }
 .dsd-ws-pop-close:hover { background: var(--dsd-surface-2); color: var(--dsd-text-1); }
 .dsd-ws-pop .dsdc-side { display: flex; width: 100%; flex: 1; min-height: 0; padding: 0; border: 0; overflow: auto; }
-.dsd-station-split { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; align-items: start; }
-.dsd-station-list { display: flex; flex-direction: column; gap: 4px; max-height: 60vh; overflow: auto; }
-.dsd-station-item { padding: 7px 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; text-align: left; font-size: 12px; color: var(--dsd-text-2); cursor: pointer; }
-.dsd-station-item:hover { background: var(--dsd-surface-2); }
-.dsd-station-item.is-active { border-color: var(--dsd-line-strong); background: var(--dsd-surface); color: var(--dsd-text-1); }
 .dsd-station-editor { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .dsd-station-title { height: 34px; padding: 0 10px; border: 1px solid var(--dsd-line); border-radius: 8px; background: var(--dsd-surface); font-size: 14px; color: var(--dsd-text-1); }
-.dsd-station-code { padding: 12px; border: 1px solid var(--dsd-line); border-radius: 8px; background: var(--dsd-surface); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.7; color: var(--dsd-text-2); resize: vertical; }
 .dsd-station-body { padding: 10px; border: 1px solid var(--dsd-line); border-radius: 8px; background: var(--dsd-surface); font-size: 13px; line-height: 1.7; color: var(--dsd-text-2); resize: vertical; }
 .dsd-station-row { display: flex; align-items: center; gap: 10px; }
 .dsd-station-select { height: 30px; border: 1px solid var(--dsd-line); border-radius: 8px; background: var(--dsd-surface); font-size: 12px; color: var(--dsd-text-2); }
 .dsd-station-card { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--dsd-line); border-radius: 8px; }
 .dsd-station-text { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .dsd-station-hint { margin: 0; font-size: 11px; color: var(--dsd-text-4); }
-.dsd-station-empty { margin: 0; padding: 24px 0; color: var(--dsd-text-3); font-size: 13px; }
 .dsd-station-diff { grid-column: span 2; display: flex; flex-direction: column; gap: 6px; }
-.dsd-station-preview { width: 100%; max-width: 100%; height: 480px; border: 1px solid var(--dsd-border); border-radius: 8px; background: #fff; }
 .dsd-stage-start { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; padding: 48px 0; }
 .dsd-seg { margin: 0; padding: 8px 10px; border-radius: 6px; font-size: 12px; line-height: 1.6; }
 .dsd-seg p { margin: 0; }
