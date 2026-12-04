@@ -1,12 +1,6 @@
 {
-  "generatedAt": "2026-12-04T08:53:12.497Z",
+  "generatedAt": "2026-12-04T12:35:30.078Z",
   "files": {
-    "src/assets.d.ts": {
-      "fileLines": 12,
-      "functionLines": 0,
-      "cyclomatic": 0,
-      "depth": 0
-    },
     "src/bridge.ts": {
       "fileLines": 22,
       "functionLines": 5,
@@ -18,12 +12,6 @@
       "functionLines": 186,
       "cyclomatic": 50,
       "depth": 5
-    },
-    "src/canvas/index.ts": {
-      "fileLines": 104,
-      "functionLines": 45,
-      "cyclomatic": 12,
-      "depth": 3
     },
     "src/cli/bridge.ts": {
       "fileLines": 244,
@@ -50,7 +38,7 @@
       "depth": 2
     },
     "src/client/browser/model.ts": {
-      "fileLines": 151,
+      "fileLines": 153,
       "functionLines": 10,
       "cyclomatic": 6,
       "depth": 1
@@ -79,8 +67,32 @@
       "cyclomatic": 38,
       "depth": 4
     },
+    "src/client/canvas-layer.ts": {
+      "fileLines": 17,
+      "functionLines": 3,
+      "cyclomatic": 1,
+      "depth": 0
+    },
+    "src/client/canvas/locale.ts": {
+      "fileLines": 77,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/client/canvas/rows.ts": {
+      "fileLines": 110,
+      "functionLines": 13,
+      "cyclomatic": 3,
+      "depth": 1
+    },
+    "src/client/canvas/style.ts": {
+      "fileLines": 39,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
     "src/client/canvas/view.ts": {
-      "fileLines": 430,
+      "fileLines": 394,
       "functionLines": 15,
       "cyclomatic": 11,
       "depth": 3
@@ -92,7 +104,7 @@
       "depth": 4
     },
     "src/client/conversation/chat-client.ts": {
-      "fileLines": 115,
+      "fileLines": 116,
       "functionLines": 8,
       "cyclomatic": 9,
       "depth": 2
@@ -128,7 +140,7 @@
       "depth": 4
     },
     "src/client/conversation/files.ts": {
-      "fileLines": 152,
+      "fileLines": 153,
       "functionLines": 22,
       "cyclomatic": 7,
       "depth": 2
@@ -176,7 +188,7 @@
       "depth": 0
     },
     "src/client/conversation/models.ts": {
-      "fileLines": 105,
+      "fileLines": 106,
       "functionLines": 23,
       "cyclomatic": 11,
       "depth": 2
@@ -200,7 +212,7 @@
       "depth": 3
     },
     "src/client/conversation/questions.ts": {
-      "fileLines": 102,
+      "fileLines": 103,
       "functionLines": 10,
       "cyclomatic": 9,
       "depth": 2
@@ -236,19 +248,31 @@
       "depth": 2
     },
     "src/client/conversation/sessions.ts": {
-      "fileLines": 207,
+      "fileLines": 208,
       "functionLines": 15,
       "cyclomatic": 12,
       "depth": 3
     },
+    "src/client/conversation/shell-hooks.ts": {
+      "fileLines": 236,
+      "functionLines": 18,
+      "cyclomatic": 6,
+      "depth": 3
+    },
+    "src/client/conversation/shell-views.ts": {
+      "fileLines": 187,
+      "functionLines": 11,
+      "cyclomatic": 1,
+      "depth": 1
+    },
     "src/client/conversation/shell.ts": {
-      "fileLines": 387,
-      "functionLines": 316,
-      "cyclomatic": 60,
-      "depth": 5
+      "fileLines": 281,
+      "functionLines": 61,
+      "cyclomatic": 9,
+      "depth": 2
     },
     "src/client/conversation/skills.ts": {
-      "fileLines": 85,
+      "fileLines": 86,
       "functionLines": 31,
       "cyclomatic": 30,
       "depth": 4
@@ -272,7 +296,7 @@
       "depth": 0
     },
     "src/client/conversation/subagents.ts": {
-      "fileLines": 97,
+      "fileLines": 98,
       "functionLines": 38,
       "cyclomatic": 20,
       "depth": 4
@@ -284,7 +308,7 @@
       "depth": 2
     },
     "src/client/conversation/works.ts": {
-      "fileLines": 67,
+      "fileLines": 68,
       "functionLines": 3,
       "cyclomatic": 4,
       "depth": 1
@@ -308,7 +332,7 @@
       "depth": 2
     },
     "src/client/entry.ts": {
-      "fileLines": 174,
+      "fileLines": 175,
       "functionLines": 27,
       "cyclomatic": 4,
       "depth": 2
@@ -338,13 +362,13 @@
       "depth": 1
     },
     "src/client/locale-en.ts": {
-      "fileLines": 555,
+      "fileLines": 529,
       "functionLines": 0,
       "cyclomatic": 0,
       "depth": 0
     },
     "src/client/locale-zh.ts": {
-      "fileLines": 555,
+      "fileLines": 529,
       "functionLines": 0,
       "cyclomatic": 0,
       "depth": 0
@@ -392,13 +416,13 @@
       "depth": 0
     },
     "src/client/ppt/client.ts": {
-      "fileLines": 105,
+      "fileLines": 106,
       "functionLines": 3,
       "cyclomatic": 1,
       "depth": 2
     },
     "src/client/ppt/live-client.ts": {
-      "fileLines": 56,
+      "fileLines": 57,
       "functionLines": 7,
       "cyclomatic": 4,
       "depth": 1
@@ -416,7 +440,7 @@
       "depth": 2
     },
     "src/client/ppt/theme-client.ts": {
-      "fileLines": 52,
+      "fileLines": 53,
       "functionLines": 3,
       "cyclomatic": 1,
       "depth": 2
@@ -476,7 +500,7 @@
       "depth": 5
     },
     "src/client/settings/bridge-panel.ts": {
-      "fileLines": 300,
+      "fileLines": 301,
       "functionLines": 32,
       "cyclomatic": 17,
       "depth": 3
@@ -488,7 +512,7 @@
       "depth": 2
     },
     "src/client/settings/image-panel.ts": {
-      "fileLines": 262,
+      "fileLines": 263,
       "functionLines": 36,
       "cyclomatic": 10,
       "depth": 3
@@ -506,20 +530,20 @@
       "depth": 3
     },
     "src/client/settings/settings-widgets.ts": {
-      "fileLines": 205,
+      "fileLines": 206,
       "functionLines": 21,
       "cyclomatic": 11,
       "depth": 1
     },
     "src/client/settings/tab.ts": {
-      "fileLines": 182,
+      "fileLines": 183,
       "functionLines": 38,
       "cyclomatic": 7,
       "depth": 3
     },
     "src/client/shell.ts": {
-      "fileLines": 321,
-      "functionLines": 33,
+      "fileLines": 325,
+      "functionLines": 36,
       "cyclomatic": 11,
       "depth": 3
     },
@@ -548,7 +572,7 @@
       "depth": 5
     },
     "src/client/station/client.ts": {
-      "fileLines": 67,
+      "fileLines": 68,
       "functionLines": 1,
       "cyclomatic": 1,
       "depth": 0
@@ -596,7 +620,7 @@
       "depth": 3
     },
     "src/client/store.ts": {
-      "fileLines": 155,
+      "fileLines": 156,
       "functionLines": 6,
       "cyclomatic": 4,
       "depth": 1
@@ -608,7 +632,7 @@
       "depth": 1
     },
     "src/client/theme-core.ts": {
-      "fileLines": 421,
+      "fileLines": 394,
       "functionLines": 0,
       "cyclomatic": 0,
       "depth": 0
@@ -620,7 +644,7 @@
       "depth": 0
     },
     "src/client/theme.ts": {
-      "fileLines": 41,
+      "fileLines": 43,
       "functionLines": 0,
       "cyclomatic": 0,
       "depth": 0
@@ -638,7 +662,7 @@
       "depth": 1
     },
     "src/client/web/anno-api.ts": {
-      "fileLines": 84,
+      "fileLines": 85,
       "functionLines": 18,
       "cyclomatic": 4,
       "depth": 4
@@ -698,7 +722,7 @@
       "depth": 3
     },
     "src/client/web/register.ts": {
-      "fileLines": 121,
+      "fileLines": 122,
       "functionLines": 16,
       "cyclomatic": 9,
       "depth": 3
@@ -758,7 +782,7 @@
       "depth": 3
     },
     "src/host/app.ts": {
-      "fileLines": 43,
+      "fileLines": 44,
       "functionLines": 15,
       "cyclomatic": 1,
       "depth": 1
@@ -884,7 +908,7 @@
       "depth": 2
     },
     "src/host/conversation/rea-mount.ts": {
-      "fileLines": 385,
+      "fileLines": 386,
       "functionLines": 43,
       "cyclomatic": 11,
       "depth": 4
@@ -938,7 +962,7 @@
       "depth": 1
     },
     "src/host/index.ts": {
-      "fileLines": 345,
+      "fileLines": 341,
       "functionLines": 44,
       "cyclomatic": 6,
       "depth": 3
@@ -992,16 +1016,10 @@
       "depth": 3
     },
     "src/host/routes/canvas-drawai.ts": {
-      "fileLines": 298,
-      "functionLines": 25,
-      "cyclomatic": 10,
+      "fileLines": 325,
+      "functionLines": 27,
+      "cyclomatic": 11,
       "depth": 3
-    },
-    "src/host/routes/canvas.ts": {
-      "fileLines": 92,
-      "functionLines": 39,
-      "cyclomatic": 6,
-      "depth": 4
     },
     "src/host/routes/chat-stream.ts": {
       "fileLines": 97,
@@ -1046,13 +1064,13 @@
       "depth": 2
     },
     "src/host/routes/misc.ts": {
-      "fileLines": 40,
+      "fileLines": 41,
       "functionLines": 23,
       "cyclomatic": 2,
       "depth": 3
     },
     "src/host/routes/page-assets.ts": {
-      "fileLines": 54,
+      "fileLines": 55,
       "functionLines": 24,
       "cyclomatic": 5,
       "depth": 3
@@ -1109,12 +1127,6 @@
       "fileLines": 48,
       "functionLines": 3,
       "cyclomatic": 1,
-      "depth": 1
-    },
-    "src/host/services/canvas-store.ts": {
-      "fileLines": 86,
-      "functionLines": 6,
-      "cyclomatic": 2,
       "depth": 1
     },
     "src/host/services/catalog.ts": {
@@ -1196,7 +1208,7 @@
       "depth": 1
     },
     "src/host/services/stations.ts": {
-      "fileLines": 350,
+      "fileLines": 352,
       "functionLines": 28,
       "cyclomatic": 11,
       "depth": 3
@@ -1285,6 +1297,12 @@
       "cyclomatic": 0,
       "depth": 0
     },
+    "src/shared/api-paths.ts": {
+      "fileLines": 34,
+      "functionLines": 4,
+      "cyclomatic": 2,
+      "depth": 1
+    },
     "src/shared/bridge.ts": {
       "fileLines": 462,
       "functionLines": 21,
@@ -1292,19 +1310,13 @@
       "depth": 3
     },
     "src/shared/canvas-save.ts": {
-      "fileLines": 142,
+      "fileLines": 144,
       "functionLines": 19,
       "cyclomatic": 12,
       "depth": 3
     },
-    "src/shared/canvas.ts": {
-      "fileLines": 14,
-      "functionLines": 0,
-      "cyclomatic": 0,
-      "depth": 0
-    },
     "src/shared/card-plan.ts": {
-      "fileLines": 174,
+      "fileLines": 175,
       "functionLines": 24,
       "cyclomatic": 11,
       "depth": 2
@@ -1394,7 +1406,7 @@
       "depth": 0
     },
     "src/shared/ppt-frame.ts": {
-      "fileLines": 73,
+      "fileLines": 75,
       "functionLines": 5,
       "cyclomatic": 4,
       "depth": 0
