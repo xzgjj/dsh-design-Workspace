@@ -12,11 +12,12 @@
 
 import type { ClientContext, FetchLike, ReactApi, Translate } from '../types.js'
 import { ASPECTS, cloneSettings, DENSITIES, EXPORT_FORMATS, PAGE_STYLES, WEB_DELIVERIES, type PluginSettings } from '../../shared/settings.js'
+import { apiPath } from '../../shared/api-paths.js'
 
 /** 页签 id；与设置域里其它插件页签并列。 */
 const SETTINGS_TAB_ID = 'des-design'
 
-const API = '/des-design/api/settings'
+const API = apiPath('/settings')
 
 /** 页签依赖。 */
 export interface SettingsTabDeps {

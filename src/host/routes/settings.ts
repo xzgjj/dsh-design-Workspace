@@ -6,7 +6,7 @@
 
 import type { Hono } from 'hono'
 
-import { API_PREFIX } from '../../shared/contract.js'
+import { API_PREFIX } from '../../shared/api-paths.js'
 import { toImageView, type PluginSettings } from '../../shared/settings.js'
 import { jsonOk, methodNotAllowed } from '../http.js'
 import { guardMethod } from './guard.js'

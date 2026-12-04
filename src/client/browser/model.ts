@@ -9,6 +9,8 @@
  * 父窗口坐标换算回 iframe 文档坐标，缩放后落点才不会漂移。
  */
 
+import { projectPagePath } from '../../shared/api-paths.js'
+
 /** 地址判定的三类结果：工程页 / 外部页 / 非法。 */
 export const ADDRESS_KINDS = ['page', 'external', 'invalid'] as const
 export type AddressKind = (typeof ADDRESS_KINDS)[number]
@@ -46,7 +48,7 @@ export const WORKSPACE_MIN_PX = 220
 
 /** 工程页直出路径；与 host 的 `page-assets` 路由一致。 */
 export function pageUrlOf(projectId: string, page: string): string {
-  return `/des-design/api/projects/${encodeURIComponent(projectId)}/page/${encodeURIComponent(page)}`
+  return projectPagePath(projectId, page)
 }
 
 /** 打开某个工程当前页的请求对象；标题只用于页签，不参与路由。 */

@@ -242,6 +242,8 @@ await build({
 
 // 追踪三件套、CLI 与模型路由：纯逻辑，单独成包便于单测直接 import，不把整个 host 入口拖进测试。
 for (const [entry, outfile] of [
+  // 路由前缀与路径拼装的唯一出口；单测直接验证拼接形状。
+  ['src/shared/api-paths.ts', 'lib/api-paths.js'],
   ['src/shared/trace.ts', 'lib/trace-shared.js'],
   ['src/host/trace/store.ts', 'lib/trace-store.js'],
   ['src/host/trace/recorder.ts', 'lib/trace-recorder.js'],

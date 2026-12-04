@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T12:13:48.323Z",
+  "generatedAt": "2026-12-04T12:26:47.257Z",
   "note": "修改或删除这里列出的测试需要 test-change 批准",
   "files": {
     "tests/ci/ci.test.mjs": "21c5b1d060128c07ad40295f8a74159a8f21efc64da9c08bf590818ee78cc109",
@@ -55,8 +55,9 @@
     "tests/unit/client-entry.test.mjs": "c3eb77c45aa145a1f8ae71f76c2a05b4b44967d348e5a23f8dce258f2d9e400f",
     "tests/unit/client-fetch.test.mjs": "c0a30a76e1813c724299f081028b3dbe77103eeb32910cb11d5c5091556ac0df",
     "tests/unit/client-heartbeat.test.mjs": "3aa8657d5be4dd3215961b5efce64fb8e63f511e853a88dbad12bf2634f84e9d",
-    "tests/unit/client-panel.test.mjs": "a90f7e4751433baddd60c3b4705746a787a834a37a6d3ce1cee26fe838bf1d3a",
+    "tests/unit/client-panel.test.mjs": "1393d1ae121b98acd68ad03b3ce2396defe6c1c37c6c48d545d162da5d7189e5",
     "tests/unit/client-place-pill.test.mjs": "1011f6324cfaf8213159265d16b6b0e8d2ad6be1c8fc30a3df55feb95a94a4a9",
+    "tests/unit/contract-routes.test.mjs": "6605fa61dcdd788c3b6f6e75285b5418ff15996e9c0eabde975ed50d704a2d0f",
     "tests/unit/contract.test.mjs": "173e5288f728c8328fb78cf27744cfa901d93ae9111780cbfe89d3fec078b099",
     "tests/unit/conversation-activity.test.mjs": "8f6ea44ed009b0593198cacc87b31eb191dbffca161dfee2a5ed7d91869fb2ea",
     "tests/unit/conversation-composer.test.mjs": "7397976c9d0d7548fb4d8801bbb3174d5d2bfb1176aab3295b7d219719c78541",
@@ -109,7 +110,7 @@
     "tests/unit/ppt-plan.test.mjs": "23a41105dfef4790ff0ea6f1a115f9d950685c5fcf7696d0deb753dac2d42980",
     "tests/unit/ppt-review.test.mjs": "d5bc8cbcd8826e4b1c97f727bf788bc33bdce57a60a4cf5380c0adf17aae1d87",
     "tests/unit/ppt-stage.test.mjs": "22be00b8c04c81c85d27ac4edc1f9539e19310cae557e416034f7b09c182bf8a",
-    "tests/unit/ppt-workbench.test.mjs": "c6c98085a9e5513e58163fc981539da69e22b74d9937cb1d9a902ddc6199d365",
+    "tests/unit/ppt-workbench.test.mjs": "ea7ebf7dda85dd7c4a94ea7b68fb82fd544860c144c01e47f550572836e9be87",
     "tests/unit/ppt01-cli.test.mjs": "0c6a1b0251a751a08241c47be1f56f3536b5068d427ee1a00d36f19edd7162ab",
     "tests/unit/project-repo.test.mjs": "ef188860d38fe837cc12249d2bafb7e25bd1b53e51cd15cc45d3b035129a2100",
     "tests/unit/recovery.test.mjs": "d204f61b8a4ce60df0ee8d500b4f1d7eedc422352233cd16f0d1c0c8ca57c37d",

@@ -13,7 +13,8 @@ import { join } from 'node:path'
 
 import type { Hono } from 'hono'
 
-import { API_PREFIX, PROJECT_ID_PATTERN } from '../../shared/contract.js'
+import { API_PREFIX } from '../../shared/api-paths.js'
+import { PROJECT_ID_PATTERN } from '../../shared/contract.js'
 import { DesDesignError } from '../errors.js'
 import { guardMethod } from './guard.js'
 import { projectPath } from '../storage/paths.js'

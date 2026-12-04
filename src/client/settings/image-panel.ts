@@ -11,8 +11,9 @@
 
 import { IMAGE_PROTOCOLS, IMAGE_SOURCES, type ImageSettingsView } from '../../shared/settings.js'
 import type { FetchLike, ReactApi, Translate } from '../types.js'
+import { API_PREFIX } from '../../shared/api-paths.js'
 
-const API = '/des-design/api'
+const API = API_PREFIX
 
 /** 面板依赖：React、翻译与可注入 fetch（测试用）。 */
 export interface ImagePanelDeps {

@@ -8,8 +8,9 @@
  */
 
 import type { FetchLike } from '../types.js'
+import { API_PREFIX } from '../../shared/api-paths.js'
 
-const PREFIX = '/des-design/api'
+const PREFIX = API_PREFIX
 
 /** 一条技能：`name` 是调用名，`label` 是界面名。 */
 export interface SkillRow {

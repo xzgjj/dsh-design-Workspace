@@ -9,7 +9,7 @@
 
 import type { Hono } from 'hono'
 
-import { API_PREFIX } from '../../shared/contract.js'
+import { API_PREFIX } from '../../shared/api-paths.js'
 import { DesDesignError } from '../errors.js'
 import { jsonOk, readJsonBody } from '../http.js'
 import { BRIDGE_JS } from '../services/ppt-bridge-script.js'

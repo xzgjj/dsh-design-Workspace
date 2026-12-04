@@ -9,7 +9,7 @@
 
 import type { Hono } from 'hono'
 
-import { API_PREFIX } from '../../shared/contract.js'
+import { API_PREFIX } from '../../shared/api-paths.js'
 import { isTraceKind } from '../trace/store.js'
 import type { TraceStore } from '../trace/store.js'
 import { jsonFail, jsonOk } from '../http.js'

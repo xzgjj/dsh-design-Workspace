@@ -9,11 +9,13 @@
  * 边界：这里只有"端点字面量 + 消息形状 + 状态归类"，不含 DOM、不含 Node、不含画布语义。
  */
 
+import { apiPath } from './api-paths.js'
+
 /** drawai 单端点网关；桥只观察发往它的请求，不改写请求与响应。 */
-export const CANVAS_SAVE_ENDPOINT = '/des-design/api/canvas/drawai/save'
+export const CANVAS_SAVE_ENDPOINT = apiPath('/canvas/drawai/save')
 
 /** 宿主侧状态查询（读 `.meta.json` + `stat`，不重算哈希）。 */
-export const CANVAS_STATUS_ENDPOINT = '/des-design/api/canvas/drawai/status'
+export const CANVAS_STATUS_ENDPOINT = apiPath('/canvas/drawai/status')
 
 /** 父页 → iframe。 */
 export const CANVAS_FLUSH = 'dsd:canvas/flush'

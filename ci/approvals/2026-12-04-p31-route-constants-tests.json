@@ -1,0 +1,13 @@
+{
+  "id": "2026-12-04-p31-route-constants-tests",
+  "kinds": ["test-change"],
+  "author": "agent",
+  "approvedBy": "user",
+  "approvedAt": "2026-12-04",
+  "expires": "2027-12-04",
+  "paths": [
+    "tests/unit/client-panel.test.mjs",
+    "tests/unit/ppt-workbench.test.mjs"
+  ],
+  "reason": "P31-B 把 API 前缀收敛到 shared/contract 的 API_PREFIX/apiPath 后，客户端 bundle 里不再出现整串 '/des-design/api/rea' 与 '/des-design/api/ppt01' 字面量。两条断言改为分别核对前缀与 '/rea'、'/ppt01' 段，守护的语义不变（对话只走自家网关、画面只走 ppt01 实时路由），且不再锁死拼接写法。"
+}

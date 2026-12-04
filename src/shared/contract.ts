@@ -22,7 +22,7 @@ export const ADAPTER_VERSION = 0 as const
  */
 export const PROJECT_ID_PATTERN = /^des-[a-z0-9]{6,32}$/
 
-/** 路由前缀，Client 与 CLI 只认这一处。 */
+/** 路由前缀，Client 与 CLI 只认这一处；路径拼装见 `api-paths.ts`。 */
 export const API_PREFIX = '/des-design/api' as const
 
 /**

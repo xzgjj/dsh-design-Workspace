@@ -109,8 +109,10 @@ test('对话域是自建薄壳，vendor 整页工作台不再进 bundle', async 
   // vendor 的逆向工作台（分析设置/目标路径/引擎面板）不得再被引用。
   assert.doesNotMatch(bundle, /drea-root/)
   assert.doesNotMatch(bundle, /drea-rail/)
-  // 对话仍只走我们自己的网关；宿主 agent 协议在网关后面。
-  assert.match(bundle, /des-design\/api\/rea/)
+  // 对话仍只走我们自己的网关；前缀由 shared/contract 的 API_PREFIX 拼出，
+  // 所以这里分别核前缀与 `/rea` 段，不再要求整串字面量出现在 bundle 里。
+  assert.match(bundle, /\/des-design\/api/)
+  assert.match(bundle, /\/rea/)
   // 自研对话控制器仍不得复活（回退信号）。
   assert.doesNotMatch(bundle, /completeChatEvent/)
   // 源码层面确认 vendor 工作台组件与旧 prefix 适配已删除。

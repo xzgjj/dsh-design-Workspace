@@ -6,7 +6,7 @@
 
 import type { Hono } from 'hono'
 
-import { API_PREFIX } from '../../shared/contract.js'
+import { API_PREFIX } from '../../shared/api-paths.js'
 import { isRecord } from '../../shared/guards.js'
 import { jsonOk, methodNotAllowed, readJsonBody } from '../http.js'
 import { guardMethod } from './guard.js'

@@ -27,11 +27,12 @@ import { createSessionsClient } from './conversation/sessions.js'
 import { bindFetch } from './fetch.js'
 import { CSS } from './theme.js'
 import { runDisposers } from '../shared/dispose.js'
+import { API_PREFIX } from '../shared/api-paths.js'
 import type { ClientContext, ClientLoader, ReactApi, FetchLike } from './types.js'
 
 const NAMESPACE = 'des-design'
 const PANEL_ID = 'des-design'
-const API = '/des-design/api'
+const API = API_PREFIX
 
 declare global {
   interface Window {

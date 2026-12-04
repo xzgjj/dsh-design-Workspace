@@ -11,7 +11,7 @@
 import pkg from '../../package.json' with { type: 'json' }
 import { isAbsolute, join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { API_PREFIX } from '../shared/contract.js'
+import { API_PREFIX } from '../shared/api-paths.js'
 import { createApp } from './app.js'
 import { resolveConfig, resolveDshHome } from './config.js'
 import { readStatusView } from './status.js'

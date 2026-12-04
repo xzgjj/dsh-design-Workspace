@@ -6,8 +6,9 @@
 
 import type { FetchLike } from '../types.js'
 import { callJson } from '../http.js'
+import { API_PREFIX } from '../../shared/api-paths.js'
 
-const BASE = '/des-design/api/ppt01/themes'
+const BASE = `${API_PREFIX}/ppt01/themes`
 
 export interface WorkspaceTheme {
   id: string

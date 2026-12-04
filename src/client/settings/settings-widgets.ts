@@ -10,6 +10,7 @@ import type { PanelSnapshot } from '../store.js'
 import type { SkillView } from '../../shared/skill.js'
 import type { BridgeView } from '../../shared/bridge.js'
 import { BRIDGE_STATE_TONE } from './bridge-panel.js'
+import { API_PREFIX } from '../../shared/api-paths.js'
 
 export type SettingsTab = 'general' | 'design' | 'version' | 'status' | 'model'
 
@@ -33,7 +34,7 @@ export interface ModelsView {
   providers: Array<{ id: string; name: string; models: Array<{ id: string; name: string }> }>
 }
 
-const API = '/des-design/api'
+const API = API_PREFIX
 
 const FAMILY_LABEL: Record<string, string> = {
   file: '文件：读 / 改 / 写',

@@ -8,6 +8,7 @@
 | `src/client` | unit | node | `tests/unit/model-route.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/client-entry.test.mjs` | fast |
 | `src/shared` | unit | node | `tests/unit/contract.test.mjs` | fast, isolated |
+| `src/shared` | unit | node | `tests/unit/contract-routes.test.mjs` | fast, isolated |
 | `src/host` | unit | node | `tests/unit/status-degradation.test.mjs` | fast, isolated |
 | `src/shared` | unit | node | `tests/unit/ops.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/client-panel.test.mjs` | fast, fake-ctx |

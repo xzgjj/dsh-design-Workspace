@@ -7,8 +7,10 @@
  * 所以 `artifacts.html` 的 sha256 仍是引擎那一版。
  */
 
+import { apiPath } from './api-paths.js'
+
 /** 桥脚本路径；与 `docs/CONTRACT.md` 的 `ppt01` 路由表同源。 */
-export const FRAME_BRIDGE_SRC = '/des-design/api/ppt01/bridge.js'
+export const FRAME_BRIDGE_SRC = apiPath('/ppt01/bridge.js')
 
 /** 幂等标记：重复注入时直接返回原文。 */
 const MARKER = 'data-dsd-ppt-bridge'
@@ -66,7 +68,7 @@ export function frameHash(slideIndex: number | null | undefined): string {
  * @param options - `apiPrefix` 便于测试与反向代理；`version` 用于破缓存。
  */
 export function frameUrl(projectId: string, slideIndex: number | null = null, options: { apiPrefix?: string; version?: string } = {}): string {
-  const prefix = options.apiPrefix ?? '/des-design/api/ppt01'
+  const prefix = options.apiPrefix ?? apiPath('/ppt01')
   const query = options.version === undefined || options.version === '' ? '' : `?v=${encodeURIComponent(options.version)}`
   return `${prefix}/projects/${encodeURIComponent(projectId)}/frames${query}${frameHash(slideIndex)}`
 }

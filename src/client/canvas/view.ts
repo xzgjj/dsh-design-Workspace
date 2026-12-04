@@ -25,6 +25,7 @@ import {
   type CanvasFlushResult,
   type CanvasSaveStatus,
 } from '../../shared/canvas-save.js'
+import { apiPath } from '../../shared/api-paths.js'
 import { badgeRow, confirmRow, detailRow, stalledRow, whereRow } from './rows.js'
 import type { PanelStore } from '../store.js'
 import type { FetchLike, ReactApi, Translate } from '../types.js'
@@ -57,7 +58,7 @@ export interface CanvasStatView {
 }
 
 /** 顶栏「保存位置」的读写地址：GET 读当前 root，POST `{dir}` 换目录。 */
-const CANVAS_ROOT_ENDPOINT = '/des-design/api/canvas/drawai/root'
+const CANVAS_ROOT_ENDPOINT = apiPath('/canvas/drawai/root')
 
 /** flush 的最长等待；大图（几十 MB）落盘可能超过 3 秒，留到 4 秒再如实报超时。 */
 const FLUSH_TIMEOUT_MS = 4000
@@ -75,7 +76,7 @@ export function canvasTargetSrc(target: CanvasTarget): string {
   if (target.projectId !== null) params.push(`projectId=${encodeURIComponent(target.projectId)}`)
   if (target.path !== null) params.push(`path=${encodeURIComponent(target.path)}`)
   if (target.generation > 0) params.push(`v=${String(target.generation)}`)
-  const base = '/des-design/api/canvas/drawai/page'
+  const base = apiPath('/canvas/drawai/page')
   return params.length === 0 ? base : `${base}?${params.join('&')}`
 }
 

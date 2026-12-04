@@ -8,8 +8,9 @@
 import type { Annotation, AnnotationListView, AnnotationMode } from '../../shared/annotations.js'
 import type { FetchLike, FetchResponseLike, Translate } from '../types.js'
 import type { AnnotationStorePort } from './ports.js'
+import { API_PREFIX } from '../../shared/api-paths.js'
 
-const API = '/des-design/api'
+const API = API_PREFIX
 
 interface Envelope<T> {
   ok: boolean
