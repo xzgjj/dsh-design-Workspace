@@ -4,7 +4,7 @@
 
 import type { Hono } from 'hono'
 
-import { API_PREFIX } from '../../shared/contract.js'
+import { API_PREFIX } from '../../shared/api-paths.js'
 import { jsonOk,  readJsonBody } from '../http.js'
 import { guardMethod } from './guard.js'
 import type { LibraryService } from '../services/library.js'

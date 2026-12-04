@@ -7,8 +7,9 @@
 
 import { normalizeQuestions, type PendingQuestionView, type QuestionItemView } from '../../shared/chat-view.js'
 import type { FetchLike } from '../types.js'
+import { REA_PREFIX } from '../../shared/api-paths.js'
 
-const PREFIX = '/des-design/api/rea'
+const PREFIX = REA_PREFIX
 
 /** 一条答案；单选时 `selected` 只有一个，`custom` 覆盖它。 */
 export interface QuestionAnswer {

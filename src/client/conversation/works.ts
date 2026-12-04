@@ -6,8 +6,9 @@
  */
 
 import type { FetchLike } from '../types.js'
+import { API_PREFIX } from '../../shared/api-paths.js'
 
-const PREFIX = '/des-design/api'
+const PREFIX = API_PREFIX
 
 /** 作品摘要（只保留面板需要的字段）。 */
 export interface WorkSummary {

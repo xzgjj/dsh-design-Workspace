@@ -8,9 +8,10 @@
 
 import { findBridgeTool, type BridgeCallView, type BridgeOutcome, type BridgeProbeView, type BridgeSessionView, type BridgeSnippetView, type BridgeView } from '../../shared/bridge.js'
 import type { FetchLike, ReactApi, Translate } from '../types.js'
+import { API_PREFIX } from '../../shared/api-paths.js'
 import { callSection, diagnoseSection, permissionSection, sessionSection, snippetSection, statusSection, type InvokeView, type SectionActions, type SectionContext } from './bridge-sections.js'
 
-const API = '/des-design/api'
+const API = API_PREFIX
 
 export interface BridgePanelProps {
   onBack: () => void

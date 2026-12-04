@@ -5,10 +5,11 @@
  */
 
 import type { StationPayload, WorkbenchProject } from '../../shared/contract.js'
+import { API_PREFIX } from '../../shared/api-paths.js'
 import type { FetchLike } from '../types.js'
 import { callJson } from '../http.js'
 
-const API = '/des-design/api'
+const API = API_PREFIX
 
 /** 工程 + 三工位载荷；详情接口会带回工程目录，供对话绑定工作区。 */
 export type StationSnapshot = WorkbenchProject & { payload?: StationPayload; workspace?: string }

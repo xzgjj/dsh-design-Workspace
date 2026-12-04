@@ -18,9 +18,10 @@ import { createWorksDrawer } from './works-drawer.js'
 import { ensureInlineComponent } from './conversation/inline-host.js'
 import { writeStationDraft } from './conversation/draft-store.js'
 import { useStationWorkspace } from './station/workspace.js'
+import { makeReadyBridge } from './conversation/chat-hooks.js'
 import type { StationWorkspace } from './station/workspace.js'
-import { useStationBrowser } from './station/browser-dock.js'
-import type { InlineApi } from './conversation/inline.js'
+import { browserDockArgs, useStationBrowser } from './station/browser-dock.js'
+import type { InlineApi } from './conversation/inline-types.js'
 import { stationProfile } from './station/profile.js'
 import type { ChatClient } from './conversation/chat-client.js'
 import { screenState } from './states.js'
@@ -80,34 +81,45 @@ function payloadOf(request: NewProjectRequest) {
  return { kind: 'text' as const, text: { source: request.brief === '' ? request.outline.join('\n') : request.brief, rewritten: '', segments: [] } }
 }
 
+/** 首屏：有蓝本大纲就写进第一张幻灯，标题缺省回落到工程名。 */
+async function writeFirstSlide(deps: StageDeps, project: Awaited<ReturnType<PptClient['create']>>, request: NewProjectRequest): Promise<void> {
+ const slide = project.deck.slides[0]
+ if (slide === undefined || request.outline.length === 0) return
+ const [head, ...rest] = request.outline
+ const title = head ?? request.title
+ await deps.ppt.saveSlide({ id: project.meta.id, revision: project.meta.revision, slide: { ...slide, title, items: rest.map(text => ({ text })) }, title })
+}
+
+/** 主题与母版写回：`none`/`default` 表示不覆盖，空清单直接跳过。 */
+async function applyPicked(deps: StageDeps, projectId: string, request: NewProjectRequest): Promise<void> {
+ const picked = [
+  request.themeId !== '' && request.themeId !== 'none' && request.themeId !== 'default'
+   ? { type: 'set-theme' as const, themeId: request.themeId, scope: 'deck' as const }
+   : null,
+  request.templateId !== '' && request.templateId !== 'none'
+   ? { type: 'set-master' as const, masterId: request.templateId, scope: 'deck' as const }
+   : null,
+ ].filter(item => item !== null)
+ if (picked.length === 0) return
+ const fresh = await deps.ppt.load(projectId)
+ await deps.ppt.applyOps(projectId, fresh.meta.revision, picked)
+}
+
+/** PPT 建工程：导入 pptx 或建 deck，再补首屏与主题/母版。 */
+async function createPptProject(deps: StageDeps, request: NewProjectRequest): Promise<string> {
+ if (request.source !== 'blueprint' && request.file !== null) {
+  const imported = await deps.ppt.importPptx(request.file, request.title)
+  return imported.meta.id
+ }
+ const project = await deps.ppt.create(request.title)
+ await writeFirstSlide(deps, project, request)
+ await applyPicked(deps, project.meta.id, request)
+ return project.meta.id
+}
+
 /** 建工程：PPT 走 deck 创建，其余三工位走载荷创建。 */
 async function createFrom(deps: StageDeps, request: NewProjectRequest): Promise<string> {
- if (request.kind === 'ppt') {
-  if (request.source !== 'blueprint' && request.file !== null) {
-   const imported = await deps.ppt.importPptx(request.file, request.title)
-   return imported.meta.id
-  }
-  const project = await deps.ppt.create(request.title)
-  const slide = project.deck.slides[0]
-  if (slide !== undefined && request.outline.length > 0) {
-   const [head, ...rest] = request.outline
-   const next = { ...slide, title: head ?? request.title, items: rest.map(text => ({ text })) }
-   await deps.ppt.saveSlide({ id: project.meta.id, revision: project.meta.revision, slide: next, title: head ?? request.title })
-  }
-  const picked = [
-   request.themeId !== '' && request.themeId !== 'none' && request.themeId !== 'default'
-    ? { type: 'set-theme' as const, themeId: request.themeId, scope: 'deck' as const }
-    : null,
-   request.templateId !== '' && request.templateId !== 'none'
-    ? { type: 'set-master' as const, masterId: request.templateId, scope: 'deck' as const }
-    : null,
-  ].filter(item => item !== null)
-  if (picked.length > 0) {
-   const fresh = await deps.ppt.load(project.meta.id)
-   await deps.ppt.applyOps(project.meta.id, fresh.meta.revision, picked)
-  }
-  return project.meta.id
- }
+ if (request.kind === 'ppt') return createPptProject(deps, request)
  const payload = payloadOf(request) as Parameters<StationClient['create']>[2]
  const created = await deps.station.create(request.kind as 'page' | 'card' | 'text', request.title, payload)
  return created.meta.id
@@ -246,22 +258,27 @@ function applyThemeRequest(deps: StageDeps, kind: WorkKind, themeId: string, nam
   .finally(() => sets.setBusy(false))
 }
 
-function useStartState(deps: StageDeps, kind: WorkKind): StartState {
- const React = deps.React
- const [busy, setBusy] = React.useState(false)
- const [error, setError] = React.useState('')
- const [catalog, setCatalog] = React.useState<StyleCatalogView | null>(null)
-
- React.useEffect(() => {
+/** 主题目录：取不到就标记不可用，模板页如实说明原因。 */
+function useStyleCatalog(deps: StageDeps): StyleCatalogView | null {
+ const [catalog, setCatalog] = deps.React.useState<StyleCatalogView | null>(null)
+ deps.React.useEffect(() => {
   let alive = true
   void deps.ppt.styles().then(next => { if (alive) setCatalog(next) }).catch(() => {
    if (alive) setCatalog({ available: false, themes: [], blueprints: [], templates: [], reason: null })
   })
   return () => { alive = false }
  }, [])
+ return catalog
+}
 
- const sets: StartSets = { setBusy, setError }
-
+/** 开始页的常驻对话与右侧停靠列；批注等会话 id 回来后再发。 */
+function useStartDock(deps: StageDeps, kind: WorkKind): {
+ Inline: unknown
+ workspace: StationWorkspace
+ browser: ReturnType<typeof useStationBrowser>
+ onReady: (api: InlineApi) => void
+} {
+ const React = deps.React
  // 组件实例只建一次：每帧新建组件类型会让输入框重挂、丢焦点。
  const inlineRef = React.useRef<unknown>(null)
  const Inline = ensureInlineComponent(deps, inlineRef)
@@ -272,49 +289,50 @@ function useStartState(deps: StageDeps, kind: WorkKind): StartState {
  })
  const inlineApiRef = React.useRef<InlineApi | null>(null)
  const pendingRef = React.useRef<string>('')
- const browser = useStationBrowser({
-  React,
-  t: deps.t,
+ const browser = useStationBrowser(browserDockArgs(deps, {
   kind: kind === 'page' ? 'page' : 'text',
-  fetchImpl: deps.fetchImpl,
-  ...(deps.chat === undefined ? {} : { chat: deps.chat }),
-  ...(deps.sessions === undefined ? {} : { sessions: deps.sessions }),
-  ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }),
   inlineApiRef,
   pendingRef,
   // 开始页的对话常驻，不存在“先打开对话”这一步。
   openChat: () => {},
   // 首页网页保留工作区入口；默认收起，用户点右缘再展开。
   showWorkspace: true,
- }, workspace.panel)
- const onReady = (api: InlineApi): void => {
-  inlineApiRef.current = api
-  const pending = pendingRef.current
-  if (pending !== '' && api.conversationId !== '') {
-   pendingRef.current = ''
-   api.send(pending)
-  }
- }
- // 新建表单同理：右栏常驻，任何一次仓更新都不能把用户正在填的字段重挂掉。
- // 切工位（kind 变化）时才重建，避免把上一页的字段默认带过来。
+ }), workspace.panel)
+ const onReady = makeReadyBridge(inlineApiRef, pendingRef)
+ return { Inline, workspace, browser, onReady }
+}
+
+/** 右栏新建表单：同样常驻，切工位时才重建，避免把上一页字段默认带过来。 */
+function useNewProjectPanel(deps: StageDeps, kind: WorkKind, catalog: StyleCatalogView | null, sets: StartSets): unknown {
+ const React = deps.React
  const dialogRef = React.useRef<{ kind: WorkKind | ''; component: unknown }>({ kind: '', component: null })
  const catalogRef = React.useRef<StyleCatalogView | null>(catalog)
  catalogRef.current = catalog
- if (dialogRef.current.kind !== kind) {
-  dialogRef.current = {
+ if (dialogRef.current.kind === kind) return dialogRef.current.component
+ dialogRef.current = {
+  kind,
+  component: createNewProjectDialog({
+   React,
+   t: deps.t,
    kind,
-   component: createNewProjectDialog({
-    React,
-    t: deps.t,
-    kind,
-    prefs: readPrefs(),
-    variant: 'panel',
-    styles: () => catalogRef.current ?? undefined,
-    onCreate: request => createRequest(deps, request, sets),
-    onClose: () => deps.store.setNewOpen(false),
-   }),
-  }
+   prefs: readPrefs(),
+   variant: 'panel',
+   styles: () => catalogRef.current ?? undefined,
+   onCreate: request => createRequest(deps, request, sets),
+   onClose: () => deps.store.setNewOpen(false),
+  }),
  }
+ return dialogRef.current.component
+}
+
+function useStartState(deps: StageDeps, kind: WorkKind): StartState {
+ const React = deps.React
+ const [busy, setBusy] = React.useState(false)
+ const [error, setError] = React.useState('')
+ const catalog = useStyleCatalog(deps)
+ const sets: StartSets = { setBusy, setError }
+ const dock = useStartDock(deps, kind)
+ const Dialog = useNewProjectPanel(deps, kind, catalog, sets)
 
  return {
   busy,
@@ -322,11 +340,11 @@ function useStartState(deps: StageDeps, kind: WorkKind): StartState {
   catalog,
   onCreate: request => createRequest(deps, request, sets),
   onApplyTheme: (themeId, name) => applyThemeRequest(deps, kind, themeId, name, sets),
-  Inline,
-  Dialog: dialogRef.current.component,
-  workspace,
-  browser,
-  onReady,
+  Inline: dock.Inline,
+  Dialog,
+  workspace: dock.workspace,
+  browser: dock.browser,
+  onReady: dock.onReady,
  }
 }
 
@@ -352,62 +370,74 @@ function renderExamples(deps: StageDeps, page: PageId, kind: WorkKind): unknown 
 /** 工位标记，压在标题左侧的玻璃小方块里。 */
 const HERO_GLYPH: Record<WorkKind, string> = { page: '▤', ppt: '◫', card: '▭', text: '¶' }
 
+/** 右栏：收起时列出可用入口，展开时挂新建表单。 */
+function startRail(deps: StageDeps, args: {
+ kind: WorkKind
+ Dialog: unknown
+ railOpen: boolean
+ head: string
+ hint: string
+}): unknown {
+ const { kind, Dialog, railOpen, head, hint } = args
+ const routes = kind === 'ppt' ? ['blueprint', 'import', 'pptx'] : ['blueprint']
+ return el(deps, 'aside', { className: 'dsd-start-rail', 'data-open': String(railOpen), 'aria-label': head },
+  el(deps, 'div', { className: 'dsd-start-rail-head' },
+   el(deps, 'div', { className: 'dsd-start-rail-title' },
+    el(deps, 'h2', { id: 'dsd-start-new-title' }, head),
+    el(deps, 'p', { className: 'dsd-start-rail-note' }, hint),
+   ),
+   el(deps, 'button', {
+    type: 'button',
+    className: 'dsd-btn dsd-btn-primary dsd-start-new',
+    'aria-expanded': String(railOpen),
+    'aria-controls': 'dsd-start-new-title',
+    onClick: () => deps.store.setNewOpen(!railOpen),
+   }, deps.t(railOpen ? 'start.new.collapse' : 'start.new')),
+  ),
+  railOpen
+   ? deps.React.createElement(Dialog, null)
+   : el(deps, 'ul', { className: 'dsd-start-rail-routes' },
+      ...routes.map(id => el(deps, 'li', { key: id, className: 'dsd-start-rail-route' },
+       el(deps, 'span', { className: 'dsd-start-rail-dot', 'aria-hidden': 'true' }, '·'),
+       deps.t(id === 'import' ? 'new.tab.import' : id === 'pptx' ? 'new.tab.pptx' : 'new.tab.blueprint'),
+      )),
+     ),
+ )
+}
+
+/** 开始页正文：标识、错误提示、常驻对话与示例。 */
+function startMain(deps: StageDeps, page: PageId, kind: WorkKind, state: StartState): unknown {
+ return el(deps, 'section', { className: 'dsd-start-main' },
+  el(deps, 'header', { className: 'dsd-start-head' },
+   el(deps, 'div', { className: 'dsd-start-ident' },
+    el(deps, 'h1', { 'data-dsd-heading': '', tabIndex: -1 }, deps.t(findPage(page).labelKey)),
+    el(deps, 'span', { className: 'dsd-start-icon', 'aria-hidden': 'true' }, HERO_GLYPH[kind]),
+   ),
+  ),
+  state.error === '' ? null : el(deps, 'p', { className: 'dsd-error', role: 'alert' }, state.error),
+  state.Inline === null
+   ? el(deps, 'p', { className: 'dsd-start-offline' }, deps.t('start.composer.offline'))
+   : el(deps, 'div', { className: 'dsd-start-chat' }, deps.React.createElement(state.Inline, {
+      session: state.workspace.session,
+      onBusy: state.workspace.setChatBusy,
+      onReady: state.onReady,
+     })),
+  renderExamples(deps, page, kind),
+ )
+}
+
 function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, state: StartState): unknown {
- const isPpt = kind === 'ppt'
  const profile = stationProfile(kind)
- const Dialog = state.Dialog
- const Drawer = createWorksDrawer({ React: deps.React, t: deps.t, store: deps.store })
- const snapshot = deps.store.get()
- const railOpen = snapshot.newOpen
  const showRail = profile.rail === 'side'
- const head = deps.t(isPpt ? 'new.head.ppt' : 'new.head.station')
- const hint = deps.t(isPpt ? 'new.hint.ppt' : 'new.hint.station')
+ const head = deps.t(kind === 'ppt' ? 'new.head.ppt' : 'new.head.station')
+ const hint = deps.t(kind === 'ppt' ? 'new.hint.ppt' : 'new.hint.station')
  const rootStyle = { gridTemplateColumns: profile.columns, maxWidth: profile.maxWidth, ...(showRail ? {} : { margin: '0 auto' }) }
  const pageNode = el(deps, 'div', { className: `dsd-page dsd-page-start dsd-start-fill${showRail ? ' dsd-start-split' : ' dsd-start-center'}`, 'data-station': kind, style: rootStyle },
-  el(deps, 'section', { className: 'dsd-start-main' },
-   el(deps, 'header', { className: 'dsd-start-head' },
-    el(deps, 'div', { className: 'dsd-start-ident' },
-     el(deps, 'h1', { 'data-dsd-heading': '', tabIndex: -1 }, deps.t(findPage(page).labelKey)),
-     el(deps, 'span', { className: 'dsd-start-icon', 'aria-hidden': 'true' }, HERO_GLYPH[kind]),
-    ),
-   ),
-   state.error === '' ? null : el(deps, 'p', { className: 'dsd-error', role: 'alert' }, state.error),
-   state.Inline === null
-    ? el(deps, 'p', { className: 'dsd-start-offline' }, deps.t('start.composer.offline'))
-    : el(deps, 'div', { className: 'dsd-start-chat' }, deps.React.createElement(state.Inline, {
-       session: state.workspace.session,
-       onBusy: state.workspace.setChatBusy,
-       onReady: state.onReady,
-      })),
-   renderExamples(deps, page, kind),
-  ),
-  showRail ? el(deps, 'aside', { className: 'dsd-start-rail', 'data-open': String(railOpen), 'aria-label': head },
-   el(deps, 'div', { className: 'dsd-start-rail-head' },
-    el(deps, 'div', { className: 'dsd-start-rail-title' },
-     el(deps, 'h2', { id: 'dsd-start-new-title' }, head),
-     el(deps, 'p', { className: 'dsd-start-rail-note' }, hint),
-    ),
-    el(deps, 'button', {
-     type: 'button',
-     className: 'dsd-btn dsd-btn-primary dsd-start-new',
-     'aria-expanded': String(railOpen),
-     'aria-controls': 'dsd-start-new-title',
-     onClick: () => deps.store.setNewOpen(!railOpen),
-    }, deps.t(railOpen ? 'start.new.collapse' : 'start.new')),
-   ),
-   railOpen
-    ? deps.React.createElement(Dialog, null)
-    : el(deps, 'ul', { className: 'dsd-start-rail-routes' },
-       ...(isPpt ? ['blueprint', 'import', 'pptx'] : ['blueprint']).map(id => el(deps, 'li', { key: id, className: 'dsd-start-rail-route' },
-        el(deps, 'span', { className: 'dsd-start-rail-dot', 'aria-hidden': 'true' }, '·'),
-        deps.t(id === 'import' ? 'new.tab.import' : id === 'pptx' ? 'new.tab.pptx' : 'new.tab.blueprint'),
-       )),
-      ),
-  ) : null,
+  startMain(deps, page, kind, state),
+  showRail ? startRail(deps, { kind, Dialog: state.Dialog, railOpen: deps.store.get().newOpen, head, hint }) : null,
  )
- const shellStyle = state.browser.width > 0
-  ? { '--dsd-dock-w': `${String(state.browser.width)}px` }
-  : undefined
+ const shellStyle = state.browser.width > 0 ? { '--dsd-dock-w': `${String(state.browser.width)}px` } : undefined
+ const Drawer = createWorksDrawer({ React: deps.React, t: deps.t, store: deps.store })
  return el(deps, 'div', {
   className: 'dsd-start-shell',
   'data-station': kind,

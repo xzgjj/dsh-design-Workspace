@@ -6,7 +6,6 @@
  */
 import { build } from 'esbuild'
 import { mkdir } from 'node:fs/promises'
-import { resolve } from 'node:path'
 
 const shared = {
   bundle: true,
@@ -243,12 +242,21 @@ await build({
 
 // 追踪三件套、CLI 与模型路由：纯逻辑，单独成包便于单测直接 import，不把整个 host 入口拖进测试。
 for (const [entry, outfile] of [
+  // 路由前缀与路径拼装的唯一出口；单测直接验证拼接形状。
+  ['src/shared/api-paths.ts', 'lib/api-paths.js'],
   ['src/shared/trace.ts', 'lib/trace-shared.js'],
   ['src/host/trace/store.ts', 'lib/trace-store.js'],
   ['src/host/trace/recorder.ts', 'lib/trace-recorder.js'],
   ['src/cli/trace.ts', 'lib/cli-trace.js'],
   ['src/client/design-prefs.ts', 'lib/design-prefs.js'],
   ['src/shared/canvas-save.ts', 'lib/canvas-save.js'],
+  // 画布保存状态机（P31-C4 从 save-bridge 拆出）：单独成包，单测直接 import。
+  ['src/canvas-drawai/save-state.ts', 'lib/canvas-save-state.js'],
+  // 对话共用钩子与桥接（P31-D）：就绪交接与停靠入参拼装是纯函数，可脱离浏览器验证。
+  ['src/client/conversation/chat-hooks.ts', 'lib/chat-hooks.js'],
+  // 工位保存与动作（P31-C7 从 station/view 拆出）：状态提示与检查汇总可在 Node 里直测。
+  ['src/client/station/save.ts', 'lib/station-save.js'],
+  ['src/client/station/actions.ts', 'lib/station-actions.js'],
   ['src/client/open-work.ts', 'lib/open-work.js'],
   ['src/client/nav.ts', 'lib/nav.js'],
   // 画布页是否叠页面层的纯决策（P30 命中层修复）：单独成包，单测直接 import。
@@ -319,22 +327,4 @@ for (const [entry, outfile] of [
   const { buildDrawaiCanvas } = await import('./vendor-drawai/build-canvas.mjs')
   await buildDrawaiCanvas()
 }
-
-// 内置画布（Excalidraw，保留回看）：自带 React，单独成包交给 iframe 独占，不混进主 bundle。
-// 包的 `./index.css` 带 development/production 条件，esbuild 只认 default，必须显式重定向。
-await build({
-  ...shared,
-  entryPoints: ['src/canvas/index.ts'],
-  outfile: 'lib/canvas.js',
-  platform: 'browser',
-  format: 'iife',
-  target: 'es2022',
-  minify: true,
-  sourcemap: false,
-  alias: {
-    '@excalidraw/excalidraw/index.css': resolve('node_modules/@excalidraw/excalidraw/dist/prod/index.css'),
-  },
-  // 字体内联成 data URI：桌面端离线可用，也不再需要单独的字体路由。
-  loader: { '.woff2': 'dataurl', '.woff': 'dataurl', '.ttf': 'dataurl' },
-})
 

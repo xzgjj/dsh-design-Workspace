@@ -60,7 +60,6 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@excalidraw/excalidraw": "^0.18.1",
     "hono": "4.13.23",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

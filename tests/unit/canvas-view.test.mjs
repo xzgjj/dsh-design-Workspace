@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { canvasSrc, canvasTargetSrc, drawaiCanvasSrc, createCanvasHost } from '../../lib/canvas-view.js'
+import { canvasTargetSrc, drawaiCanvasSrc, createCanvasHost } from '../../lib/canvas-view.js'
 
 const t = (key, params) => (params === undefined ? key : `${key}${JSON.stringify(params)}`)
 
@@ -47,8 +47,6 @@ function pick(node, needle) {
 }
 
 test('地址拼装：工程 id 走编码，路径可选，重载代数只加缓存前缀', () => {
-  assert.equal(canvasSrc('des-abc123'), '/des-design/api/canvas/page?projectId=des-abc123')
-  assert.equal(canvasSrc('a b'), '/des-design/api/canvas/page?projectId=a%20b')
   assert.equal(drawaiCanvasSrc('des-abc123'), '/des-design/api/canvas/drawai/page?projectId=des-abc123')
   assert.equal(drawaiCanvasSrc(null), '/des-design/api/canvas/drawai/page')
   assert.equal(

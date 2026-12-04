@@ -6,12 +6,13 @@
  */
 
 import type { Deck, EngineStatusView, ExportView, FrameCandidate, Slide, WorkbenchProject } from '../../shared/contract.js'
+import { API_PREFIX } from '../../shared/api-paths.js'
 import type { FetchLike } from '../types.js'
 import type { ExportJobView } from '../../shared/jobs.js'
 
 export type { ExportJobView, ExportJobState } from '../../shared/jobs.js'
 
-const API = '/des-design/api'
+const API = API_PREFIX
 
 function postBody(value: unknown): Record<string, unknown> {
  return { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) }

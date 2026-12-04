@@ -16,7 +16,8 @@ import { fileURLToPath } from 'node:url'
 
 import type { Hono } from 'hono'
 
-import { API_PREFIX, PROJECT_ID_PATTERN } from '../../shared/contract.js'
+import { API_PREFIX } from '../../shared/api-paths.js'
+import { PROJECT_ID_PATTERN } from '../../shared/contract.js'
 import { DesDesignError, statusFor } from '../errors.js'
 import { jsonError } from '../http.js'
 import { guardMethod } from './guard.js'

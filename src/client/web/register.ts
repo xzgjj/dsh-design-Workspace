@@ -11,6 +11,7 @@
 import type { ReactApi, Translate, FetchLike, ClientContext } from '../types.js'
 import type { AnnotationDispatchPort } from './ports.js'
 import { createWebPreviewTab, type PreviewTabProps } from './preview-tab.js'
+import { projectPagePath } from '../../shared/api-paths.js'
 
 /** 页签类型 id；与插件命名保持同一前缀，避免与内置类型抢名字。 */
 export const PREVIEW_TAB_ID = 'des-design:web'
@@ -68,7 +69,7 @@ export interface PreviewRequest {
 /** 页面直出 URL：同源 iframe 直接加载。 */
 export function previewUrlOf(request: PreviewRequest): string {
   const page = request.page ?? 'page.html'
-  return `/des-design/api/projects/${encodeURIComponent(request.projectId)}/page/${encodeURIComponent(page)}`
+  return projectPagePath(request.projectId, page)
 }
 
 /**

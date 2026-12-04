@@ -36,6 +36,7 @@ import { pickFolder, type NativeDirectoryPicker } from '../../vendor/rea/host/fo
 import { ConversationStore } from '../../vendor/rea/host/history.js'
 import { saveDroppedFile } from '../../vendor/rea/host/imports.js'
 import { handleApi, statusForError, type RouteDeps } from '../../vendor/rea/host/routes.js'
+import { REA_PREFIX } from '../../shared/api-paths.js'
 import { asSubagentService, interruptSubagent, listSubagents } from '../../vendor/rea/host/subagents.js'
 import { modelAttrs, redactAttrs, type TraceAttrs } from '../../shared/trace.js'
 import type { TraceRecorder } from '../trace/recorder.js'
@@ -266,9 +267,9 @@ function errorPayloadOf(error: unknown): { status: number; payload: unknown } {
  * @param routeDeps - rea 的服务依赖面。
  */
 export function mountReaRoutes(app: Hono, routeDeps: RouteDeps): void {
-  app.all('/des-design/api/rea/*', async context => {
+  app.all(`${REA_PREFIX}/*`, async context => {
     const url = new URL(context.req.url)
-    const suffix = url.pathname.slice('/des-design/api/rea'.length)
+    const suffix = url.pathname.slice(REA_PREFIX.length)
     const target = `/rea/api${suffix}${url.search}`
 
     if (target === '/rea/api/restart') {

@@ -127,6 +127,168 @@ function annoNode(context: {
   )
 }
 
+/** 顶栏：刷新 / 地址 / 打开 / 缩放 / 新页签。 */
+function chromeNode(
+  deps: BrowserViewDeps,
+  props: BrowserViewProps,
+  io: { address: string; onAddress: (value: string) => void; onRefresh: () => void; onGo: () => void },
+): unknown {
+  const h = deps.React.createElement
+  return h('div', { className: 'dsd-browser-chrome' },
+    h('button', {
+      type: 'button',
+      className: 'dsd-browser-icon',
+      title: deps.t('browser.refresh'),
+      'aria-label': deps.t('browser.refresh'),
+      onClick: io.onRefresh,
+    }, '↻'),
+    h('input', {
+      className: 'dsd-browser-address',
+      value: io.address === '' ? addressLabel(props.request, props.manual ?? '') : io.address,
+      placeholder: deps.t('browser.address.placeholder'),
+      'aria-label': deps.t('browser.address.placeholder'),
+      onChange: (event: { target?: { value?: string } }) => io.onAddress(String(event.target?.value ?? '')),
+      onKeyDown: (event: { key?: string; preventDefault?: () => void }) => {
+        if (event.key !== 'Enter') return
+        event.preventDefault?.()
+        io.onGo()
+      },
+    }),
+    h('button', { type: 'button', className: 'dsd-browser-go', onClick: io.onGo }, deps.t('browser.open')),
+    zoomNode(deps, props.zoom, props.onZoom),
+    props.request !== null && deps.onOpenTab !== undefined
+      ? h('button', {
+        type: 'button',
+        className: 'dsd-browser-icon',
+        title: deps.t('web.tab.title'),
+        'aria-label': deps.t('web.tab.title'),
+        onClick: () => deps.onOpenTab?.(props.request as BrowserRequest),
+      }, '⧉')
+      : null,
+  )
+}
+
+/** 内容区：空白态给一行提示；否则是 iframe，key 里带 revision 以便强制重载。 */
+function bodyNode(
+  deps: BrowserViewDeps,
+  props: BrowserViewProps,
+  io: { blank: boolean; manual: string; reload: number; frameRef: { current: HTMLIFrameElement | null }; src: { src?: string; srcDoc?: string } },
+): unknown {
+  const h = deps.React.createElement
+  if (io.blank) {
+    return h('div', { className: 'dsd-browser-empty' }, h('span', { className: 'dsd-browser-empty-hint' }, deps.t('browser.address.placeholder')))
+  }
+  return h('div', { className: 'dsd-browser-viewport' },
+    h('iframe', {
+      key: `${io.manual}|${String(io.reload)}|${String(props.refreshToken)}|${props.request?.url ?? ''}`,
+      ref: io.frameRef,
+      className: 'dsd-browser-frame',
+      title: props.request?.title ?? deps.t('dock.browser'),
+      style: zoomFrameStyle(props.zoom),
+      ...io.src,
+    }),
+  )
+}
+
+/** 批注可用的前提：页面来自本工程（手动地址与跨源页都读不到 DOM）。 */
+function idsOf(props: BrowserViewProps, manual: string): { projectId: string; page: string } | null {
+  if (manual !== '' || props.request === null) return null
+  return { projectId: props.request.projectId, page: props.request.page }
+}
+
+/** 批注关闭时的原因：没有页面，或页面跨源。 */
+function reasonOf(deps: BrowserViewDeps, ids: { projectId: string } | null, manual: string): string {
+  if (ids !== null) return ''
+  return manual === '' ? deps.t('browser.annotate.noPage') : deps.t('browser.annotate.external')
+}
+
+/** 地址栏提交：非法输入只提示；回到当前工程页则退出手动浏览。 */
+function submitAddress(
+  deps: BrowserViewDeps,
+  props: BrowserViewProps,
+  io: {
+    address: string
+    navigate: (manual: string) => void
+    setAddress: (value: string) => void
+    setNote: (value: string) => void
+    setEnabled: (value: boolean) => void
+  },
+): void {
+  const made = resolveAddress(io.address)
+  if (made.kind === 'invalid') {
+    io.setNote(deps.t('browser.address.invalid'))
+    return
+  }
+  // 输入回当前工程页：退出"手动浏览"模式，批注重新可用。
+  const backToOwnPage = props.request !== null && made.kind === 'page' && made.url === props.request.url
+  io.navigate(backToOwnPage ? '' : made.url)
+  io.setAddress(made.url)
+  io.setNote(backToOwnPage || made.kind !== 'external' ? '' : deps.t('browser.annotate.external'))
+  io.setEnabled(false)
+}
+
+/** 面板状态：地址草稿、批注会话、是否空白、地址栏提交。 */
+function useBrowserSession(deps: BrowserViewDeps, props: BrowserViewProps) {
+  const React = deps.React
+  const [enabled, setEnabled] = React.useState(false)
+  const [address, setAddress] = React.useState('')
+  const [reload, setReload] = React.useState(0)
+  const [note, setNote] = React.useState('')
+  const frameRef = React.useRef<HTMLIFrameElement | null>(null)
+  const zoomRef = React.useRef<number>(props.zoom)
+  zoomRef.current = props.zoom
+
+  // 切页签/生成新版/地址变化：清掉输入的草稿，地址栏回到当前页对象。
+  React.useEffect(() => {
+    setAddress('')
+    setReload(0)
+    setNote('')
+  }, [props.activeId, props.request?.url, props.manual])
+
+  const manual = props.manual ?? ''
+  const ids = idsOf(props, manual)
+  // 新 revision 直接进 iframe key：key 变化会重建 frame，避免"同一地址读缓存"。
+  const session = useAnnotationSession({
+    React,
+    t: deps.t,
+    fetchImpl: deps.fetchImpl,
+    ids,
+    frameRef,
+    zoomRef,
+    enabled,
+    visible: props.visible,
+    reloadKey: `${String(props.refreshToken)}:${manual}`,
+    pageTitle: props.request?.title ?? '',
+    pageUrl: manual === '' ? (props.request?.url ?? '') : manual,
+    ...(deps.onSend === undefined ? {} : { dispatch: deps.onSend }),
+  })
+
+  const go = (): void => submitAddress(deps, props, {
+    address,
+    navigate: props.onNavigate ?? ((): void => {}),
+    setAddress,
+    setNote,
+    setEnabled,
+  })
+
+  return {
+    enabled,
+    setEnabled,
+    address,
+    setAddress,
+    reload,
+    setReload,
+    note,
+    manual,
+    session,
+    blank: isBlank(props.request) && manual === '',
+    reason: reasonOf(deps, ids, manual),
+    src: srcOf(props.request, manual, reload),
+    frameRef,
+    go,
+  }
+}
+
 /**
  * 创建浏览器面板组件。
  *
@@ -136,144 +298,56 @@ export function createBrowserView(deps: BrowserViewDeps): (props: BrowserViewPro
   const h = deps.React.createElement
 
   return function BrowserView(props: BrowserViewProps): unknown {
-    const React = deps.React
-    const [enabled, setEnabled] = React.useState(false)
-    const [address, setAddress] = React.useState('')
-    const [reload, setReload] = React.useState(0)
-    const [note, setNote] = React.useState('')
-    const frameRef = React.useRef<HTMLIFrameElement | null>(null)
-    const zoomRef = React.useRef<number>(props.zoom)
-    zoomRef.current = props.zoom
+    const panel = useBrowserSession(deps, props)
 
-    // 切页签/生成新版/地址变化：清掉输入的草稿，地址栏回到当前页对象。
-    React.useEffect(() => {
-      setAddress('')
-      setReload(0)
-      setNote('')
-    }, [props.activeId, props.request?.url, props.manual])
-
-    const manual = props.manual ?? ''
-    const navigate = props.onNavigate ?? ((): void => {})
-    // 新 revision 直接进 iframe key：key 变化会重建 frame，避免"同一地址读缓存"。
-    const ids = manual === '' && props.request !== null
-      ? { projectId: props.request.projectId, page: props.request.page }
-      : null
-    const session = useAnnotationSession({
-      React,
-      t: deps.t,
-      fetchImpl: deps.fetchImpl,
-      ids,
-      frameRef,
-      zoomRef,
-      enabled,
-      visible: props.visible,
-      reloadKey: `${String(props.refreshToken)}:${manual}`,
-      pageTitle: props.request?.title ?? '',
-      pageUrl: manual === '' ? (props.request?.url ?? '') : manual,
-      ...(deps.onSend === undefined ? {} : { dispatch: deps.onSend }),
+    const chrome = chromeNode(deps, props, {
+      address: panel.address,
+      onAddress: panel.setAddress,
+      onRefresh: () => panel.setReload(value => value + 1),
+      onGo: panel.go,
     })
-
-    const blank = isBlank(props.request) && manual === ''
-    const reason = ids === null
-      ? (manual === '' ? deps.t('browser.annotate.noPage') : deps.t('browser.annotate.external'))
-      : ''
-    const src = srcOf(props.request, manual, reload)
-
-    const go = (): void => {
-      const made = resolveAddress(address)
-      if (made.kind === 'invalid') {
-        setNote(deps.t('browser.address.invalid'))
-        return
-      }
-      // 输入回当前工程页：退出"手动浏览"模式，批注重新可用。
-      if (props.request !== null && made.kind === 'page' && made.url === props.request.url) {
-        navigate('')
-        setAddress('')
-        setNote('')
-        setEnabled(false)
-        return
-      }
-      navigate(made.url)
-      setAddress(made.url)
-      setNote(made.kind === 'external' ? deps.t('browser.annotate.external') : '')
-      setEnabled(false)
-    }
-
-    const chrome = h('div', { className: 'dsd-browser-chrome' },
-      h('button', {
-        type: 'button',
-        className: 'dsd-browser-icon',
-        title: deps.t('browser.refresh'),
-        'aria-label': deps.t('browser.refresh'),
-        onClick: () => setReload(value => value + 1),
-      }, '↻'),
-      h('input', {
-        className: 'dsd-browser-address',
-        value: address === '' ? addressLabel(props.request, manual) : address,
-        placeholder: deps.t('browser.address.placeholder'),
-        'aria-label': deps.t('browser.address.placeholder'),
-        onChange: (event: { target?: { value?: string } }) => setAddress(String(event.target?.value ?? '')),
-        onKeyDown: (event: { key?: string; preventDefault?: () => void }) => {
-          if (event.key !== 'Enter') return
-          event.preventDefault?.()
-          go()
-        },
-      }),
-      h('button', { type: 'button', className: 'dsd-browser-go', onClick: go }, deps.t('browser.open')),
-      zoomNode(deps, props.zoom, props.onZoom),
-      props.request !== null && deps.onOpenTab !== undefined
-        ? h('button', {
-          type: 'button',
-          className: 'dsd-browser-icon',
-          title: deps.t('web.tab.title'),
-          'aria-label': deps.t('web.tab.title'),
-          onClick: () => deps.onOpenTab?.(props.request as BrowserRequest),
-        }, '⧉')
-        : null,
-    )
 
     const annotation = annoNode({
       deps,
-      session,
-      enabled,
-      reason,
+      session: panel.session,
+      enabled: panel.enabled,
+      reason: panel.reason,
       hasSender: deps.onSend !== undefined,
-      onToggle: () => setEnabled(!enabled),
+      onToggle: () => panel.setEnabled(!panel.enabled),
     })
 
-    const body = blank
-      ? h('div', { className: 'dsd-browser-empty' }, h('span', { className: 'dsd-browser-empty-hint' }, deps.t('browser.address.placeholder')))
-      : h('div', { className: 'dsd-browser-viewport' },
-        h('iframe', {
-          key: `${manual}|${String(reload)}|${String(props.refreshToken)}|${props.request?.url ?? ''}`,
-          ref: frameRef,
-          className: 'dsd-browser-frame',
-          title: props.request?.title ?? deps.t('dock.browser'),
-          style: zoomFrameStyle(props.zoom),
-          ...src,
-        }),
-      )
+    const body = bodyNode(deps, props, {
+      blank: panel.blank,
+      manual: panel.manual,
+      reload: panel.reload,
+      frameRef: panel.frameRef,
+      src: panel.src,
+    })
 
-    const currentBubble = session.bubble
-    const bubble = currentBubble === null || session.api === null
+    const currentBubble = panel.session.bubble
+    const bubble = currentBubble === null || panel.session.api === null
       ? null
       : renderBubble({
         h,
         t: deps.t,
         state: currentBubble,
-        onNote: value => session.setBubble({ ...currentBubble, note: value }),
-        onSave: session.saveNote,
-        onDrop: session.dropBubble,
-        onClose: () => session.setBubble(null),
+        onNote: value => panel.session.setBubble({ ...currentBubble, note: value }),
+        onSave: panel.session.saveNote,
+        onDrop: panel.session.dropBubble,
+        onClose: () => panel.session.setBubble(null),
       })
 
-    const error = session.error !== '' ? session.error : note
-    return h('div', { className: 'dsd-browser', 'data-visible': String(props.visible), 'data-annotate': String(enabled) },
-      chrome,
-      annotation,
-      error === '' ? null : h('p', { className: 'dsd-error dsd-browser-error', role: 'alert' }, error),
-      body,
-      bubble,
+    const error = panel.session.error !== '' ? panel.session.error : panel.note
+    return h('div', {
+      className: 'dsd-browser',
+      'data-visible': String(props.visible),
+      'data-annotate': String(panel.enabled),
+    },
+    chrome,
+    annotation,
+    error === '' ? null : h('p', { className: 'dsd-error dsd-browser-error', role: 'alert' }, error),
+    body,
+    bubble,
     )
   }
 }

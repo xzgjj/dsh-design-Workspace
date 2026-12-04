@@ -37,7 +37,9 @@ test('五个页签的文案都在，且顺序与规格一致', async () => {
 
 test('画面走 ppt01 实时路由，不再只依赖导出后的 preview', async () => {
   const text = await bundle()
-  assert.match(text, /\/des-design\/api\/ppt01/)
+  // 前缀由 shared/contract 拼出：分别核前缀与 ppt01 段，避免锁死拼接写法。
+  assert.match(text, /\/des-design\/api/)
+  assert.match(text, /\/ppt01/)
   assert.match(text, /projects\/:?/)
   assert.match(text, /frames/)
 })

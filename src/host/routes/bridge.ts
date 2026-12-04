@@ -8,7 +8,7 @@
 
 import type { Hono } from 'hono'
 
-import { API_PREFIX } from '../../shared/contract.js'
+import { API_PREFIX } from '../../shared/api-paths.js'
 import { DesDesignError } from '../errors.js'
 import { jsonOk } from '../http.js'
 import { guardMethod } from './guard.js'

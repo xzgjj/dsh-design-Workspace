@@ -158,6 +158,85 @@ function boundThinking(text: string): string {
   return text.length <= THINKING_LIMIT ? text : `${text.slice(0, THINKING_LIMIT)}…`
 }
 
+/** 上下文注入按批替换：同一回合只留最新一组。 */
+function applyContext(items: ActivityView[], event: Extract<RunEventView, { type: 'context' }>): ActivityView[] {
+  const rows: ActivityView[] = event.items.map((item: ContextView) => ({
+    id: `context-${item.id}`,
+    kind: 'context',
+    label: '上下文注入',
+    text: item.detail === null || item.detail === '' ? item.label : `${item.label} · ${item.detail}`,
+    at: event.at,
+    state: 'done',
+  }))
+  return bound([...items.filter(item => item.kind !== 'context'), ...rows])
+}
+
+/** 思考块按 `turn-step-index` 归并，增量续写并限长。 */
+function applyThinking(items: ActivityView[], event: Extract<RunEventView, { type: 'thinking' }>): ActivityView[] {
+  const id = `thinking-${event.turn}-${event.step}-${event.index}`
+  const existing = items.find(item => item.id === id)
+  if (existing !== undefined) {
+    return items.map(item => (item.id === id
+      ? { ...item, text: boundThinking(item.text + event.text), at: event.at, state: 'running' }
+      : item))
+  }
+  return bound([
+    ...items,
+    { id, kind: 'thinking', label: '思考', text: boundThinking(event.text), at: event.at, state: 'running' },
+  ])
+}
+
+/** 工具调用：先建 running 行，参数摘要与展开载荷分开存。 */
+function openTool(items: ActivityView[], event: Extract<RunEventView, { type: 'tool' }>): ActivityView[] {
+  return bound([
+    ...items,
+    {
+      id: `tool-${event.callId}`,
+      kind: 'tool',
+      label: toolLabel(event.name),
+      text: toolSummary(event.args),
+      name: event.name,
+      detail: payload(event.args),
+      at: event.at,
+      state: 'running',
+    },
+  ])
+}
+
+/** 工具结果：有行就回填，没行（重放/丢帧）就补一条完整行。 */
+function closeTool(items: ActivityView[], event: Extract<RunEventView, { type: 'tool' }>): ActivityView[] {
+  const id = `tool-${event.callId}`
+  const existing = items.find(item => item.id === id)
+  const result = event.result ?? ''
+  const ok = event.ok
+  const state = ok === false ? 'failed' : 'done'
+  if (existing === undefined) {
+    return bound([
+      ...items,
+      {
+        id,
+        kind: 'tool',
+        label: toolLabel(event.name),
+        text: oneLine(result, SUMMARY_LIMIT),
+        name: event.name,
+        output: payload(result),
+        at: event.at,
+        state,
+      },
+    ])
+  }
+  return items.map(item => (item.id === id
+    ? {
+        ...item,
+        // 失败行把摘要换成错误标题，避免"看起来成功了"。
+        text: ok === false ? oneLine(result, SUMMARY_LIMIT) : item.text,
+        output: payload(result),
+        at: event.at,
+        state,
+      }
+    : item))
+}
+
 /**
  * 把一条运行事件折进过程行。
  *
@@ -167,85 +246,14 @@ function boundThinking(text: string): string {
  */
 export function applyActivity(items: ActivityView[], event: RunEventView): ActivityView[] {
   switch (event.type) {
-    case 'context': {
-      const rows: ActivityView[] = event.items.map((item: ContextView) => ({
-        id: `context-${item.id}`,
-        kind: 'context',
-        label: '上下文注入',
-        text: item.detail === null || item.detail === '' ? item.label : `${item.label} · ${item.detail}`,
-        at: event.at,
-        state: 'done',
-      }))
-      return bound([...items.filter(item => item.kind !== 'context'), ...rows])
-    }
-    case 'thinking': {
-      const id = `thinking-${event.turn}-${event.step}-${event.index}`
-      const existing = items.find(item => item.id === id)
-      if (existing !== undefined) {
-        return items.map(item => (item.id === id
-          ? { ...item, text: boundThinking(item.text + event.text), at: event.at, state: 'running' }
-          : item))
-      }
-      return bound([
-        ...items,
-        {
-          id,
-          kind: 'thinking',
-          label: '思考',
-          text: boundThinking(event.text),
-          at: event.at,
-          state: 'running',
-        },
-      ])
-    }
+    case 'context':
+      return applyContext(items, event)
+    case 'thinking':
+      return applyThinking(items, event)
     case 'turn':
       return event.phase === 'end' ? settleActivity(items) : items
-    case 'tool': {
-      const id = `tool-${event.callId}`
-      const existing = items.find(item => item.id === id)
-      if (event.phase === 'call') {
-        return bound([
-          ...items,
-          {
-            id,
-            kind: 'tool',
-            label: toolLabel(event.name),
-            text: toolSummary(event.args),
-            name: event.name,
-            detail: payload(event.args),
-            at: event.at,
-            state: 'running',
-          },
-        ])
-      }
-      const result = event.result ?? ''
-      const ok = event.ok
-      if (existing === undefined) {
-        return bound([
-          ...items,
-          {
-            id,
-            kind: 'tool',
-            label: toolLabel(event.name),
-            text: oneLine(result, SUMMARY_LIMIT),
-            name: event.name,
-            output: payload(result),
-            at: event.at,
-            state: ok === false ? 'failed' : 'done',
-          },
-        ])
-      }
-      return items.map(item => (item.id === id
-        ? {
-            ...item,
-            // 失败行把摘要换成错误标题，避免"看起来成功了"。
-            text: ok === false ? oneLine(result, SUMMARY_LIMIT) : item.text,
-            output: payload(result),
-            at: event.at,
-            state: ok === false ? 'failed' : 'done',
-          }
-        : item))
-    }
+    case 'tool':
+      return event.phase === 'call' ? openTool(items, event) : closeTool(items, event)
     default:
       return items
   }

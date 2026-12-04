@@ -8,6 +8,7 @@
 | `src/client` | unit | node | `tests/unit/model-route.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/client-entry.test.mjs` | fast |
 | `src/shared` | unit | node | `tests/unit/contract.test.mjs` | fast, isolated |
+| `src/shared` | unit | node | `tests/unit/contract-routes.test.mjs` | fast, isolated |
 | `src/host` | unit | node | `tests/unit/status-degradation.test.mjs` | fast, isolated |
 | `src/shared` | unit | node | `tests/unit/ops.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/client-panel.test.mjs` | fast, fake-ctx |
@@ -66,8 +67,8 @@
 | `src/host/services` | integration | node | `tests/integration/annotations-api.test.mjs` | fast, tmpdir, fake-ctx |
 | `src/host/routes` | integration | node | `tests/integration/page-assets.test.mjs` | fast, tmpdir, fake-ctx |
 | `src/client/web` | unit | node | `tests/unit/web-preview.test.mjs` | fast, isolated |
-| `src/host/routes` | integration | node | `tests/integration/canvas-api.test.mjs` | fast, tmpdir, fake-ctx |
 | `src/client/canvas` | unit | node | `tests/unit/canvas-view.test.mjs` | fast, isolated |
+| `src/host/routes` | integration | node | `tests/integration/canvas-legacy-removed.test.mjs` | fast, tmpdir, fake-ctx |
 | `src/shared` | unit | node | `tests/unit/settings.test.mjs` | fast, isolated |
 | `src/host/routes` | integration | node | `tests/integration/settings-api.test.mjs` | fast, tmpdir, fake-ctx |
 | `src/host/conversation` | unit | node | `tests/unit/model-catalog.test.mjs` | fast, isolated |
@@ -97,6 +98,7 @@
 | `src/host` | integration | node | `tests/integration/canvas-drawai-api.test.mjs` | fast, tmpdir |
 | `src/client/canvas` | unit | node | `tests/unit/canvas-save.test.mjs` | fast, isolated |
 | `src/canvas-drawai` | unit | node | `tests/unit/canvas-save-bridge.test.mjs` | fast, tmpdir, fake-ctx |
+| `src/canvas-drawai` | unit | node | `tests/unit/canvas-save-state.test.mjs` | fast, fake-ctx |
 | `src/host/routes` | integration | node | `tests/integration/canvas-save-closure.test.mjs` | fast, tmpdir, fake-ctx |
 | `scripts/vendor-drawai` | unit | node | `tests/unit/canvas-vendor-fix.test.mjs` | fast, isolated |
 | `src/host/routes` | integration | node | `tests/integration/canvas-protocol-repair.test.mjs` | fast, tmpdir, fake-ctx |
@@ -125,6 +127,8 @@
 | `src/client/browser` | unit | node | `tests/unit/annotation-zoom.test.mjs` | fast, isolated |
 | `src/client/station` | unit | node | `tests/unit/station-dock.test.mjs` | fast, isolated |
 | `src/client/station` | unit | node | `tests/unit/station-dock-layout.test.mjs` | fast, isolated |
+| `src/client/station` | unit | node | `tests/unit/station-save-actions.test.mjs` | fast, isolated |
+| `src/client/conversation` | unit | node | `tests/unit/conversation-chat-bridge.test.mjs` | fast, isolated |
 | `src/shared` | unit | node | `tests/unit/ppt-plan.test.mjs` | fast, isolated |
 | `src/shared` | unit | node | `tests/unit/ppt-frame.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/new-project-panel.test.mjs` | fast, isolated |

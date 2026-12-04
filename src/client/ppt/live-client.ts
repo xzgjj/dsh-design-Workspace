@@ -6,8 +6,9 @@
  */
 
 import type { FetchLike } from '../types.js'
+import { apiPath } from '../../shared/api-paths.js'
 
-const BASE = '/des-design/api/ppt01'
+const BASE = apiPath('/ppt01')
 
 /** 帧 HTML 抽取失败时的可读错误，带上状态码便于界面区分"没权限"与"引擎没出图"。 */
 export class FrameError extends Error {

@@ -11,8 +11,9 @@
 import type { FetchLike } from '../types.js'
 import { normalizeDialogue, type TurnView } from '../../shared/chat-view.js'
 import type { SessionSummary } from './session-model.js'
+import { API_PREFIX, REA_PREFIX } from '../../shared/api-paths.js'
 
-const PREFIX = '/des-design/api/rea'
+const PREFIX = REA_PREFIX
 
 /** 会话摘要（带宿主导出的展示名）。 */
 export interface SessionRow extends SessionSummary {
@@ -195,7 +196,7 @@ export function createSessionsClient(deps: { fetchImpl: FetchLike }): SessionsCl
       return typeof path === 'string' && path !== '' ? path : null
     },
     async stationWorkspace(kind) {
-      const response = await deps.fetchImpl(`/des-design/api/station-workspace/${kind}`, { cache: 'no-store' })
+      const response = await deps.fetchImpl(`${API_PREFIX}/station-workspace/${kind}`, { cache: 'no-store' })
       const payload = (await response.json().catch(() => null)) as { ok?: boolean; data?: unknown; error?: { message?: string } } | null
       if (!response.ok || payload?.ok !== true) throw new Error(payload?.error?.message ?? `工位工作区读取失败 (${response.status})`)
       const path = record(payload.data).path

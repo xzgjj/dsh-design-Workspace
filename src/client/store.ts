@@ -6,6 +6,7 @@
  */
 
 import type { ProjectSummary, StatusView } from '../shared/contract.js'
+import { API_PREFIX } from '../shared/api-paths.js'
 import { defaultTab, PAGE_IDS, type PageId } from './nav.js'
 import { selectionAfterPage } from './open-work.js'
 import type { FetchLike, ProjectsPayload, StatusPayload } from './types.js'
@@ -50,7 +51,7 @@ export interface PanelStore {
   loadWorks(limit?: number): Promise<void>
 }
 
-const API = '/des-design/api'
+const API = API_PREFIX
 
 function initialTabs(): Record<PageId, string> {
  return Object.fromEntries(PAGE_IDS.map(id => [id, defaultTab(id) ?? ''])) as Record<PageId, string>

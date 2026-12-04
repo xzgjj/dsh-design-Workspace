@@ -7,7 +7,8 @@
 
 import { Hono } from 'hono'
 
-import { API_PREFIX, type StatusView } from '../shared/contract.js'
+import { API_PREFIX } from '../shared/api-paths.js'
+import type { StatusView } from '../shared/contract.js'
 import { jsonError, jsonFail, jsonOk, methodNotAllowed } from './http.js'
 
 export interface AppDeps {

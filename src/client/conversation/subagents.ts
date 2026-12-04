@@ -6,8 +6,9 @@
  */
 
 import type { FetchLike } from '../types.js'
+import { REA_PREFIX } from '../../shared/api-paths.js'
 
-const PREFIX = '/des-design/api/rea'
+const PREFIX = REA_PREFIX
 
 /** 一个子代理节点。 */
 export interface SubagentRow {

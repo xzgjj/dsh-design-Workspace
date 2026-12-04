@@ -1,0 +1,12 @@
+{
+  "id": "2026-12-04-p31-workspace-refactor-tests",
+  "kinds": ["test-change"],
+  "author": "agent",
+  "approvedBy": "user",
+  "approvedAt": "2026-12-04",
+  "expires": "2027-12-04",
+  "paths": [
+    "tests/unit/conversation-workspace.test.mjs"
+  ],
+  "reason": "P31-C2 把 277 行的工作区面板函数拆成钩子 + 行级渲染后，原先没有单测覆盖的两条路径（会话置顶、会话重命名）必须补上回归：置顶应只发一次 patch、不误触发删除；重命名应去首尾空格后提交。原有 7 条断言不变，仅追加 2 条新用例。"
+}

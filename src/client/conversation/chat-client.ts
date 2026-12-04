@@ -9,8 +9,9 @@ import { normalizeDialogue, type DialogueView, type StreamFrame } from '../../sh
 import { readPrefs } from '../design-prefs.js'
 import { feedSse } from './sse.js'
 import type { FetchLike } from '../types.js'
+import { REA_PREFIX } from '../../shared/api-paths.js'
 
-const PREFIX = '/des-design/api/rea'
+const PREFIX = REA_PREFIX
 
 export interface ChatClient {
   /** 读指定会话或宿主当前会话；没有会话时宿主会新建一个并返回它。 */
