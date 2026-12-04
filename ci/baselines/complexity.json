@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T12:59:55.570Z",
+  "generatedAt": "2026-12-04T13:04:43.334Z",
   "files": {
     "src/bridge.ts": {
       "fileLines": 22,
@@ -595,6 +595,12 @@
       "cyclomatic": 10,
       "depth": 0
     },
+    "src/client/station/actions.ts": {
+      "fileLines": 61,
+      "functionLines": 21,
+      "cyclomatic": 6,
+      "depth": 2
+    },
     "src/client/station/browser-dock.ts": {
       "fileLines": 304,
       "functionLines": 79,
@@ -613,6 +619,12 @@
       "cyclomatic": 4,
       "depth": 3
     },
+    "src/client/station/deps.ts": {
+      "fileLines": 25,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
     "src/client/station/dock-style.ts": {
       "fileLines": 88,
       "functionLines": 0,
@@ -625,11 +637,29 @@
       "cyclomatic": 12,
       "depth": 2
     },
+    "src/client/station/page-sync.ts": {
+      "fileLines": 81,
+      "functionLines": 9,
+      "cyclomatic": 1,
+      "depth": 1
+    },
     "src/client/station/profile.ts": {
       "fileLines": 36,
       "functionLines": 3,
       "cyclomatic": 1,
       "depth": 0
+    },
+    "src/client/station/project-state.ts": {
+      "fileLines": 71,
+      "functionLines": 23,
+      "cyclomatic": 4,
+      "depth": 2
+    },
+    "src/client/station/save.ts": {
+      "fileLines": 56,
+      "functionLines": 18,
+      "cyclomatic": 5,
+      "depth": 2
     },
     "src/client/station/shell.ts": {
       "fileLines": 103,
@@ -638,10 +668,10 @@
       "depth": 1
     },
     "src/client/station/view.ts": {
-      "fileLines": 343,
-      "functionLines": 130,
-      "cyclomatic": 43,
-      "depth": 5
+      "fileLines": 157,
+      "functionLines": 27,
+      "cyclomatic": 10,
+      "depth": 2
     },
     "src/client/station/workspace.ts": {
       "fileLines": 150,

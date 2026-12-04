@@ -252,6 +252,9 @@ for (const [entry, outfile] of [
   ['src/shared/canvas-save.ts', 'lib/canvas-save.js'],
   // 画布保存状态机（P31-C4 从 save-bridge 拆出）：单独成包，单测直接 import。
   ['src/canvas-drawai/save-state.ts', 'lib/canvas-save-state.js'],
+  // 工位保存与动作（P31-C7 从 station/view 拆出）：状态提示与检查汇总可在 Node 里直测。
+  ['src/client/station/save.ts', 'lib/station-save.js'],
+  ['src/client/station/actions.ts', 'lib/station-actions.js'],
   ['src/client/open-work.ts', 'lib/open-work.js'],
   ['src/client/nav.ts', 'lib/nav.js'],
   // 画布页是否叠页面层的纯决策（P30 命中层修复）：单独成包，单测直接 import。
