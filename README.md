@@ -6,7 +6,7 @@
 
   <b style="font-size: 1.15em;">一个入口，五个工位：演示文稿 / 网页 / 图文卡片 / 文字 / 画布</b><br /><br />
   <code>对话改稿</code> <code>演示文稿引擎</code> <code>网页六步</code> <code>卡片真引擎</code> <code>DrawAI 画布</code> <code>批注回传</code> <code>模型调用桥</code> <code>中英双语</code><br /><br />
-  左栏一行「设计工作台」，把五种产物放进同一层外壳——<b>对话绑工程，改完即导出</b>。
+  「设计工作台」，兼顾 网页设计 ppt 画布 卡片等常用设计—<b>对话绑工程，改完即导出</b>。
 </div>
 
 ## ✨ 功能一览
