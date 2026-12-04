@@ -228,6 +228,8 @@ export interface PptBarContext {
  engine: EngineStatusView | null
  revision: number
  notice: string
+ title: string
+ onBack: () => void
  onUndo: () => void
  chatOpen: boolean
  hasChat: boolean
@@ -240,6 +242,9 @@ export interface PptBarContext {
 export function pptBar(context: PptBarContext): unknown {
  const { React } = context
  return React.createElement('div', { className: 'dsd-ppt-bar' },
+  React.createElement('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', onClick: context.onBack }, '作品库'),
+  // 打开的是"某一份演示文稿"，标题必须是作品名，而不是"演示文稿"这类工位名。
+  React.createElement('strong', { className: 'dsd-station-title' }, context.title),
   React.createElement('span', { className: 'dsd-ppt-rev' }, `R${context.revision}`),
   pptBadge(React, context.engine),
   context.notice === '' ? null : React.createElement('span', { className: 'dsd-ppt-notice', role: 'status' }, context.notice),

@@ -31,6 +31,8 @@ export function barInputOf(deps: PptDeps, parts: PptParts, chatOpen: boolean, se
   engine: parts.state.engine,
   revision: parts.state.project?.meta.revision ?? 0,
   notice: parts.state.notice,
+  title: parts.state.project?.meta.title ?? '演示文稿',
+  onBack: () => { deps.store.setSelectedProject(null); deps.store.setPage('works') },
   onUndo: () => void parts.undo.undoNow(),
   chatOpen,
   hasChat: deps.chat !== undefined,
