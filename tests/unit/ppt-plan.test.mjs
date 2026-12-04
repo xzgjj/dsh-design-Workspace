@@ -68,3 +68,26 @@ test('items 只收有标题的条目，字符串条目折成 title', () => {
   const result = normalizeDeckPlan({ slides: [{ title: '页', items: ['甲', { title: '乙', detail: '  说明  ' }, { detail: '无标题' }] }] })
   assert.deepEqual(result.deck.slides[0]?.items, [{ title: '甲' }, { title: '乙', detail: '说明' }])
 })
+
+test('图表/图片版式缺槽位时降级为要点页并留提醒，整稿仍可成', () => {
+  const result = normalizeDeckPlan({
+    slides: [
+      { layout: 'chart', title: '缺图表的图页' },
+      { layout: 'image', title: '缺图的图页' },
+      { layout: 'chart', title: '有图表', chart: { kind: 'column', categories: ['a', 'b'], series: [{ name: 'n', values: [1, 2] }] } },
+    ],
+  })
+  assert.equal(result.ok, true)
+  assert.equal(result.deck.slides[0]?.layout, 'bullets')
+  assert.equal(result.deck.slides[1]?.layout, 'bullets')
+  assert.equal(result.deck.slides[2]?.layout, 'chart')
+  assert.equal(result.issues.length, 2)
+  assert.match(result.issues[0]?.message ?? '', /降为 bullets/)
+})
+
+test('chart 半截（系列与类别不等长）同样降级，且不把 chart 带到要点页', () => {
+  const result = normalizeDeckPlan({ slides: [{ layout: 'chart', title: '坏图表', chart: { categories: ['a', 'b'], series: [{ values: [1] }] } }] })
+  assert.equal(result.deck.slides[0]?.layout, 'bullets')
+  assert.equal(result.deck.slides[0]?.chart, undefined)
+  assert.match(result.issues[0]?.message ?? '', /缺可用 chart/)
+})
