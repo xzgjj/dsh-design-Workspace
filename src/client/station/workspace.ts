@@ -20,6 +20,8 @@ export interface StationWorkspaceDeps {
  stationKey?: ProjectKind
  /** 只用来读当前 page；桥不持有业务状态。 */
  store?: { get(): { page: string } }
+ /** 嵌在工位停靠列里：去掉浮层与关闭按钮，由列头负责收起（P26）。 */
+ embedded?: boolean
 }
 
 /** 页面名就是工位名；首页与作品库不算工位。 */
@@ -75,29 +77,34 @@ export function useStationWorkspace(deps: StationWorkspaceDeps): StationWorkspac
   close()
  }
 
- const panel = deps.sessions === undefined || !open
+ const sessions = deps.sessions
+ const panelBase = {
+  React,
+  t: deps.t,
+  activeId,
+  busy: chatBusy,
+  onOpen: (id: string) => sessions?.history(id).then(applyHistory) ?? Promise.resolve(),
+  onCreated: applyHistory,
+  onDeleted: (view: SessionHistory) => applyHistory(view),
+  ...(defaultWorkspace === '' ? {} : { defaultWorkspace }),
+ }
+ const panel = sessions === undefined
   ? null
-  : React.createElement(
-    'div',
-    { className: 'dsd-ws-pop', role: 'dialog', 'aria-label': '工作区' },
-    React.createElement(
-     'div',
-     { className: 'dsd-ws-pop-head' },
-     React.createElement('strong', null, '工作区'),
-     React.createElement('button', { type: 'button', className: 'dsd-ws-pop-close', 'aria-label': '关闭工作区', onClick: close }, '×'),
-    ),
-    workspaceElement({
-     React,
-     t: deps.t,
-     sessions: deps.sessions,
-     activeId,
-     busy: chatBusy,
-     onOpen: id => deps.sessions?.history(id).then(applyHistory) ?? Promise.resolve(),
-     onCreated: applyHistory,
-     onDeleted: (view: SessionHistory) => applyHistory(view),
-     ...(defaultWorkspace === '' ? {} : { defaultWorkspace }),
-    }),
-   )
+  : deps.embedded === true
+   ? workspaceElement({ ...panelBase, sessions, embedded: true })
+   : open
+    ? React.createElement(
+      'div',
+      { className: 'dsd-ws-pop', role: 'dialog', 'aria-label': '工作区' },
+      React.createElement(
+       'div',
+       { className: 'dsd-ws-pop-head' },
+       React.createElement('strong', null, '工作区'),
+       React.createElement('button', { type: 'button', className: 'dsd-ws-pop-close', 'aria-label': '关闭工作区', onClick: close }, '×'),
+      ),
+      workspaceElement({ ...panelBase, sessions }),
+     )
+    : null
 
  return {
   open,

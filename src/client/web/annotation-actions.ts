@@ -67,6 +67,30 @@ export async function dropItem(store: AnnotationStorePort, id: string, bubble: B
 }
 
 /**
+ * 清空当前页的全部批注：逐条删除，失败时只移除已删成功的那些。
+ *
+ * 不做"一条失败就回滚"的假事务：服务端每条独立，回滚反而会留下幽灵条目。
+ */
+export async function dropAll(store: AnnotationStorePort, items: readonly Annotation[], sink: ActionSink): Promise<void> {
+  if (items.length === 0) return
+  const removed = new Set<string>()
+  for (const item of items) {
+    const made = await store.remove(item.id)
+    if (made.error !== undefined) {
+      sink.items(current => current.filter(row => !removed.has(row.id)))
+      sink.bubble(null)
+      sink.error(made.error)
+      return
+    }
+    removed.add(item.id)
+  }
+  sink.items([])
+  sink.bubble(null)
+  sink.sent(false)
+  sink.error('')
+}
+
+/**
  * 发送给助手：成功标"已发送"，失败保留批注并显示原因。
  *
  * 空提示词不发（按钮本应禁用，这里再兜一层，避免误调用发出空消息）。

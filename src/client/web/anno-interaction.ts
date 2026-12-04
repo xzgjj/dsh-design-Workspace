@@ -21,6 +21,8 @@ export interface InteractionDeps {
   frame: HTMLIFrameElement
   /** 用 ref 读当前模式：切模式不重绑监听。 */
   modeRef: { current: AnnotationMode }
+  /** 页面缩放因子；缺省 1，缩放后坐标要先除回未缩放尺寸。 */
+  zoomRef?: { current: number }
   onCreate: CreateHandler
 }
 
@@ -65,22 +67,22 @@ function trackMarquee(drag: Drag, event: MouseEvent): void {
 }
 
 /** 松手时的判定：点选模式先记点，框选模式按位移阈值决定是否记框。 */
-function settle(frame: HTMLIFrameElement, mode: AnnotationMode, drag: Drag, event: MouseEvent, create: CreateHandler): void {
+function settle(frame: HTMLIFrameElement, mode: AnnotationMode, zoom: number, drag: Drag, event: MouseEvent, create: CreateHandler): void {
   const dx = event.clientX - drag.from.x
   const dy = event.clientY - drag.from.y
 
   if (mode === 'point' || (Math.abs(dx) <= POINT_TAP_PX && Math.abs(dy) <= POINT_TAP_PX)) {
-    const point = toNormalized(frame, event.clientX, event.clientY)
-    create({ mode: 'point', box: { x: point.x, y: point.y, w: 0, h: 0 }, ...contextAt(frame, event.clientX, event.clientY) })
+    const point = toNormalized(frame, event.clientX, event.clientY, zoom)
+    create({ mode: 'point', box: { x: point.x, y: point.y, w: 0, h: 0 }, ...contextAt(frame, event.clientX, event.clientY, zoom) })
     return
   }
   if (Math.abs(dx) < REGION_MIN_PX || Math.abs(dy) < REGION_MIN_PX) return
-  const a = toNormalized(frame, drag.from.x, drag.from.y)
-  const b = toNormalized(frame, event.clientX, event.clientY)
+  const a = toNormalized(frame, drag.from.x, drag.from.y, zoom)
+  const b = toNormalized(frame, event.clientX, event.clientY, zoom)
   create({
     mode: 'region',
     box: { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) },
-    ...contextAt(frame, event.clientX, event.clientY),
+    ...contextAt(frame, event.clientX, event.clientY, zoom),
   })
 }
 
@@ -92,6 +94,7 @@ function settle(frame: HTMLIFrameElement, mode: AnnotationMode, drag: Drag, even
  */
 export function bindAnnotationInteraction(deps: InteractionDeps): () => void {
   const { frame, modeRef, onCreate } = deps
+  const zoomOf = (): number => deps.zoomRef?.current ?? 1
   const doc = frame.contentDocument
   if (doc === null) return () => {}
 
@@ -119,7 +122,7 @@ export function bindAnnotationInteraction(deps: InteractionDeps): () => void {
     if (drag === null) return
     const settled = drag
     clear()
-    settle(frame, modeRef.current, settled, event, onCreate)
+    settle(frame, modeRef.current, zoomOf(), settled, event, onCreate)
   }
 
   const onKey = (event: KeyboardEvent): void => {

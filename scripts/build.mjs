@@ -37,6 +37,7 @@ await build({
   external: ['node:*'],
 })
 
+
 await build({
   ...shared,
   entryPoints: ['src/client/entry.ts'],
@@ -114,6 +115,46 @@ await build({
   target: 'node22',
 })
 
+// P26 浏览器面板：地址判定、空白态、缩放与宽度夹紧是纯函数，单测直接跑这一份。
+await build({
+  ...shared,
+  entryPoints: ['src/client/browser/model.ts'],
+  outfile: 'lib/browser-model.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})
+
+// 停靠列的偏好解析/夹紧同样不碰 DOM，可离线验证坏存储的自愈。
+await build({
+  ...shared,
+  entryPoints: ['src/client/station/dock.ts'],
+  outfile: 'lib/station-dock.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})
+
+// 浏览器组件本身也可用记录型 React 桩驱动：断言顺序与端口，不启动浏览器。
+await build({
+  ...shared,
+  entryPoints: ['src/client/browser/view.ts'],
+  outfile: 'lib/browser-view.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})
+
+// 停靠层装配（工位内右栏）：验证 hook 能在 Node 里加载，不依赖 DOM。
+await build({
+  ...shared,
+  entryPoints: ['src/client/station/browser-dock.ts'],
+  outfile: 'lib/browser-dock.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})
+
 await build({
   ...shared,
   entryPoints: ['src/client/canvas/view.ts'],
@@ -139,9 +180,9 @@ for (const [entry, outfile] of [
   ['src/client/conversation/activity.ts', 'lib/conversation-activity.js'],
   ['src/client/conversation/live.ts', 'lib/conversation-live.js'],
   ['src/client/conversation/inline-view.ts', 'lib/conversation-inline-view.js'],
+  ['src/client/conversation/questions.ts', 'lib/conversation-questions.js'],
   ['src/client/conversation/scroll.ts', 'lib/conversation-scroll.js'],
   ['src/client/conversation/question-nav.ts', 'lib/conversation-question-nav.js'],
-  ['src/client/conversation/questions.ts', 'lib/conversation-questions.js'],
   ['src/client/conversation/files.ts', 'lib/conversation-files.js'],
   ['src/client/conversation/works.ts', 'lib/conversation-works.js'],
   ['src/client/conversation/models.ts', 'lib/conversation-models.js'],
@@ -204,3 +245,4 @@ await build({
   // 字体内联成 data URI：桌面端离线可用，也不再需要单独的字体路由。
   loader: { '.woff2': 'dataurl', '.woff': 'dataurl', '.ttf': 'dataurl' },
 })
+

@@ -357,7 +357,7 @@ export const CORE_CSS = `.dsd-root {
   z-index: 40;
   top: 56px;
   right: 16px;
-  width: min(310px, 86vw);
+  width: min(238px, 86vw);
   max-height: min(70vh, 560px);
   display: flex;
   flex-direction: column;

@@ -7,6 +7,7 @@
  */
 
 import { findPage, type PageId } from './nav.js'
+import { openWork } from './open-work.js'
 import { emptyPayload } from '../shared/station-payload.js'
 import { createPptWorkbench } from './ppt/view.js'
 import { createCanvasWorkbench } from './canvas/view.js'
@@ -20,6 +21,8 @@ import { ensureInlineComponent } from './conversation/inline-host.js'
 import { writeStationDraft } from './conversation/draft-store.js'
 import { useStationWorkspace } from './station/workspace.js'
 import type { StationWorkspace } from './station/workspace.js'
+import { useStationBrowser } from './station/browser-dock.js'
+import type { InlineApi } from './conversation/inline.js'
 import { stationProfile } from './station/profile.js'
 import type { ChatClient } from './conversation/chat-client.js'
 import { screenState } from './states.js'
@@ -146,12 +149,12 @@ function renderTemplates(
 }
 
 /** 一张工程卡：点开直接进编辑器，不再回首页。 */
-function renderWorkCard(deps: StageDeps, work: ReturnType<PanelStore['get']>['works'][number], page: PageId): unknown {
+function renderWorkCard(deps: StageDeps, work: ReturnType<PanelStore['get']>['works'][number]): unknown {
  return el(deps, 'button', {
   key: work.id,
   type: 'button',
   className: 'dsd-recent-card',
-  onClick: () => { deps.store.setSelectedProject(work.id); deps.store.setPage(page) },
+  onClick: () => { openWork(deps.store, work) },
  },
  el(deps, 'span', { className: 'dsd-recent-kind' }, deps.t(`kind.${work.kind}`)),
  el(deps, 'span', { className: 'dsd-recent-title' }, work.title),
@@ -173,7 +176,7 @@ function renderFiles(deps: StageDeps, page: PageId, kind: WorkKind): unknown {
    ? el(deps, 'p', { className: 'dsd-muted' }, deps.t('state.loading.title'))
    : state === 'empty'
     ? el(deps, 'p', { className: 'dsd-muted' }, deps.t('start.recent.empty'))
-    : el(deps, 'div', { className: 'dsd-recent-grid' }, ...items.map(work => renderWorkCard(deps, work, page))),
+    : el(deps, 'div', { className: 'dsd-recent-grid' }, ...items.map(work => renderWorkCard(deps, work))),
  )
 }
 
@@ -188,6 +191,10 @@ interface StartState {
  /** 右栏新建表单的组件类型；已在 hook 里按 kind 缓存，重渲染不重挂。 */
  Dialog: unknown
  workspace: StationWorkspace
+ /** 右侧固定轨道与浏览器列（网页开始页也有，P26）。 */
+ browser: ReturnType<typeof useStationBrowser>
+ /** 内联对话挂载后把发送面交给浏览器批注。 */
+ onReady: (api: InlineApi) => void
 }
 
 /** 开始页两个动作共用的 setter；抽到模块级以后 hook 只剩声明与装配。 */
@@ -248,7 +255,30 @@ function useStartState(deps: StageDeps, kind: WorkKind): StartState {
  // 组件实例只建一次：每帧新建组件类型会让输入框重挂、丢焦点。
  const inlineRef = React.useRef<unknown>(null)
  const Inline = ensureInlineComponent(deps, inlineRef)
- const workspace = useStationWorkspace(deps)
+ const workspace = useStationWorkspace({ ...deps, embedded: true })
+ const inlineApiRef = React.useRef<InlineApi | null>(null)
+ const pendingRef = React.useRef<string>('')
+ const browser = useStationBrowser({
+  React,
+  t: deps.t,
+  kind: kind === 'page' ? 'page' : 'text',
+  fetchImpl: deps.fetchImpl,
+  ...(deps.chat === undefined ? {} : { chat: deps.chat }),
+  ...(deps.sessions === undefined ? {} : { sessions: deps.sessions }),
+  ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }),
+  inlineApiRef,
+  pendingRef,
+  // 开始页的对话常驻，不存在“先打开对话”这一步。
+  openChat: () => {},
+ }, workspace.panel)
+ const onReady = (api: InlineApi): void => {
+  inlineApiRef.current = api
+  const pending = pendingRef.current
+  if (pending !== '' && api.conversationId !== '') {
+   pendingRef.current = ''
+   api.send(pending)
+  }
+ }
  // 新建表单同理：右栏常驻，任何一次仓更新都不能把用户正在填的字段重挂掉。
  // 切工位（kind 变化）时才重建，避免把上一页的字段默认带过来。
  const dialogRef = React.useRef<{ kind: WorkKind | ''; component: unknown }>({ kind: '', component: null })
@@ -276,6 +306,8 @@ function useStartState(deps: StageDeps, kind: WorkKind): StartState {
   Inline,
   Dialog: dialogRef.current.component,
   workspace,
+  browser,
+  onReady,
  }
 }
 
@@ -312,21 +344,13 @@ function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, state: S
  const head = deps.t(isPpt ? 'new.head.ppt' : 'new.head.station')
  const hint = deps.t(isPpt ? 'new.hint.ppt' : 'new.hint.station')
  const rootStyle = { gridTemplateColumns: profile.columns, maxWidth: profile.maxWidth, ...(showRail ? {} : { margin: '0 auto' }) }
- return el(deps, 'div', { className: `dsd-page dsd-page-start dsd-start-fill${showRail ? ' dsd-start-split' : ' dsd-start-center'}`, 'data-station': kind, style: rootStyle },
+ const pageNode = el(deps, 'div', { className: `dsd-page dsd-page-start dsd-start-fill${showRail ? ' dsd-start-split' : ' dsd-start-center'}`, 'data-station': kind, style: rootStyle },
   el(deps, 'section', { className: 'dsd-start-main' },
    el(deps, 'header', { className: 'dsd-start-head' },
     el(deps, 'div', { className: 'dsd-start-ident' },
      el(deps, 'h1', { 'data-dsd-heading': '', tabIndex: -1 }, deps.t(findPage(page).labelKey)),
      el(deps, 'span', { className: 'dsd-start-icon', 'aria-hidden': 'true' }, HERO_GLYPH[kind]),
     ),
-    deps.sessions === undefined
-     ? null
-     : el(deps, 'button', {
-        type: 'button',
-        className: `dsd-btn dsd-btn-quiet dsd-start-workspace${state.workspace.open ? ' is-active' : ''}`,
-        'aria-expanded': String(state.workspace.open),
-        onClick: state.workspace.toggle,
-       }, deps.t('chat.ws.title')),
    ),
    state.error === '' ? null : el(deps, 'p', { className: 'dsd-error', role: 'alert' }, state.error),
    state.Inline === null
@@ -334,9 +358,9 @@ function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, state: S
     : el(deps, 'div', { className: 'dsd-start-chat' }, deps.React.createElement(state.Inline, {
        session: state.workspace.session,
        onBusy: state.workspace.setChatBusy,
+       onReady: state.onReady,
       })),
    renderExamples(deps, page, kind),
-   state.workspace.panel,
   ),
   showRail ? el(deps, 'aside', { className: 'dsd-start-rail', 'data-open': String(railOpen), 'aria-label': head },
    el(deps, 'div', { className: 'dsd-start-rail-head' },
@@ -361,6 +385,19 @@ function renderStartBody(deps: StageDeps, page: PageId, kind: WorkKind, state: S
        )),
       ),
   ) : null,
+ )
+ const shellStyle = state.browser.width > 0
+  ? { '--dsd-dock-w': `${String(state.browser.width)}px` }
+  : undefined
+ return el(deps, 'div', {
+  className: 'dsd-start-shell',
+  'data-station': kind,
+  'data-dock': String(state.browser.dock.open),
+  style: shellStyle,
+ },
+  el(deps, 'div', { className: 'dsd-start-shell-main' }, pageNode),
+  state.browser.dockNode,
+  state.browser.rail,
   deps.React.createElement(Drawer, null),
  )
 }
@@ -411,9 +448,9 @@ export function createStage(deps: StageDeps): unknown {
  const sessionPart = deps.sessions === undefined ? {} : { sessions: deps.sessions }
  const components: Record<WorkbenchKey, unknown> = {
   ppt: createPptWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.ppt, ...chatPart, ...sessionPart }),
-  page: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'page', ...chatPart, ...sessionPart, ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }) }),
-  card: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'card', ...chatPart, ...sessionPart }),
-  text: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, kind: 'text', ...chatPart, ...sessionPart }),
+  page: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, fetchImpl: deps.fetchImpl, kind: 'page', ...chatPart, ...sessionPart, ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }) }),
+  card: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, fetchImpl: deps.fetchImpl, kind: 'card', ...chatPart, ...sessionPart }),
+  text: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, fetchImpl: deps.fetchImpl, kind: 'text', ...chatPart, ...sessionPart }),
   canvas: createCanvasWorkbench({ React: deps.React, t: deps.t, store: deps.store }),
  }
  return function Stage(): unknown {

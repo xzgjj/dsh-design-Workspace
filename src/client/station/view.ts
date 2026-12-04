@@ -2,22 +2,27 @@
  * 三工位页：结构/卡片/文字共用一套壳与保存语义。
  *
  * 页面与卡片自动保存 600ms；文字工位默认不建工程，只有点「存为作品」才落盘。
+ * P26：右侧停靠列（工作区 / 浏览器）由本文件装配，布局与纯渲染在 `shell.ts` / `dock.ts`。
  */
 
 import type { StationPayload } from '../../shared/contract.js'
 import { emptyPayload } from '../../shared/station-payload.js'
-import { WEB_SAMPLES, findWebSample } from '../../shared/web-samples.js'
 import type { PanelStore } from '../store.js'
-import type { ReactApi, Setter, Translate } from '../types.js'
+import type { FetchLike, ReactApi, Setter, Translate } from '../types.js'
 import { ensureInlineComponent } from '../conversation/inline-host.js'
 import type { ChatClient } from '../conversation/chat-client.js'
+import type { InlineApi } from '../conversation/inline.js'
 import type { SessionsClient } from '../conversation/sessions.js'
 import { useStationWorkspace } from './workspace.js'
 import { createExportDialog, exportItemsOf } from '../conversation/export-dialog.js'
 import { describeError } from '../http.js'
 import { runBusy } from '../task.js'
 import type { StationClient, StationSnapshot } from './client.js'
-import { renderCardView, renderGeneratePanel, renderPageView, renderTextView, stationHint, stationTitle } from './content.js'
+import { renderCardView, renderGeneratePanel, renderPageView, renderTextView } from './content.js'
+import { usePageGenerate } from './page-gen.js'
+import { useStationBrowser } from './browser-dock.js'
+import { renderStation, renderStationBar } from './shell.js'
+import type { OpenPreview } from '../deps.js'
 
 export interface StationDeps {
  React: ReactApi
@@ -25,11 +30,10 @@ export interface StationDeps {
  store: PanelStore
  client: StationClient
  kind: 'page' | 'card' | 'text'
- /**
-  * 在宿主右侧栏打开网页预览页签（P7）。缺省表示宿主没有 better-sidebar，
-  * 此时按钮不出现，工位内的 iframe 预览照常可用。
-  */
- openPreview?: (request: { projectId: string; page?: string; title?: string; url?: string; html?: string }) => boolean
+ /** 批注读写走宿主 fetch；与工位客户端同一份绑定了接收者的实现。 */
+ fetchImpl: FetchLike
+ /** 宿主右侧栏的浏览器页签（备通道）；停靠列阅读器不依赖它。 */
+ openPreview?: OpenPreview
  /** 工位内联对话：缺省时只显示编辑区，不出「对话」按钮。 */
  chat?: ChatClient
  /** 导出对话框的"选目录"。 */
@@ -96,6 +100,9 @@ async function persistStation(deps: StationDeps, projectId: string, project: Sta
  callbacks.setNotice(`已保存 · R${result.revision}`)
 }
 
+/** 工位状态钩子的返回面；生成闭环单独成文件后仍需同一份类型。 */
+export type StationState = ReturnType<typeof useStationProject>
+
 function useStationSave(deps: StationDeps, projectId: string, state: ReturnType<typeof useStationProject>) {
  const [busy, setBusy] = deps.React.useState<boolean>(false)
  const savingRef = deps.React.useRef<boolean>(false)
@@ -161,7 +168,7 @@ function useStationExport(deps: StationDeps, projectId: string, state: ReturnTyp
  }
  const dialog = dialogOpen && Dialog !== null
   ? deps.React.createElement(Dialog as never, {
-    title: `导出${stationTitle(deps.kind)}`,
+    title: `导出${deps.kind === 'page' ? '网页' : deps.kind === 'card' ? '卡片' : '文字'}`,
     items: exportItemsOf(deps.kind),
     busy,
     pick: (defaultPath: string) => deps.sessions?.pickFolder(defaultPath) ?? Promise.resolve(null),
@@ -190,144 +197,6 @@ function useSaveAsWork(deps: StationDeps, state: ReturnType<typeof useStationPro
 }
 
 
-/**
- * 创建三工位组件。
- *
- * @param deps - React、状态仓、HTTP 客户端与工位类型。
- */
-function rollbackNotice(revision: number): string {
- return `已撤销 · 回到 R${revision}`
-}
-
-/** 生成面板的四个输入；由 hook 的 state 提供，动作函数只读。 */
-interface GenForm {
- title: string
- goal: string
- audience: string
- styleId: string
-}
-
-/** 生成闭环运行所需的依赖与出口；集中成对象，动作函数就不必抓七八个闭包。 */
-interface GenRuntime {
- deps: StationDeps
- projectId: string
- state: ReturnType<typeof useStationProject>
- form: () => GenForm
- setBusy: Setter<boolean>
- setHtml: Setter<string | null>
- setDegraded: Setter<string[]>
-}
-
-async function pagePreviewNow(rt: GenRuntime): Promise<void> {
- if (rt.projectId === '') return
- const result = await rt.deps.client.pagePreview(rt.projectId)
- rt.setHtml(result.html)
- rt.setDegraded(result.degraded)
- if (result.html === null) rt.state.setNotice(result.reason ?? '还没有渲染结果，请先生成')
-}
-
-/** 打开右侧预览页签；宿主没有右侧栏时返回 false，由调用方决定是否提示。 */
-function pageOpenPreview(rt: GenRuntime): boolean {
- if (rt.projectId === '') return false
- const form = rt.form()
- return rt.deps.openPreview?.({ projectId: rt.projectId, page: 'page.html', title: form.title === '' ? '网页预览' : form.title }) ?? false
-}
-
-function optionalField(key: 'title' | 'goal' | 'audience', value: string): Record<string, string> {
- return value === '' ? {} : { [key]: value }
-}
-
-async function pageGenerateNow(rt: GenRuntime): Promise<void> {
- const form = rt.form()
- if (rt.projectId === '') {
-  rt.state.setNotice('先新建一个网页工位工程')
-  return
- }
- const web = rt.state.payload.kind === 'page' ? rt.state.payload.web : null
- await runBusy(rt.setBusy, rt.state.fail, async () => {
-  const result = await rt.deps.client.generate(rt.projectId, {
-   ...optionalField('title', form.title),
-   ...optionalField('goal', form.goal),
-   ...optionalField('audience', form.audience),
-   sections: web?.outline[0]?.sections ?? [],
-   styleId: form.styleId,
-  })
-  rt.setDegraded(result.degraded)
-  const done = `已生成 ${result.primary ?? 'page.html'} · R${result.revision}`
-  const degraded = `已生成 HTML，降级：${result.degraded.join('、')}`
-  rt.state.setNotice(result.degraded.length === 0 ? done : degraded)
-  await rt.state.reload()
-  await pagePreviewNow(rt)
-  // 设计好后右侧自动出现浏览器页签；没有右侧栏时静默跳过（工位内预览仍在）。
-  pageOpenPreview(rt)
- })
-}
-
-async function pageUndoNow(rt: GenRuntime): Promise<void> {
- const project = rt.state.project
- if (project === null) return
- await runBusy(rt.setBusy, rt.state.fail, async () => {
-  const result = await rt.deps.client.undo(rt.projectId, project.meta.revision)
-  await rt.state.reload()
-  rt.state.setNotice(rollbackNotice(result.revision))
- })
-}
-
-/** 示例页用固定工程位存批注（`des-sample`），不与真实工程混写。 */
-const SAMPLE_PROJECT = 'des-sample'
-
-/** 打开预置样例：走同一页签，用 `meta.html` 内联，不请求页面路由。 */
-function openSampleNow(rt: GenRuntime, sampleId: string): boolean {
- const sample = findWebSample(sampleId)
- if (sample === undefined) {
-  rt.state.setNotice('示例不存在')
-  return false
- }
- const opened = rt.deps.openPreview?.({
-  projectId: SAMPLE_PROJECT,
-  page: `${sample.id}.html`,
-  title: `示例 · ${sample.name}`,
-  html: sample.html,
- }) ?? false
- if (!opened) rt.state.setNotice('宿主未装 better-sidebar，无法在右侧打开示例')
- return opened
-}
-
-/** S1/S4：网页工位的「改 → 生成 → 预览 → 采用 → 撤销」闭环。 */
-function usePageGenerate(deps: StationDeps, projectId: string, state: ReturnType<typeof useStationProject>, save: () => Promise<void>) {
- const React = deps.React
- const [title, setTitle] = React.useState<string>('')
- const [goal, setGoal] = React.useState<string>('')
- const [audience, setAudience] = React.useState<string>('')
- const [styleId, setStyleId] = React.useState<string>('editorial')
- const [busy, setBusy] = React.useState<boolean>(false)
- const [degraded, setDegraded] = React.useState<string[]>([])
- const [html, setHtml] = React.useState<string | null>(null)
- const rt: GenRuntime = {
-  deps,
-  projectId,
-  state,
-  form: () => ({ title, goal, audience, styleId }),
-  setBusy,
-  setHtml,
-  setDegraded,
- }
-
- return {
-  title, setTitle, goal, setGoal, audience, setAudience, styleId, setStyleId,
-  busy, degraded, html,
-  samples: WEB_SAMPLES,
-  previewNow: () => pagePreviewNow(rt),
-  generate: () => pageGenerateNow(rt),
-  adopt: save,
-  undoNow: () => pageUndoNow(rt),
-  openPreviewNow: () => pageOpenPreview(rt),
-  openSample: (id: string) => openSampleNow(rt, id),
-  canOpenPreview: deps.openPreview !== undefined,
- }
-}
-
-
 function stationBody(deps: StationDeps, state: ReturnType<typeof useStationProject>, gen: ReturnType<typeof usePageGenerate> | null): unknown {
  if (state.payload.kind === 'page') {
   const view = renderPageView(deps.React, state.payload.web, state.selected, state.setSelected, web => state.setPayload({ kind: 'page', web }))
@@ -336,89 +205,6 @@ function stationBody(deps: StationDeps, state: ReturnType<typeof useStationProje
  }
  if (state.payload.kind === 'card') return renderCardView(deps.React, state.payload.cards, cards => state.setPayload({ kind: 'card', cards }))
  return renderTextView(deps.React, state.payload.text, text => state.setPayload({ kind: 'text', text }))
-}
-
-function saveAsWorkButton(deps: StationDeps, busy: boolean, onSave: () => void, el: (tag: string, props?: Record<string, unknown> | null, ...children: unknown[]) => unknown): unknown {
- if (deps.kind !== 'text') return null
- return el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', disabled: busy, onClick: onSave }, '存为作品')
-}
-
-function stationBar(context: {
- deps: StationDeps
- state: ReturnType<typeof useStationProject>
- busy: boolean
- chatOpen: boolean
- workspaceOpen: boolean
- onToggleWorkspace: () => void
- onToggleChat: () => void
- onCheck: () => void
- onExport: () => void
- onSave: () => void
- el: (tag: string, props?: Record<string, unknown> | null, ...children: unknown[]) => unknown
-}): unknown {
- const { deps, state, busy, onCheck, onExport, onSave, el } = context
- return el('div', { className: 'dsd-ppt-bar' },
-  el('strong', null, stationTitle(deps.kind)),
-  el('span', { className: 'dsd-ppt-rev' }, `R${state.project?.meta.revision ?? 0}`),
-  state.notice === '' ? null : el('span', { className: 'dsd-ppt-notice', role: 'status' }, state.notice),
-  deps.sessions === undefined
-   ? null
-   : el('button', {
-      type: 'button',
-      className: `dsd-btn dsd-btn-quiet${context.workspaceOpen ? ' is-active' : ''}`,
-      'aria-expanded': String(context.workspaceOpen),
-      onClick: context.onToggleWorkspace,
-     }, '工作区'),
-  deps.chat === undefined
-   ? null
-   : el('button', {
-      type: 'button',
-      className: `dsd-btn dsd-btn-quiet${context.chatOpen ? ' is-active' : ''}`,
-      'aria-pressed': String(context.chatOpen),
-      onClick: context.onToggleChat,
-     }, context.chatOpen ? '收起对话' : '对话'),
-  el('button', { type: 'button', className: 'dsd-btn', disabled: busy, onClick: onCheck }, '检查'),
-  el('button', { type: 'button', className: 'dsd-btn dsd-btn-primary', disabled: busy, onClick: onExport }, '导出'),
-  saveAsWorkButton(deps, busy, onSave, el),
- )
-}
-
-function renderStation(context: {
- deps: StationDeps
- state: ReturnType<typeof useStationProject>
- saver: ReturnType<typeof useStationSave>
- check: ReturnType<typeof useStationCheck>
- exporter: ReturnType<typeof useStationExport>
- work: ReturnType<typeof useSaveAsWork>
- gen: ReturnType<typeof usePageGenerate> | null
- chatOpen: boolean
- workspaceOpen: boolean
- onToggleWorkspace: () => void
- onToggleChat: () => void
- inline: unknown
- workspacePanel: unknown
-}): unknown {
- const { deps, state, saver, check, exporter, work, gen, inline, workspacePanel } = context
- const el = (tag: string, props?: Record<string, unknown> | null, ...children: unknown[]): unknown => deps.React.createElement(tag, props ?? null, ...children)
- const busy = saver.busy || check.checkBusy || exporter.exportBusy || (gen?.busy ?? false)
- return el('div', { className: 'dsd-station', 'data-kind': deps.kind, 'data-chat': String(context.chatOpen) },
-  stationBar({
-   deps, state, busy,
-   chatOpen: context.chatOpen,
-   workspaceOpen: context.workspaceOpen,
-   onToggleWorkspace: context.onToggleWorkspace,
-   onToggleChat: context.onToggleChat,
-   onCheck: () => void check.runCheck(),
-   onExport: () => void exporter.runExport(),
-   onSave: () => void work.saveAsWork(),
-   el,
-  }),
-  workspacePanel,
-  el('div', { className: 'dsd-station-main' }, stationBody(deps, state, gen)),
-  inline,
-  exporter.dialog,
-  el('p', { className: 'dsd-station-hint' }, stationHint(deps.kind)),
- )
 }
 
 /**
@@ -436,25 +222,81 @@ export function createStationWorkbench(deps: StationDeps): unknown {
   const check = useStationCheck(deps, projectId, state)
   const exporter = useStationExport(deps, projectId, state, saver.save, ExportDialog)
   const work = useSaveAsWork(deps, state, saver.busy, saver.setBusy)
-  const gen = usePageGenerate(deps, projectId, state, saver.save)
   const [chatOpen, setChatOpen] = deps.React.useState<boolean>(false)
-  const workspace = useStationWorkspace(deps)
   const inlineRef = deps.React.useRef<unknown>(null)
+  const inlineApiRef = deps.React.useRef<InlineApi | null>(null)
+  const pendingRef = deps.React.useRef<string>('')
   const Inline = ensureInlineComponent(deps, inlineRef)
+  const workspace = useStationWorkspace({ ...deps, embedded: true })
+  const browser = useStationBrowser({
+   React: deps.React,
+   t: deps.t,
+   kind: deps.kind,
+   fetchImpl: deps.fetchImpl,
+   ...(deps.chat === undefined ? {} : { chat: deps.chat }),
+   ...(deps.sessions === undefined ? {} : { sessions: deps.sessions }),
+   ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }),
+   inlineApiRef,
+   pendingRef,
+   openChat: () => setChatOpen(true),
+  }, workspace.panel)
+  const gen = usePageGenerate(deps, projectId, state, saver.save, browser.openPage)
 
   const inline = Inline === null || !chatOpen
    ? null
-   : deps.React.createElement('div', { className: 'dsd-station-chat' }, deps.React.createElement(Inline, { session: workspace.session, onBusy: workspace.setChatBusy }))
+   : deps.React.createElement('div', { className: 'dsd-station-chat' }, deps.React.createElement(Inline, {
+      session: workspace.session,
+      onBusy: workspace.setChatBusy,
+      onReady: (api: InlineApi) => {
+       inlineApiRef.current = api
+       const pending = pendingRef.current
+       // 会话 id 还没回来时先等下一次 onReady，避免把批注发成一个新会话。
+       if (pending !== '' && api.conversationId !== '') {
+        pendingRef.current = ''
+        api.send(pending)
+       }
+      },
+     }))
+
+  const busy = saver.busy || check.checkBusy || exporter.exportBusy || gen.busy
+  const bar = renderStationBar({
+   React: deps.React,
+   t: deps.t,
+   kind: deps.kind,
+   title: state.project?.meta.title ?? '',
+   revision: state.project?.meta.revision ?? 0,
+   notice: state.notice,
+   busy,
+   chatOpen,
+   workspaceOpen: browser.dock.open && browser.dock.tab === 'workspace',
+   canWorkspace: deps.sessions !== undefined,
+   canChat: deps.chat !== undefined,
+   canSaveAsWork: deps.kind === 'text',
+   onBack: () => { deps.store.setSelectedProject(null); deps.store.setPage('works') },
+   onToggleWorkspace: () => browser.toggleDock('workspace'),
+   onToggleChat: () => {
+    if (chatOpen) inlineApiRef.current = null
+    setChatOpen(!chatOpen)
+   },
+   onCheck: () => void check.runCheck(),
+   onExport: () => void exporter.runExport(),
+   onSaveAsWork: () => void work.saveAsWork(),
+  })
 
   return renderStation({
-   deps, state, saver, check, exporter, work,
-   gen: deps.kind === 'page' ? gen : null,
-   chatOpen,
-   workspaceOpen: workspace.open,
-   onToggleWorkspace: workspace.toggle,
-   onToggleChat: () => setChatOpen(!chatOpen),
+   React: deps.React,
+   t: deps.t,
+   kind: deps.kind,
+   bar,
+   stage: deps.React.createElement('div', { className: 'dsd-station-main' }, stationBody(deps, state, deps.kind === 'page' ? gen : null)),
    inline,
-   workspacePanel: workspace.panel,
+   dialog: exporter.dialog,
+   dock: browser.dockNode,
+   rail: browser.rail,
+   chatOpen,
+   dockOpen: browser.dock.open,
+   dockWidth: browser.width,
+   bodyRef: browser.bodyRef,
   })
  }
 }

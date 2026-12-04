@@ -36,23 +36,30 @@ export function docSizeOf(frame: HTMLIFrameElement): { width: number; height: nu
   }
 }
 
-/** 把父窗口坐标换算成 iframe 文档内的归一化坐标（含滚动偏移）。 */
-export function toNormalized(frame: HTMLIFrameElement, clientX: number, clientY: number): { x: number; y: number } {
+/**
+ * 把父窗口坐标换算成 iframe 文档内的归一化坐标（含滚动偏移与缩放）。
+ *
+ * `zoom` 是浏览器面板的页面缩放：`getBoundingClientRect()` 返回的是缩放后的矩形，
+ * 而 `docSizeOf` 读的是未缩放的文档尺寸，所以先除以 `zoom` 再对齐，落点才不会按比例漂移。
+ */
+export function toNormalized(frame: HTMLIFrameElement, clientX: number, clientY: number, zoom = 1): { x: number; y: number } {
   const rect = frame.getBoundingClientRect()
   const view = frame.contentWindow
   const size = docSizeOf(frame)
+  const scale = zoom > 0 ? zoom : 1
   return {
-    x: clamp01((clientX - rect.left + (view?.scrollX ?? 0)) / size.width),
-    y: clamp01((clientY - rect.top + (view?.scrollY ?? 0)) / size.height),
+    x: clamp01(((clientX - rect.left) / scale + (view?.scrollX ?? 0)) / size.width),
+    y: clamp01(((clientY - rect.top) / scale + (view?.scrollY ?? 0)) / size.height),
   }
 }
 
 /** 落点上的可读上下文：命中的选择器与文本，供模型理解"批的是哪块"。 */
-export function contextAt(frame: HTMLIFrameElement, clientX: number, clientY: number): { selector?: string; text?: string } {
+export function contextAt(frame: HTMLIFrameElement, clientX: number, clientY: number, zoom = 1): { selector?: string; text?: string } {
   const doc = frame.contentDocument
   if (doc === null) return {}
   const rect = frame.getBoundingClientRect()
-  const element = doc.elementFromPoint(clientX - rect.left, clientY - rect.top)
+  const scale = zoom > 0 ? zoom : 1
+  const element = doc.elementFromPoint((clientX - rect.left) / scale, (clientY - rect.top) / scale)
   if (element === null) return {}
   const tag = element.tagName.toLowerCase()
   const id = element.id === '' ? '' : `#${element.id}`

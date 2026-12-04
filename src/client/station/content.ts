@@ -88,8 +88,8 @@ function renderSampleChips(React: ReactApi, gen: PageGenView, el: ReturnType<typ
    key: item.id,
    type: 'button',
    className: 'dsd-btn dsd-btn-quiet',
-   disabled: gen.busy || !gen.canOpenPreview,
-   title: gen.canOpenPreview ? `打开示例：${item.name}` : '宿主未装 better-sidebar，无法在右侧打开',
+   disabled: gen.busy,
+   title: `打开示例：${item.name}`,
    onClick: () => void gen.openSample(item.id),
   }, item.name)),
  )

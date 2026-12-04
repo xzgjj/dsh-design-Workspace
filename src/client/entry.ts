@@ -16,6 +16,8 @@ import { EN, ZH } from './locale.js'
 import { createPanel } from './shell.js'
 import { CONVERSATION_CSS } from './conversation/view.js'
 import { WEB_PREVIEW_CSS } from './web/style.js'
+import { BROWSER_CSS } from './browser/style.js'
+import { STATION_DOCK_CSS } from './station/dock-style.js'
 import { registerWebPreview, openWebPreview } from './web/register.js'
 import { createChatDispatch } from './web/dispatch-chat.js'
 import { registerSettingsTab } from './settings/tab.js'
@@ -74,7 +76,7 @@ function installOnContext(ctx: ClientContext, React: ReactApi, options: { fetchI
   const documentRef = options.document ?? globalThis.document
   const style = documentRef.createElement('style')
   style.dataset.dsdTheme = ''
-  style.textContent = `${CSS}\n${CONVERSATION_CSS}\n${WEB_PREVIEW_CSS}`
+  style.textContent = `${CSS}\n${CONVERSATION_CSS}\n${WEB_PREVIEW_CSS}\n${STATION_DOCK_CSS}\n${BROWSER_CSS}`
   documentRef.head.append(style)
 
   const effect: (callback: () => () => void) => () => void = ctx.effect ?? (callback => callback())

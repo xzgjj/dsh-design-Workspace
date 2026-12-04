@@ -37,6 +37,13 @@ export interface InlineSessionView {
   turns: TurnView[]
 }
 
+/** 交给外层的发送面：批注面板发消息时不用再经过草稿。 */
+export interface InlineApi {
+  conversationId: string
+  busy: boolean
+  send: (text?: string) => void
+}
+
 /** 内联对话依赖。 */
 export interface InlineChatDeps {
   React: ReactApi
@@ -65,6 +72,8 @@ export interface InlineChatDeps {
   /** 对话框左下角的次要动作（工位页为「新建」）。 */
   onNew?: () => void
   newLabel?: string
+  /** 挂载/切会话后把发送面交给外层；批注与示例卡据此直接写入本会话。 */
+  onReady?: (api: InlineApi) => void
 }
 
 interface InlineSink {
@@ -214,8 +223,13 @@ function useInline(deps: InlineChatDeps, controlled: InlineSessionView | null) {
     writeLive(IDLE_LIVE)
   }
 
-  const send = (): void => {
-    const message = draftRef.current.trim()
+  /**
+   * 发送：默认发草稿；传入文本时发该文本并保留草稿。
+   *
+   * 后者给批注/示例卡这类"外部写入"用，不能把用户正在打的草稿清掉。
+   */
+  const send = (text?: string): void => {
+    const message = (text === undefined ? draftRef.current : text).trim()
     if (message === '') return
     seqRef.current += 1
     const started = runner.start({
@@ -232,7 +246,7 @@ function useInline(deps: InlineChatDeps, controlled: InlineSessionView | null) {
         setFailure('')
         writeLive(startLive(Date.now()))
         sink.append(pendingTurn('user', message))
-        writeDraft('')
+        if (text === undefined) writeDraft('')
       },
     })
     if (!started) setFailure(deps.t('chat.live.busy'))
@@ -249,7 +263,7 @@ function useInline(deps: InlineChatDeps, controlled: InlineSessionView | null) {
 export function createInlineChat(deps: InlineChatDeps): unknown {
   const ActivityGroup = createActivityGroup(deps)
   const QuestionCard = deps.questions === undefined ? null : createQuestionCard(deps)
-  return function InlineChat(props: { session?: InlineSessionView | null; onBusy?: (busy: boolean) => void } = {}): unknown {
+  return function InlineChat(props: { session?: InlineSessionView | null; onBusy?: (busy: boolean) => void; onReady?: (api: InlineApi) => void } = {}): unknown {
     const React = deps.React
     const state = useInline(deps, props.session ?? null)
     const [questions, setQuestions] = React.useState<PendingQuestionView[]>([])
@@ -258,6 +272,10 @@ export function createInlineChat(deps: InlineChatDeps): unknown {
     React.useEffect(() => {
       props.onBusy?.(state.busy)
     }, [state.busy])
+    // 批注面板拿发送面：切会话时一并更新，避免把条件批注发进旧会话。
+    React.useEffect(() => {
+      props.onReady?.({ conversationId: state.conversationId, busy: state.busy, send: state.send })
+    }, [state.conversationId, state.busy])
     // 关闭对话会卸载本组件；不把 busy 留成 true，否则工作区会被永久锁住。
     React.useEffect(() => () => {
       props.onBusy?.(false)

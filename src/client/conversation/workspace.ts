@@ -32,6 +32,8 @@ export interface WorkspacePanelDeps {
   onDeleted: (view: SessionHistory, removedId: string) => void
   /** 工位专属工作区；顶部「新建」默认落到这里。分组行内的＋仍可显式改选。 */
   defaultWorkspace?: string
+  /** 嵌在工位停靠列里：用满高样式，不再套浮层边框与阴影（P26）。 */
+  embedded?: boolean
 }
 
 type Target = { kind: 'session'; id: string } | { kind: 'workspace'; path: string }
@@ -191,7 +193,7 @@ export function renderWorkspace(deps: WorkspacePanelDeps): unknown {
 
   return React.createElement(
     'aside',
-    { className: 'dsdc-side dsdc-ws', 'aria-label': deps.t('chat.ws.title') },
+    { className: deps.embedded === true ? 'dsdc-side dsdc-ws dsd-ws-embedded' : 'dsdc-side dsdc-ws', 'aria-label': deps.t('chat.ws.title') },
     React.createElement(
       'div',
       { className: 'dsdc-side-head' },
