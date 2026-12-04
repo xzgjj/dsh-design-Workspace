@@ -15,7 +15,7 @@ export const AUTO_NOTE: Record<'blueprint' | 'template' | 'theme', string> = {
 }
 
 /** 体积文案：只用于让人确认选对了文件。 */
-export function sizeOf(bytes: number): string {
+function sizeOf(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`
   if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`
   return `${bytes} B`
