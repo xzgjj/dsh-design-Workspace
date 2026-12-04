@@ -3,6 +3,9 @@
  *
  * 从 `view.ts` 拆出来是为了让工作台组件只关心保存/生成/对话；
  * 这里负责：停靠状态、浏览器页面、缩放偏好、批注发送、拖拽宽度与右缘入口。
+ *
+ * 分层（P31-C5）：缩放偏好、页签集合、批注发送各自成小钩子/工厂，
+ * 停靠节点与右缘入口是纯渲染函数，本文件只剩串联。
  */
 
 import type { FetchLike, ReactApi, Translate } from '../types.js'
@@ -65,36 +68,64 @@ function writeZoomOf(kind: string, value: number): void {
  }
 }
 
-/**
- * 装配停靠层。
- *
- * @param deps - React、翻译、fetch、会话与发送面。
- * @param workspacePanel - 工作区面板元素；停靠列展开时嵌进 `workspace` 标签。
- */
-export function useStationBrowser(deps: StationBrowserDeps, workspacePanel: unknown): StationBrowser {
- const React = deps.React
- const allowBrowser = deps.kind === 'page'
- const allowWorkspace = deps.showWorkspace === true && deps.sessions !== undefined
+/** 缩放状态：改动即落盘，切工位互不影响。 */
+function useZoom(React: ReactApi, kind: string): [number, (value: number) => void] {
+ const [zoom, setZoom] = React.useState(readZoomOf(kind))
+ React.useEffect(() => {
+  writeZoomOf(kind, zoom)
+ }, [zoom])
+ return [zoom, setZoom]
+}
+
+/** 页签集合：开页、新开、关闭、切换与手输地址；开页同时负责把停靠列翻开。 */
+function useTabs(React: ReactApi, onShow: () => void) {
  const idRef = React.useRef<number>(1)
  const nextId = (): string => `tab-${String(idRef.current++)}`
  const initialTab = React.useRef<BrowserTab | null>(null)
  if (initialTab.current === null) initialTab.current = blankTab('tab-0')
  const startTab = initialTab.current
- const [tabState, setTabState] = React.useState<{ tabs: BrowserTab[]; activeId: string }>({ tabs: [startTab], activeId: startTab.id })
- const tabs = tabState.tabs
- const activeTab: BrowserTab = tabs.find(tab => tab.id === tabState.activeId) ?? tabs[0] ?? blankTab('tab-fallback')
+ const [state, setState] = React.useState<{ tabs: BrowserTab[]; activeId: string }>({ tabs: [startTab], activeId: startTab.id })
  const [refreshToken, setRefreshToken] = React.useState<number>(0)
- const [zoom, setZoom] = React.useState<number>(readZoomOf(deps.kind))
- const [dock, setDock] = useDock(React, deps.kind, allowBrowser)
- const bodyRef = React.useRef<HTMLElement | null>(null)
- const browserRef = React.useRef<unknown>(null)
+ const activeTab: BrowserTab = state.tabs.find(tab => tab.id === state.activeId) ?? state.tabs[0] ?? blankTab('tab-fallback')
+ const bump = (): void => setRefreshToken(value => value + 1)
 
- React.useEffect(() => {
-  writeZoomOf(deps.kind, zoom)
- }, [zoom])
+ const openPage = (request: BrowserRequest, options?: { autoOpen?: boolean }): void => {
+  const id = nextId()
+  setState(previous => openTab(previous.tabs, request, id))
+  bump()
+  // 只有首次打开工程才强制展开；用户手动收起后，模型改页只刷新页签，不再把列弹回来。
+  if (options?.autoOpen !== false) onShow()
+ }
 
- // 批注发送：优先写进已经挂载的内联会话；对话关着就先打开，挂载后补发。
- const sendBrief = (brief: string): Promise<{ ok: boolean; message: string }> => {
+ const newTab = (): void => {
+  const id = nextId()
+  setState(previous => addTab(previous.tabs, id))
+  onShow()
+ }
+
+ const closeTabOf = (id: string): void => {
+  const next = nextId()
+  // 只有关当前页才需要重建 iframe；关后台页不打扰正在看的页面与批注草稿。
+  if (id === state.activeId) bump()
+  setState(previous => closeTab(previous.tabs, id, next, previous.activeId))
+ }
+
+ const pickTab = (id: string): void => {
+  setState(previous => ({ ...previous, activeId: id }))
+  bump()
+  onShow()
+ }
+
+ const navigate = (manual: string): void => {
+  setState(previous => ({ ...previous, tabs: setManual(previous.tabs, previous.activeId, manual) }))
+ }
+
+ return { tabs: state.tabs, activeId: state.activeId, activeTab, refreshToken, openPage, newTab, closeTabOf, pickTab, navigate }
+}
+
+/** 批注发送：优先写进已经挂载的内联会话；对话关着就先打开，挂载后补发。 */
+function makeBriefSender(deps: StationBrowserDeps) {
+ return (brief: string): Promise<{ ok: boolean; message: string }> => {
   const api = deps.inlineApiRef.current
   if (api !== null) {
    api.send(brief)
@@ -105,63 +136,76 @@ export function useStationBrowser(deps: StationBrowserDeps, workspacePanel: unkn
   deps.openChat()
   return Promise.resolve({ ok: true, message: '' })
  }
+}
 
- if (allowBrowser && browserRef.current === null) {
-  const openPreview = deps.openPreview
-  browserRef.current = createBrowserView({
-   React: deps.React,
-   t: deps.t,
-   fetchImpl: deps.fetchImpl,
-   onSend: sendBrief,
-   ...(openPreview === undefined ? {} : {
-    onOpenTab: (request: BrowserRequest) => {
-     openPreview({ projectId: request.projectId, page: request.page, title: request.title, url: request.url, html: request.html })
-    },
-   }),
-  })
- }
+/** 停靠主体：工作区列 / 浏览器列二选一，宽度可拖。 */
+function dockNodeOf(options: {
+ deps: StationBrowserDeps
+ dock: DockState
+ allowBrowser: boolean
+ allowWorkspace: boolean
+ workspacePanel: unknown
+ browserPane: unknown
+ tabsNode: unknown
+ bodyRef: { current: HTMLElement | null }
+ setDock: (next: (previous: DockState) => DockState) => void
+}): unknown {
+ const { deps, dock, setDock, bodyRef } = options
+ const panes = options.allowWorkspace
+  ? [{ tab: 'workspace' as const, content: options.workspacePanel }, { tab: 'browser' as const, content: options.browserPane }]
+  : [{ tab: 'browser' as const, content: options.browserPane }]
+ return renderDock({
+  h: deps.React.createElement,
+  t: deps.t,
+  active: dock.tab,
+  open: dock.open,
+  allowBrowser: options.allowBrowser,
+  allowWorkspace: options.allowWorkspace,
+  width: displayWidthOf(dock),
+  panes,
+  tabs: dock.tab === 'browser' ? options.tabsNode : undefined,
+  allowClose: true,
+  onClose: () => setDock(closeDock),
+  onResizeStart: event => beginDockResize(event, {
+   body: bodyRef.current,
+   min: dock.tab === 'workspace' ? WORKSPACE_MIN_PX : undefined,
+   onWidth: width => setDock(previous => setWidthOf(previous, width)),
+  }),
+  onNudge: delta => setDock(previous => {
+   const min = previous.tab === 'workspace' ? WORKSPACE_MIN_PX : undefined
+   const base = previous.tab === 'browser'
+    ? (previous.width > 0 ? previous.width : defaultWidth(widthOf(bodyRef.current)))
+    : (previous.workspaceWidth > 0 ? previous.workspaceWidth : WORKSPACE_WIDTH_PX)
+   return setWidthOf(previous, clampWidth(base + delta, widthOf(bodyRef.current), min))
+  }),
+ })
+}
 
- const openPage = (request: BrowserRequest, options?: { autoOpen?: boolean }): void => {
-  const id = nextId()
-  setTabState(previous => openTab(previous.tabs, request, id))
-  setRefreshToken(value => value + 1)
-  // 只有首次打开工程才强制展开；用户手动收起后，模型改页只刷新页签，不再把列弹回来。
-  if (options?.autoOpen === false) return
-  const total = widthOf(bodyRef.current)
-  setDock(previous => ({
-   ...openDock(previous, 'browser'),
-   width: previous.width > 0 ? previous.width : defaultWidth(total),
-  }))
- }
+/** 浏览器页签的渲染入参：请求、手输地址与缩放都由停靠层给。 */
+function paneOf(options: {
+ React: ReactApi
+ component: unknown
+ tabs: { activeTab: BrowserTab; activeId: string; refreshToken: number; navigate: (manual: string) => void }
+ dock: DockState
+ zoom: number
+ setZoom: (value: number) => void
+}): unknown {
+ if (options.component === null) return null
+ return options.React.createElement(options.component as never, {
+  request: options.tabs.activeTab.request,
+  manual: options.tabs.activeTab.manual,
+  activeId: options.tabs.activeTab.id,
+  visible: options.dock.open && options.dock.tab === 'browser',
+  zoom: options.zoom,
+  refreshToken: options.tabs.refreshToken,
+  onZoom: options.setZoom,
+  onNavigate: options.tabs.navigate,
+ })
+}
 
- const newTab = (): void => {
-  const id = nextId()
-  setTabState(previous => addTab(previous.tabs, id))
-  const total = widthOf(bodyRef.current)
-  setDock(previous => ({
-   ...openDock(previous, 'browser'),
-   width: previous.width > 0 ? previous.width : defaultWidth(total),
-  }))
- }
-
- const closeTabOf = (id: string): void => {
-  const next = nextId()
-  setTabState(previous => closeTab(previous.tabs, id, next, previous.activeId))
-  // 只有关当前页才需要重建 iframe；关后台页不打扰正在看的页面与批注草稿。
-  if (id === tabState.activeId) setRefreshToken(value => value + 1)
- }
-
- const pickTab = (id: string): void => {
-  setTabState(previous => ({ ...previous, activeId: id }))
-  setRefreshToken(value => value + 1)
-  setDock(previous => ({ ...openDock(previous, 'browser'), width: previous.width > 0 ? previous.width : defaultWidth(widthOf(bodyRef.current)) }))
- }
-
- const navigate = (manual: string): void => {
-  setTabState(previous => ({ ...previous, tabs: setManual(previous.tabs, previous.activeId, manual) }))
- }
-
- const toggleDock = (tab: DockTab): void => {
+/** 右缘入口/关闭：同标签再点一次收起，新开时补默认宽度。 */
+function makeToggleDock(setDock: (next: (previous: DockState) => DockState) => void, bodyRef: { current: HTMLElement | null }) {
+ return (tab: DockTab): void => {
   const total = widthOf(bodyRef.current)
   setDock(previous => {
    if (previous.open && previous.tab === tab) return closeDock(previous)
@@ -170,62 +214,81 @@ export function useStationBrowser(deps: StationBrowserDeps, workspacePanel: unkn
    return explicit > 0 ? next : setWidthOf(next, defaultWidthOf(next, total))
   })
  }
+}
 
- const browserPane = browserRef.current === null
-  ? null
-  : React.createElement(browserRef.current as never, {
-    request: activeTab.request,
-    manual: activeTab.manual,
-    activeId: activeTab.id,
-    visible: dock.open && dock.tab === 'browser',
-    zoom,
-    refreshToken,
-    onZoom: setZoom,
-    onNavigate: navigate,
-   })
+/**
+ * 装配停靠层。
+ *
+ * @param deps - React、翻译、fetch、会话与发送面。
+ * @param workspacePanel - 工作区面板元素；停靠列展开时嵌进 `workspace` 标签。
+ */
+export function useStationBrowser(deps: StationBrowserDeps, workspacePanel: unknown): StationBrowser {
+ const React = deps.React
+ const allowBrowser = deps.kind === 'page'
+ const allowWorkspace = deps.showWorkspace === true && deps.sessions !== undefined
+ const bodyRef = React.useRef<HTMLElement | null>(null)
+ const [dock, setDock] = useDock(React, deps.kind, allowBrowser)
+ const [zoom, setZoom] = useZoom(React, deps.kind)
+
+ /** 翻开浏览器列：已经量过宽度就沿用，否则按当前可用宽度给默认值。 */
+ const showBrowser = (): void => {
+  setDock(previous => ({
+   ...openDock(previous, 'browser'),
+   width: previous.width > 0 ? previous.width : defaultWidth(widthOf(bodyRef.current)),
+  }))
+ }
+
+ const tabs = useTabs(React, showBrowser)
+ const browserRef = React.useRef<unknown>(null)
+ if (allowBrowser && browserRef.current === null) {
+  const openPreview = deps.openPreview
+  browserRef.current = createBrowserView({
+   React: deps.React,
+   t: deps.t,
+   fetchImpl: deps.fetchImpl,
+   onSend: makeBriefSender(deps),
+   ...(openPreview === undefined ? {} : {
+    onOpenTab: (request: BrowserRequest) => {
+     openPreview({ projectId: request.projectId, page: request.page, title: request.title, url: request.url, html: request.html })
+    },
+   }),
+  })
+ }
+
+ const browserPane = paneOf({
+  React,
+  component: browserRef.current,
+  tabs,
+  dock,
+  zoom,
+  setZoom,
+ })
 
  const tabsNode = allowBrowser
   ? renderBrowserTabs({
-     h: React.createElement,
-     t: deps.t,
-     tabs,
-     activeId: activeTab.id,
-     onPick: pickTab,
-     onClose: closeTabOf,
-     onNew: newTab,
-    })
-  : undefined
-
- const dockNode = renderDock({
    h: React.createElement,
    t: deps.t,
-   active: dock.tab,
-   open: dock.open,
-   allowBrowser,
-   allowWorkspace,
-   width: displayWidthOf(dock),
-   panes: allowWorkspace
-    ? [
-       { tab: 'workspace', content: workspacePanel },
-       { tab: 'browser', content: browserPane },
-      ]
-    : [{ tab: 'browser', content: browserPane }],
-   tabs: dock.tab === 'browser' ? tabsNode : undefined,
-   allowClose: true,
-   onClose: () => setDock(closeDock),
-   onResizeStart: event => beginDockResize(event, {
-    body: bodyRef.current,
-    min: dock.tab === 'workspace' ? WORKSPACE_MIN_PX : undefined,
-    onWidth: width => setDock(previous => setWidthOf(previous, width)),
-   }),
-   onNudge: delta => setDock(previous => {
-    const min = previous.tab === 'workspace' ? WORKSPACE_MIN_PX : undefined
-    const base = previous.tab === 'browser'
-      ? (previous.width > 0 ? previous.width : defaultWidth(widthOf(bodyRef.current)))
-      : (previous.workspaceWidth > 0 ? previous.workspaceWidth : WORKSPACE_WIDTH_PX)
-    return setWidthOf(previous, clampWidth(base + delta, widthOf(bodyRef.current), min))
-   }),
+   tabs: tabs.tabs,
+   activeId: tabs.activeId,
+   onPick: tabs.pickTab,
+   onClose: tabs.closeTabOf,
+   onNew: tabs.newTab,
   })
+  : undefined
+
+ const toggleDock = makeToggleDock(setDock, bodyRef)
+
+ const dockNode = dockNodeOf({
+  deps,
+  dock,
+  allowBrowser,
+  allowWorkspace,
+  workspacePanel,
+  browserPane,
+  tabsNode,
+  bodyRef,
+  setDock,
+ })
 
  const rail = renderDockRail({
   h: React.createElement,
@@ -236,5 +299,5 @@ export function useStationBrowser(deps: StationBrowserDeps, workspacePanel: unkn
   onOpen: toggleDock,
  })
 
- return { dock, bodyRef, dockNode, rail, width: displayWidthOf(dock), openPage, toggleDock }
+ return { dock, bodyRef, dockNode, rail, width: displayWidthOf(dock), openPage: tabs.openPage, toggleDock }
 }

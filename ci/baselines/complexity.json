@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T12:51:52.611Z",
+  "generatedAt": "2026-12-04T12:58:13.895Z",
   "files": {
     "src/bridge.ts": {
       "fileLines": 22,
@@ -68,10 +68,10 @@
       "depth": 2
     },
     "src/client/browser/view.ts": {
-      "fileLines": 282,
-      "functionLines": 145,
-      "cyclomatic": 38,
-      "depth": 4
+      "fileLines": 356,
+      "functionLines": 60,
+      "cyclomatic": 12,
+      "depth": 3
     },
     "src/client/canvas-layer.ts": {
       "fileLines": 17,
@@ -596,9 +596,9 @@
       "depth": 0
     },
     "src/client/station/browser-dock.ts": {
-      "fileLines": 241,
-      "functionLines": 167,
-      "cyclomatic": 34,
+      "fileLines": 304,
+      "functionLines": 79,
+      "cyclomatic": 10,
       "depth": 5
     },
     "src/client/station/client.ts": {
