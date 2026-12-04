@@ -250,6 +250,8 @@ for (const [entry, outfile] of [
   ['src/cli/trace.ts', 'lib/cli-trace.js'],
   ['src/client/design-prefs.ts', 'lib/design-prefs.js'],
   ['src/shared/canvas-save.ts', 'lib/canvas-save.js'],
+  // 画布保存状态机（P31-C4 从 save-bridge 拆出）：单独成包，单测直接 import。
+  ['src/canvas-drawai/save-state.ts', 'lib/canvas-save-state.js'],
   ['src/client/open-work.ts', 'lib/open-work.js'],
   ['src/client/nav.ts', 'lib/nav.js'],
   // 画布页是否叠页面层的纯决策（P30 命中层修复）：单独成包，单测直接 import。

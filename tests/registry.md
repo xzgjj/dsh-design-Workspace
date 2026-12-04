@@ -98,6 +98,7 @@
 | `src/host` | integration | node | `tests/integration/canvas-drawai-api.test.mjs` | fast, tmpdir |
 | `src/client/canvas` | unit | node | `tests/unit/canvas-save.test.mjs` | fast, isolated |
 | `src/canvas-drawai` | unit | node | `tests/unit/canvas-save-bridge.test.mjs` | fast, tmpdir, fake-ctx |
+| `src/canvas-drawai` | unit | node | `tests/unit/canvas-save-state.test.mjs` | fast, fake-ctx |
 | `src/host/routes` | integration | node | `tests/integration/canvas-save-closure.test.mjs` | fast, tmpdir, fake-ctx |
 | `scripts/vendor-drawai` | unit | node | `tests/unit/canvas-vendor-fix.test.mjs` | fast, isolated |
 | `src/host/routes` | integration | node | `tests/integration/canvas-protocol-repair.test.mjs` | fast, tmpdir, fake-ctx |

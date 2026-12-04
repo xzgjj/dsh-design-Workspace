@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T12:48:12.558Z",
+  "generatedAt": "2026-12-04T12:51:52.611Z",
   "files": {
     "src/bridge.ts": {
       "fileLines": 22,
@@ -8,10 +8,16 @@
       "depth": 1
     },
     "src/canvas-drawai/save-bridge.ts": {
-      "fileLines": 293,
-      "functionLines": 186,
-      "cyclomatic": 50,
-      "depth": 5
+      "fileLines": 253,
+      "functionLines": 38,
+      "cyclomatic": 16,
+      "depth": 4
+    },
+    "src/canvas-drawai/save-state.ts": {
+      "fileLines": 125,
+      "functionLines": 77,
+      "cyclomatic": 13,
+      "depth": 3
     },
     "src/cli/bridge.ts": {
       "fileLines": 244,
@@ -110,7 +116,7 @@
       "depth": 2
     },
     "src/client/conversation/chat-hooks.ts": {
-      "fileLines": 236,
+      "fileLines": 237,
       "functionLines": 18,
       "cyclomatic": 6,
       "depth": 3
