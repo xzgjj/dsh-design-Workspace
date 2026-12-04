@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T13:11:07.837Z",
+  "generatedAt": "2026-12-04T13:12:34.896Z",
   "files": {
     "src/bridge.ts": {
       "fileLines": 22,
@@ -128,10 +128,10 @@
       "depth": 1
     },
     "src/client/conversation/composer.ts": {
-      "fileLines": 138,
-      "functionLines": 88,
-      "cyclomatic": 27,
-      "depth": 4
+      "fileLines": 162,
+      "functionLines": 28,
+      "cyclomatic": 9,
+      "depth": 3
     },
     "src/client/conversation/dialogue.ts": {
       "fileLines": 341,
