@@ -1,5 +1,7 @@
 # des-design
 
+**简体中文** | [English](./README.en.md)
+
 <!-- Hero -->
 <div align="center">
   <img src="./icon.svg" alt="des-design 图标" width="72" height="72" />
