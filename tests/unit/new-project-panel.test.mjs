@@ -74,3 +74,40 @@ test('提示只出现一处：文案不再重复两次', async () => {
   const js = await readFile(BUNDLE, 'utf8')
   assert.equal((js.match(/dsd-new-hint/g) ?? []).length, 1, '提示只渲染一次')
 })
+
+test('来源文案缩成三个短词，分段控件不再撑出两行', async () => {
+  const zh = await readFile(new URL('../../src/client/locale-zh.ts', import.meta.url), 'utf8')
+  assert.match(zh, /'new\.tab\.blueprint': '蓝图'/, '第一段是「蓝图」')
+  assert.match(zh, /'new\.tab\.import': '导入'/, '第二段是「导入」')
+  assert.match(zh, /'new\.tab\.pptx': '旧演进'/, '第三段是「旧演进」')
+})
+
+test('三组范式都是折叠组：默认收起，点开铺全部选项', async () => {
+  const css = await readFile(BUNDLE, 'utf8')
+  const src = await readFile(new URL('../../src/client/new-project.ts', import.meta.url), 'utf8')
+  assert.match(rule(css, '.dsd-new-group'), /border-radius: 12px/, '折叠组与输入同圆角')
+  assert.match(rule(css, '.dsd-new-chips'), /flex-wrap: wrap/, '选项多时换行而不是横向溢出')
+  assert.match(rule(css, '.dsd-new-chips'), /max-height: 176px/, '组内限高滚动，面板不被撑长')
+  assert.match(src, /el\('details'/, '用原生 details 做折叠')
+  const groups = src.match(/groupOf\(el, t\('new\.(blueprint|template|theme)'/g) ?? []
+  assert.equal(groups.length, 3, '蓝图 / 范本 / 主题三组共用同一结构')
+})
+
+test('三组目录接引擎全量：场景 20、范本 8、主题 24，且每组首项是不设限制', async () => {
+  const src = await readFile(new URL('../../src/client/new-project.ts', import.meta.url), 'utf8')
+  assert.match(src, /styles\?\.templates/, '行业场景蓝图取引擎 templates')
+  assert.match(src, /styles\?\.blueprints/, '标杆范本契约取引擎 blueprints')
+  assert.match(src, /styles\?\.themes/, '视觉主题取引擎 themes')
+  assert.match(src, /const none = \{ id: 'none'/, '三组共用一个不设限制项')
+  for (const name of ['blueprints', 'templates', 'themes']) {
+    assert.ok(src.includes(`[none, ...(styles?.${name}`), `${name} 的第一项必须是不设限制`)
+  }
+})
+
+test('目录用 getter 注入：异步到位后不必重挂表单，也不会一直显示 0 套', async () => {
+  const src = await readFile(new URL('../../src/client/new-project.ts', import.meta.url), 'utf8')
+  const stage = await readFile(new URL('../../src/client/stage.ts', import.meta.url), 'utf8')
+  assert.match(src, /typeof deps\.styles === 'function'/, '面板每次渲染都要重新取目录')
+  assert.match(stage, /styles: \(\) => catalogRef\.current/, '工位把最新目录通过 getter 交给面板')
+})
+

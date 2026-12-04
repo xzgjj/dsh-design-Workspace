@@ -95,6 +95,18 @@ async function createFrom(deps: StageDeps, request: NewProjectRequest): Promise<
    const next = { ...slide, title: head ?? request.title, items: rest.map(text => ({ text })) }
    await deps.ppt.saveSlide({ id: project.meta.id, revision: project.meta.revision, slide: next, title: head ?? request.title })
   }
+  const picked = [
+   request.themeId !== '' && request.themeId !== 'none' && request.themeId !== 'default'
+    ? { type: 'set-theme' as const, themeId: request.themeId, scope: 'deck' as const }
+    : null,
+   request.templateId !== '' && request.templateId !== 'none'
+    ? { type: 'set-master' as const, masterId: request.templateId, scope: 'deck' as const }
+    : null,
+  ].filter(item => item !== null)
+  if (picked.length > 0) {
+   const fresh = await deps.ppt.load(project.meta.id)
+   await deps.ppt.applyOps(project.meta.id, fresh.meta.revision, picked)
+  }
   return project.meta.id
  }
  const payload = payloadOf(request) as Parameters<StationClient['create']>[2]
@@ -281,6 +293,8 @@ function useStartState(deps: StageDeps, kind: WorkKind): StartState {
  // 新建表单同理：右栏常驻，任何一次仓更新都不能把用户正在填的字段重挂掉。
  // 切工位（kind 变化）时才重建，避免把上一页的字段默认带过来。
  const dialogRef = React.useRef<{ kind: WorkKind | ''; component: unknown }>({ kind: '', component: null })
+ const catalogRef = React.useRef<StyleCatalogView | null>(catalog)
+ catalogRef.current = catalog
  if (dialogRef.current.kind !== kind) {
   dialogRef.current = {
    kind,
@@ -290,6 +304,7 @@ function useStartState(deps: StageDeps, kind: WorkKind): StartState {
     kind,
     prefs: readPrefs(),
     variant: 'panel',
+    styles: () => catalogRef.current ?? undefined,
     onCreate: request => createRequest(deps, request, sets),
     onClose: () => deps.store.setNewOpen(false),
    }),

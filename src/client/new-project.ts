@@ -11,7 +11,7 @@
 
 import type { ProjectKind } from '../shared/contract.js'
 import { PAGE_STYLES } from '../shared/web-page.js'
-import { DENSITY_LABELS, type DesignPrefs } from './design-prefs.js'
+import type { DesignPrefs } from './design-prefs.js'
 import type { ReactApi, Translate } from './types.js'
 
 export type NewSource = 'blueprint' | 'import' | 'pptx'
@@ -53,7 +53,7 @@ const ASPECTS: Record<ProjectKind, string> = { ppt: '16:9', page: '16:9', card: 
 const WORDS: Record<ProjectKind, number> = { ppt: 0, page: 0, card: 120, text: 600 }
 
 /** 按 kind 与偏好给出一份合理默认；用户改过的字段不会被这里覆盖（弹窗内保留本地状态）。 */
-function defaultFields(kind: ProjectKind, prefs: DesignPrefs, density: string = prefs.density): NewProjectFields {
+function defaultFields(kind: ProjectKind, prefs: DesignPrefs): NewProjectFields {
   return {
     kind,
     source: 'blueprint',
@@ -61,8 +61,8 @@ function defaultFields(kind: ProjectKind, prefs: DesignPrefs, density: string = 
     brief: '',
     outline: '',
     themeId: kind === 'ppt' ? prefs.pptTheme : 'default',
-    blueprintId: 'auto',
-    templateId: density,
+    blueprintId: 'none',
+    templateId: 'none',
     styleId: prefs.pageStyle,
     aspect: ASPECTS[kind],
     words: WORDS[kind],
@@ -129,8 +129,8 @@ export interface NewProjectDialogDeps {
   t: Translate
   kind: ProjectKind
   prefs: DesignPrefs
-  /** 主题/蓝图/范本清单；未接通时只给"自动"。 */
-  styles?: StyleList
+  /** 主题/蓝图/范本清单；用 getter 是为了目录异步到位后不用重挂表单。 */
+  styles?: StyleList | (() => StyleList | undefined)
   onCreate: (request: NewProjectRequest) => void
   onClose: () => void
   /**
@@ -181,16 +181,48 @@ function titleField(el: El, t: Translate, fields: NewProjectFields, isPpt: boole
   )
 }
 
-/** PPT 三个字段区：风格三连（蓝图/范本/主题）→ 大纲或文件路径，按来源只显示相关的。 */
+/**
+ * 范式折叠组：标题栏显示当前选择与可选数量，点开才铺全部选项。
+ *
+ * 三组（行业场景蓝图 / 标杆范本契约 / 视觉主题）共用同一套折叠展开结构，
+ * 每组第一个固定是「不设限制」，避免默认就替用户做了决定。
+ */
+function groupOf(
+  el: El,
+  label: string,
+  hint: string,
+  value: string,
+  options: Array<{ id: string; name: string }>,
+  onChange: (value: string) => void,
+): unknown {
+  const current = options.find(option => option.id === value)?.name ?? options[0]?.name ?? ''
+  const head = el('summary', { className: 'dsd-new-group-sum' },
+    el('span', { className: 'dsd-new-group-label' }, label),
+    el('span', { className: 'dsd-new-group-value' }, current),
+    el('span', { className: 'dsd-new-group-count' }, hint),
+  )
+  const chips = options.map(option => el('button', {
+    key: option.id,
+    type: 'button',
+    className: 'dsd-new-chip',
+    'data-active': String(option.id === value),
+    'aria-pressed': String(option.id === value),
+    title: option.name,
+    onClick: () => onChange(option.id),
+  }, option.name))
+  return el('details', { className: 'dsd-new-group', key: label }, head, el('div', { className: 'dsd-new-chips' }, ...chips))
+}
+
+/** PPT 三个范式组（场景蓝图 / 范本契约 / 视觉主题）→ 大纲或文件路径，按来源只显示相关的。 */
 function pptFieldsOf(el: El, t: Translate, fields: NewProjectFields, patch: (value: Partial<NewProjectFields>) => void, styles: StyleList | undefined): unknown[] {
-  const blueprints = [{ id: 'auto', name: t('new.blueprint.auto') }, ...(styles?.blueprints ?? []).map(item => ({ id: item.id, name: item.name }))]
-  const themes = [{ id: 'default', name: t('new.theme.auto') }, ...(styles?.themes ?? []).map(item => ({ id: item.id, name: item.name }))]
+  const none = { id: 'none', name: t('new.theme.auto') }
+  const blueprints = [none, ...(styles?.templates ?? []).map(item => ({ id: item.id, name: item.name }))]
+  const templates = [none, ...(styles?.blueprints ?? []).map(item => ({ id: item.id, name: item.name }))]
+  const themes = [none, ...(styles?.themes ?? []).map(item => ({ id: item.id, name: item.name }))]
   const style: unknown[] = [
-    el('div', { className: 'dsd-new-row', key: 'blueprint' },
-      fieldOf(el, t('new.blueprint'), select(el, fields.blueprintId, blueprints, value => patch({ blueprintId: value }))),
-      fieldOf(el, t('new.template'), select(el, fields.templateId, Object.entries(DENSITY_LABELS).map(([id, name]) => ({ id, name })), value => patch({ templateId: value }))),
-    ),
-    fieldOf(el, t('new.theme'), select(el, fields.themeId, themes, value => patch({ themeId: value }))),
+    groupOf(el, t('new.blueprint'), `${blueprints.length - 1} 套可选`, fields.blueprintId, blueprints, value => patch({ blueprintId: value })),
+    groupOf(el, t('new.template'), `${templates.length - 1} 套可选`, fields.templateId, templates, value => patch({ templateId: value })),
+    groupOf(el, t('new.theme'), `${themes.length - 1} 套可选`, fields.themeId, themes, value => patch({ themeId: value })),
   ]
   if (fields.source !== 'blueprint') {
     return [...style, fieldOf(el, t('new.file'), inputOf(el, fields.file, t('new.file.placeholder'), value => patch({ file: value })))]
@@ -270,7 +302,8 @@ export function createNewProjectDialog(deps: NewProjectDialogDeps) {
       deps.onCreate(checked.value)
     }
 
-    const body = isPpt ? pptFieldsOf(el, t, fields, patch, deps.styles) : stationFieldsOf(el, t, fields, patch)
+    const styles = typeof deps.styles === 'function' ? deps.styles() : deps.styles
+    const body = isPpt ? pptFieldsOf(el, t, fields, patch, styles) : stationFieldsOf(el, t, fields, patch)
     const panel = deps.variant === 'dialog' ? false : true
     const card = el('div', { className: 'dsd-new-card', 'data-glass': 'true' },
       el('header', { className: 'dsd-new-head' },

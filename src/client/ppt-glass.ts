@@ -59,6 +59,42 @@ export const PPT_GLASS_CSS = `/* P27-2 新建演示文稿：液态玻璃 + 分�
 }
 .dsd-new-link:hover { background: #FFFFFF; transform: translateY(-1px); }
 .dsd-new-cta { flex: 1 1 auto; justify-content: center; }
+.dsd-new-group {
+  border: 1px solid var(--dsd-line); border-radius: 12px;
+  background: rgba(255, 255, 255, .56);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  overflow: hidden;
+}
+.dsd-new-group-sum {
+  display: flex; align-items: center; gap: 8px;
+  min-height: 36px; padding: 0 10px; cursor: pointer; list-style: none;
+  color: var(--dsd-text-2); font-size: 12px;
+}
+.dsd-new-group-sum::-webkit-details-marker { display: none; }
+.dsd-new-group-label { flex: 0 0 auto; color: var(--dsd-text-1); }
+.dsd-new-group-value {
+  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-align: right; color: var(--dsd-text-2);
+}
+.dsd-new-group-count { flex: 0 0 auto; color: var(--dsd-text-4); font-variant-numeric: tabular-nums; }
+.dsd-new-group[open] .dsd-new-group-sum { border-bottom: 1px solid var(--dsd-line); }
+.dsd-new-chips {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 10px;
+  max-height: 176px; overflow: auto;
+}
+.dsd-new-chip {
+  max-width: 100%; padding: 5px 9px; border-radius: 8px;
+  border: 1px solid var(--dsd-line); background: rgba(255, 255, 255, .66);
+  color: var(--dsd-text-2); font: inherit; font-size: 12px; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  transition: background 160ms linear, color 120ms linear;
+}
+.dsd-new-chip:hover { background: #FFFFFF; color: var(--dsd-text-1); }
+.dsd-new-chip[data-active="true"] {
+  border-color: var(--dsd-focus); color: var(--dsd-text-1);
+  background: rgba(47, 91, 255, .06);
+}
 .dsd-new-cta:hover { transform: translateY(-1px); }
 .dsd-new-cta:active { transform: translateY(0); }
 @media (prefers-reduced-motion: reduce) {
