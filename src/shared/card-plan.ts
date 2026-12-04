@@ -48,7 +48,8 @@ const THEMES = Object.keys(CARD_THEMES) as CardTheme[]
 const LAYOUTS = CARD_LAYOUTS.map(item => item.id)
 const MAX_CARDS = 12
 const MAX_TITLE = 40
-const MAX_BODY = 160
+/** 与 `station-payload.checkCard` 的正文上限一致：写入与载荷校验不能两套口径。 */
+const MAX_BODY = 120
 
 /** 计划层的一张卡片；`id` 由归一化补齐，模型可以不给。 */
 export interface CardPlanItem {

@@ -49,7 +49,7 @@ test('标题与正文超长截断，并保留首段语义', () => {
     cards: [{ layout: 'cover', title: 'T'.repeat(100), body: 'B'.repeat(400), footnote: 'f'.repeat(80) }],
   })
   assert.equal(plan.cards[0].title.length, 40)
-  assert.equal(plan.cards[0].body.length, 160)
+  assert.equal(plan.cards[0].body.length, 120)
   assert.equal(plan.cards[0].footnote.length, 40)
   assert.ok(warnings.length >= 3)
 })

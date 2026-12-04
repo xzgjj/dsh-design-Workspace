@@ -266,11 +266,13 @@ export class StationService {
  async writeCards(id: string, raw: unknown): Promise<{ ok: true; revision: number; files: string[]; warnings: string[] }> {
   const { project, payload } = await this.loadOf(id, 'card')
   const { plan, warnings } = normalizeCardPlan(raw)
+  // 先渲染再落盘：渲染是不可失败路径，但顺序保证"版本涨了就一定有产物"。
+  const html = renderCardDeck(plan)
   const next: StationPayload = { kind: 'card', cards: planToCards(plan, payload.cards.groupId) }
   const saved = await replaceProjectPayload(this.dataDir, id, project.meta.revision, next, 'chat')
   const dir = join(projectDirectory(this.dataDir, id), 'exports')
   await mkdir(dir, { recursive: true })
-  await writeArtifact(dir, 'cards.html', renderCardDeck(plan))
+  await writeArtifact(dir, 'cards.html', html)
   return { ok: true, revision: saved.revision, files: ['cards.html'], warnings }
  }
 

@@ -8,7 +8,7 @@
 import type { CardSet, StationPayload, TextDoc, WebProject } from './contract.js'
 import { isRecord } from './guards.js'
 
-const ASPECTS = ['3:4', '1:1', '21:9'] as const
+const ASPECTS = ['3:4', '4:5', '1:1', '21:9', '9:16'] as const
 const PAGE_HTML_LIMIT = 2 * 1024 * 1024
 const TEXT_LIMIT = 20_000
 const CARD_BODY_LIMIT = 120
@@ -92,7 +92,7 @@ function checkPage(raw: Record<string, unknown>): StationPayload {
  return { kind: 'page', web }
 }
 function checkCard(raw: Record<string, unknown>): StationPayload {
- if (!ASPECTS.includes(raw.aspect as (typeof ASPECTS)[number])) throw new Error('卡片画幅只支持 3:4 / 1:1 / 21:9')
+ if (!ASPECTS.includes(raw.aspect as (typeof ASPECTS)[number])) throw new Error('卡片画幅只支持 3:4 / 4:5 / 1:1 / 21:9 / 9:16')
  const cards = array(raw.cards, 'cards', 60).map((item, index) => {
   if (!isRecord(item)) throw new Error(`cards 第 ${index + 1} 项不是对象`)
   const body = text(item.body, 'body')
