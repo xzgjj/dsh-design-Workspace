@@ -117,4 +117,4 @@ export function createWebPreviewTab(deps: PreviewTabDeps): (props: PreviewTabPro
   }
 }
 
-export { DEFAULT_PAGE, contextAt, docSizeOf, normalizeBox, toNormalized, POINT_TAP_PX, REGION_MIN_PX } from './anno-geometry.js'
+export { DEFAULT_PAGE, contextAt, docSizeOf, framePointOf, normalizeBox, toNormalized, POINT_TAP_PX, REGION_MIN_PX } from './anno-geometry.js'

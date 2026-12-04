@@ -429,5 +429,8 @@ export const EN: Record<string, string> = {
  'browser.annotate.clear': 'Clear',
  'browser.annotate.noPage': 'No page yet — generate or open one first',
  'browser.annotate.external': 'External pages are read-only; annotation is off',
+ 'browser.tab.new': 'New page',
+ 'browser.tab.close': 'Close page',
+ 'browser.tab.list': 'Open pages',
  'browser.send.noChat': 'Open the chat in this station before sending annotations',
 }

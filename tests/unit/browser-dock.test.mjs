@@ -13,6 +13,7 @@ import {
   clampWidth,
   defaultWidth,
   isBlank,
+  pageNameOf,
   pageUrlOf,
   parseZoom,
   resolveAddress,
@@ -30,6 +31,13 @@ test('地址：http(s) 是外部页，站内 / 是工程页，其余非法', () 
   assert.deepEqual(resolveAddress('ftp://example.com'), { kind: 'invalid', url: '' })
   // 协议相对地址不当作站内路径，否则 //evil 会被同源 iframe 加载。
   assert.deepEqual(resolveAddress('//evil.example'), { kind: 'invalid', url: '' })
+})
+
+test('生成结果是绝对路径时只取文件名：工程页路由不接受盘符', () => {
+  assert.equal(pageNameOf('C:\\Users\\a\\exports\\page.html'), 'page.html')
+  assert.equal(pageNameOf('/tmp/des/page.html'), 'page.html')
+  assert.equal(pageNameOf(''), 'page.html')
+  assert.equal(pageNameOf(null), 'page.html')
 })
 
 test('空白态只认 null：没有页面不挂 iframe', () => {

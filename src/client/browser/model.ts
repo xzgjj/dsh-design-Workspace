@@ -49,6 +49,13 @@ export function pageUrlOf(projectId: string, page: string): string {
   return `/des-design/api/projects/${encodeURIComponent(projectId)}/page/${encodeURIComponent(page)}`
 }
 
+/** 生成结果给的是绝对文件路径；路由只认文件名，这里取最后一段并兜底 page.html。 */
+export function pageNameOf(primary: string | null): string {
+  if (primary === null) return 'page.html'
+  const name = primary.replace(/\\/gu, '/').split('/').pop()?.trim() ?? ''
+  return name === '' ? 'page.html' : name
+}
+
 /** 输入是否为空（去空白后）；空串是 invalid，不是 external。 */
 function blank(text: string): boolean {
   return text.trim() === ''

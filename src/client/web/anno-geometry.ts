@@ -37,6 +37,16 @@ export function docSizeOf(frame: HTMLIFrameElement): { width: number; height: nu
 }
 
 /**
+ * iframe 内收到的鼠标事件坐标是相对 iframe 视口的；父窗口换算函数要的是父坐标。
+ * 缩放后 iframe 的布局像素比父窗口像素大，所以先乘 zoom 再加 frame 左上角。
+ */
+export function framePointOf(frame: HTMLIFrameElement, clientX: number, clientY: number, zoom = 1): { x: number; y: number } {
+  const rect = frame.getBoundingClientRect()
+  const scale = zoom > 0 ? zoom : 1
+  return { x: clientX * scale + rect.left, y: clientY * scale + rect.top }
+}
+
+/**
  * 把父窗口坐标换算成 iframe 文档内的归一化坐标（含滚动偏移与缩放）。
  *
  * `zoom` 是浏览器面板的页面缩放：`getBoundingClientRect()` 返回的是缩放后的矩形，

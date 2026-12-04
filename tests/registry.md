@@ -103,6 +103,8 @@
 | `src/client/conversation` | unit | node | `tests/unit/conversation-inline-question.test.mjs` | fast, isolated |
 | `src/client/conversation` | unit | node | `tests/unit/conversation-question-nav.test.mjs` | fast, isolated |
 | `src/client/browser` | unit | node | `tests/unit/browser-dock.test.mjs` | fast, isolated |
+| `src/client/browser` | unit | node | `tests/unit/browser-tabs.test.mjs` | fast, isolated |
+| `src/client/browser` | unit | node | `tests/unit/browser-tab-strip.test.mjs` | fast, isolated |
 | `src/client/browser` | unit | node | `tests/unit/browser-view.test.mjs` | fast, isolated |
 | `src/client/browser` | unit | node | `tests/unit/annotation-zoom.test.mjs` | fast, isolated |
 | `src/client/station` | unit | node | `tests/unit/station-dock.test.mjs` | fast, isolated |

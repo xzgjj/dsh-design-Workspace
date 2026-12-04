@@ -21,7 +21,7 @@ export interface DockState {
   tab: DockTab
   /** 浏览器列宽度（44% 兜底）。 */
   width: number
-  /** 工作区列宽度（340px 兜底），四个工位共用。 */
+  /** 工作区列宽度（未测时按 238px 兜底），四个工位共用。 */
   workspaceWidth: number
 }
 
@@ -129,7 +129,7 @@ export function defaultWidthOf(dock: DockState, total: number): number {
     : clampWidth(WORKSPACE_WIDTH_PX, total, WORKSPACE_MIN_PX)
 }
 
-/** 渲染宽度：工作区没测过时直接用 340px；浏览器仍交给 CSS 44% 兜底。 */
+/** 渲染宽度：工作区没测过时直接用 238px；浏览器仍交给 CSS 44% 兜底。 */
 export function displayWidthOf(dock: DockState): number {
   if (dock.tab === 'browser') return dock.width
   return dock.workspaceWidth > 0 ? dock.workspaceWidth : WORKSPACE_WIDTH_PX
@@ -205,6 +205,8 @@ export function renderDock(context: {
   allowWorkspace: boolean
   width: number
   panes: Array<{ tab: DockTab; content: unknown }>
+  /** 浏览器页签条；只在浏览器列出现，画在列名右侧。 */
+  tabs?: unknown
   onClose: () => void
   onResizeStart: (event: ResizeStart) => void
   onNudge: (delta: number) => void
@@ -212,6 +214,7 @@ export function renderDock(context: {
   const { h, t } = context
   const head = h('header', { className: 'dsd-dock-head' },
     h('strong', { className: 'dsd-dock-title' }, t(context.active === 'browser' ? 'dock.browser' : 'dock.workspace')),
+    context.tabs ?? null,
     h('button', {
       type: 'button',
       className: 'dsd-dock-close',

@@ -429,5 +429,8 @@ export const ZH: Record<string, string> = {
  'browser.annotate.clear': '清除',
  'browser.annotate.noPage': '还没有页面，先生成或打开一页',
  'browser.annotate.external': '外部地址只读，不支持批注',
+ 'browser.tab.new': '新页面',
+ 'browser.tab.close': '关闭页面',
+ 'browser.tab.list': '已打开的页面',
  'browser.send.noChat': '先在工位打开对话，再发送批注',
 }

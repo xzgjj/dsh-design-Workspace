@@ -125,6 +125,26 @@ await build({
   target: 'node22',
 })
 
+// P26-2 页签对象：打开去重/关闭兜底/标题，纯函数，无 React 依赖。
+await build({
+  ...shared,
+  entryPoints: ['src/client/browser/tabs.ts'],
+  outfile: 'lib/browser-tabs.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})
+
+// P26-2 页签条：只产 React 元素，Node 测试用一个假 createElement 即可验证点击端口。
+await build({
+  ...shared,
+  entryPoints: ['src/client/browser/tab-strip.ts'],
+  outfile: 'lib/browser-tab-strip.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})
+
 // 停靠列的偏好解析/夹紧同样不碰 DOM，可离线验证坏存储的自愈。
 await build({
   ...shared,

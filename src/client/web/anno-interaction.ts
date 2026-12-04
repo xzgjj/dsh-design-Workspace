@@ -10,7 +10,7 @@
  */
 
 import type { AnnotationMode } from '../../shared/annotations.js'
-import { POINT_TAP_PX, REGION_MIN_PX, contextAt, toNormalized } from './anno-geometry.js'
+import { POINT_TAP_PX, REGION_MIN_PX, contextAt, framePointOf, toNormalized } from './anno-geometry.js'
 import type { AnnotationCreateInput } from './ports.js'
 
 /** 一次落点的回调；`create` 由组件层负责串行化与错误展示。 */
@@ -70,19 +70,21 @@ function trackMarquee(drag: Drag, event: MouseEvent): void {
 function settle(frame: HTMLIFrameElement, mode: AnnotationMode, zoom: number, drag: Drag, event: MouseEvent, create: CreateHandler): void {
   const dx = event.clientX - drag.from.x
   const dy = event.clientY - drag.from.y
+  const from = framePointOf(frame, drag.from.x, drag.from.y, zoom)
+  const to = framePointOf(frame, event.clientX, event.clientY, zoom)
 
   if (mode === 'point' || (Math.abs(dx) <= POINT_TAP_PX && Math.abs(dy) <= POINT_TAP_PX)) {
-    const point = toNormalized(frame, event.clientX, event.clientY, zoom)
-    create({ mode: 'point', box: { x: point.x, y: point.y, w: 0, h: 0 }, ...contextAt(frame, event.clientX, event.clientY, zoom) })
+    const point = toNormalized(frame, to.x, to.y, zoom)
+    create({ mode: 'point', box: { x: point.x, y: point.y, w: 0, h: 0 }, ...contextAt(frame, to.x, to.y, zoom) })
     return
   }
   if (Math.abs(dx) < REGION_MIN_PX || Math.abs(dy) < REGION_MIN_PX) return
-  const a = toNormalized(frame, drag.from.x, drag.from.y, zoom)
-  const b = toNormalized(frame, event.clientX, event.clientY, zoom)
+  const a = toNormalized(frame, from.x, from.y, zoom)
+  const b = toNormalized(frame, to.x, to.y, zoom)
   create({
     mode: 'region',
     box: { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) },
-    ...contextAt(frame, event.clientX, event.clientY, zoom),
+    ...contextAt(frame, to.x, to.y, zoom),
   })
 }
 

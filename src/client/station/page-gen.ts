@@ -8,7 +8,7 @@
 import type { Setter } from '../types.js'
 import { runBusy } from '../task.js'
 import { WEB_SAMPLES, findWebSample } from '../../shared/web-samples.js'
-import { pageUrlOf, type BrowserRequest } from '../browser/model.js'
+import { pageNameOf, pageUrlOf, type BrowserRequest } from '../browser/model.js'
 import type { StationDeps, StationState } from './view.js'
 
 /** 生成面板的四个输入；由 hook 的 state 提供，动作函数只读。 */
@@ -77,13 +77,14 @@ async function pageGenerateNow(rt: GenRuntime): Promise<void> {
    styleId: form.styleId,
   })
   rt.setDegraded(result.degraded)
-  const done = `已生成 ${result.primary ?? 'page.html'} · R${result.revision}`
+  const page = pageNameOf(result.primary)
+  const done = `已生成 ${page} · R${result.revision}`
   const degraded = `已生成 HTML，降级：${result.degraded.join('、')}`
   rt.state.setNotice(result.degraded.length === 0 ? done : degraded)
   await rt.state.reload()
   await pagePreviewNow(rt)
   // 设计好后右侧自动出现浏览器列并加载新版本（P26 R7）。
-  pageOpenNow(rt, result.primary ?? 'page.html')
+  pageOpenNow(rt, page)
  })
 }
 

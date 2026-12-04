@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { contextAt, toNormalized } from '../../lib/web-preview-tab.js'
+import { contextAt, framePointOf, toNormalized } from '../../lib/web-preview-tab.js'
 
 /** 假 iframe：文档 1600×1200，视口 800×600，左上角 (10,20)，滚动 (100,50)。 */
 function fakeFrame() {
@@ -26,6 +26,15 @@ function fakeFrame() {
     },
   }
 }
+
+test('iframe 内事件坐标先换回父窗口，再加 frame 原点', () => {
+  const { frame } = fakeFrame()
+  // iframe 视口内的 (200,250)，缩放 125%：父窗口位移是 250/312.5。
+  assert.deepEqual(framePointOf(frame, 200, 250, 1.25), { x: 10 + 250, y: 20 + 312.5 })
+  assert.deepEqual(framePointOf(frame, 200, 250, 1), { x: 210, y: 270 })
+  // 非法缩放按 1 处理，避免坐标被 0 吞掉。
+  assert.deepEqual(framePointOf(frame, 200, 250, 0), { x: 210, y: 270 })
+})
 
 test('不缩放：父窗口坐标先减去 iframe 原点，再加滚动', () => {
   const { frame } = fakeFrame()

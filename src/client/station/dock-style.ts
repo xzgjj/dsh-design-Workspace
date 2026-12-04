@@ -37,7 +37,19 @@ export const STATION_DOCK_CSS = `
 .dsd-dock { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--dsd-line); background: var(--dsd-surface); }
 .dsd-dock[data-open="false"] { display: none; }
 .dsd-dock-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--dsd-line); background: var(--dsd-surface-1); }
-.dsd-dock-title { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; color: var(--dsd-text-1); }
+.dsd-dock-title { flex: none; min-width: 0; font-size: 12px; font-weight: 600; color: var(--dsd-text-1); }
+/* 页签条：在“浏览器”右侧横向排，超出可滚，末尾固定新增 */
+.dsd-browser-tabs { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; }
+.dsd-browser-tab-scroll { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
+.dsd-browser-tab { flex: 0 0 auto; display: flex; align-items: center; max-width: 150px; height: 24px; border: 1px solid transparent; border-radius: 6px; background: transparent; }
+.dsd-browser-tab[data-active="true"] { border-color: var(--dsd-line-strong); background: var(--dsd-surface); }
+.dsd-browser-tab-pick { min-width: 0; max-width: 116px; padding: 0 3px 0 7px; border: 0; background: transparent; color: var(--dsd-text-3); font: inherit; font-size: 11px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.dsd-browser-tab[data-active="true"] .dsd-browser-tab-pick { color: var(--dsd-text-1); }
+.dsd-browser-tab-close { flex: none; width: 18px; height: 18px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--dsd-text-4); font: inherit; font-size: 12px; cursor: pointer; }
+.dsd-browser-tab-close:hover { background: var(--dsd-surface-2); color: var(--dsd-text-1); }
+.dsd-browser-tab-new { flex: none; width: 22px; height: 22px; display: grid; place-items: center; padding: 0; border: 1px solid var(--dsd-line); border-radius: 5px; background: var(--dsd-surface); color: var(--dsd-text-2); font: inherit; font-size: 13px; cursor: pointer; }
+.dsd-browser-tab-new:hover { border-color: var(--dsd-line-strong); color: var(--dsd-text-1); }
+.dsd-browser-tab-pick:focus-visible, .dsd-browser-tab-close:focus-visible, .dsd-browser-tab-new:focus-visible { outline: 2px solid #2F5BFF; outline-offset: 1px; }
 .dsd-dock-close:focus-visible { outline: 2px solid #2F5BFF; outline-offset: 1px; }
 .dsd-dock-close { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid var(--dsd-line); border-radius: 7px; background: transparent; color: var(--dsd-text-3); font: inherit; font-size: 14px; cursor: pointer; }
 .dsd-dock-close:hover { background: var(--dsd-surface-2); color: var(--dsd-text-1); }

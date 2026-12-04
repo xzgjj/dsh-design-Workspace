@@ -10,6 +10,8 @@ import type { ChatClient } from '../conversation/chat-client.js'
 import type { InlineApi } from '../conversation/inline.js'
 import type { OpenPreview } from '../deps.js'
 import { clampWidth, defaultWidth, parseZoom, WORKSPACE_MIN_PX, WORKSPACE_WIDTH_PX, type BrowserRequest } from '../browser/model.js'
+import { addTab, blankTab, closeTab, openTab, setManual, type BrowserTab } from '../browser/tabs.js'
+import { renderBrowserTabs } from '../browser/tab-strip.js'
 import { createBrowserView } from '../browser/view.js'
 import { beginDockResize, closeDock, defaultWidthOf, displayWidthOf, openDock, renderDock, renderDockRail, setWidthOf, useDock, widthOf, type DockState, type DockTab } from './dock.js'
 
@@ -36,7 +38,7 @@ export interface StationBrowser {
  bodyRef: { current: HTMLElement | null }
  dockNode: unknown
  rail: unknown
- /** 当前标签的渲染宽度（工作区 340px 兜底），供外层网格写 CSS 变量。 */
+ /** 当前标签的渲染宽度（工作区未测时按 238px 兜底），供外层网格写 CSS 变量。 */
  width: number
  openPage: (request: BrowserRequest) => void
  toggleDock: (tab: DockTab) => void
@@ -70,7 +72,14 @@ function writeZoomOf(kind: string, value: number): void {
 export function useStationBrowser(deps: StationBrowserDeps, workspacePanel: unknown): StationBrowser {
  const React = deps.React
  const allowBrowser = deps.kind === 'page'
- const [browser, setBrowser] = React.useState<BrowserRequest | null>(null)
+ const idRef = React.useRef<number>(1)
+ const nextId = (): string => `tab-${String(idRef.current++)}`
+ const initialTab = React.useRef<BrowserTab | null>(null)
+ if (initialTab.current === null) initialTab.current = blankTab('tab-0')
+ const startTab = initialTab.current
+ const [tabState, setTabState] = React.useState<{ tabs: BrowserTab[]; activeId: string }>({ tabs: [startTab], activeId: startTab.id })
+ const tabs = tabState.tabs
+ const activeTab: BrowserTab = tabs.find(tab => tab.id === tabState.activeId) ?? tabs[0] ?? blankTab('tab-fallback')
  const [refreshToken, setRefreshToken] = React.useState<number>(0)
  const [zoom, setZoom] = React.useState<number>(readZoomOf(deps.kind))
  const [dock, setDock] = useDock(React, deps.kind, allowBrowser)
@@ -110,13 +119,41 @@ export function useStationBrowser(deps: StationBrowserDeps, workspacePanel: unkn
  }
 
  const openPage = (request: BrowserRequest): void => {
-  setBrowser(request)
+  const id = nextId()
+  setTabState(previous => openTab(previous.tabs, request, id))
   setRefreshToken(value => value + 1)
   const total = widthOf(bodyRef.current)
   setDock(previous => ({
    ...openDock(previous, 'browser'),
    width: previous.width > 0 ? previous.width : defaultWidth(total),
   }))
+ }
+
+ const newTab = (): void => {
+  const id = nextId()
+  setTabState(previous => addTab(previous.tabs, id))
+  const total = widthOf(bodyRef.current)
+  setDock(previous => ({
+   ...openDock(previous, 'browser'),
+   width: previous.width > 0 ? previous.width : defaultWidth(total),
+  }))
+ }
+
+ const closeTabOf = (id: string): void => {
+  const next = nextId()
+  setTabState(previous => closeTab(previous.tabs, id, next, previous.activeId))
+  // 只有关当前页才需要重建 iframe；关后台页不打扰正在看的页面与批注草稿。
+  if (id === tabState.activeId) setRefreshToken(value => value + 1)
+ }
+
+ const pickTab = (id: string): void => {
+  setTabState(previous => ({ ...previous, activeId: id }))
+  setRefreshToken(value => value + 1)
+  setDock(previous => ({ ...openDock(previous, 'browser'), width: previous.width > 0 ? previous.width : defaultWidth(widthOf(bodyRef.current)) }))
+ }
+
+ const navigate = (manual: string): void => {
+  setTabState(previous => ({ ...previous, tabs: setManual(previous.tabs, previous.activeId, manual) }))
  }
 
  const toggleDock = (tab: DockTab): void => {
@@ -132,12 +169,27 @@ export function useStationBrowser(deps: StationBrowserDeps, workspacePanel: unkn
  const browserPane = browserRef.current === null
   ? null
   : React.createElement(browserRef.current as never, {
-    request: browser,
+    request: activeTab.request,
+    manual: activeTab.manual,
+    activeId: activeTab.id,
     visible: dock.open && dock.tab === 'browser',
     zoom,
     refreshToken,
     onZoom: setZoom,
+    onNavigate: navigate,
    })
+
+ const tabsNode = allowBrowser
+  ? renderBrowserTabs({
+     h: React.createElement,
+     t: deps.t,
+     tabs,
+     activeId: activeTab.id,
+     onPick: pickTab,
+     onClose: closeTabOf,
+     onNew: newTab,
+    })
+  : undefined
 
  const dockNode = renderDock({
    h: React.createElement,
@@ -151,6 +203,7 @@ export function useStationBrowser(deps: StationBrowserDeps, workspacePanel: unkn
     { tab: 'workspace', content: workspacePanel },
     { tab: 'browser', content: browserPane },
    ],
+   tabs: dock.tab === 'browser' ? tabsNode : undefined,
    onClose: () => setDock(closeDock),
    onResizeStart: event => beginDockResize(event, {
     body: bodyRef.current,

@@ -38,12 +38,19 @@ export interface BrowserViewDeps {
 
 /** 面板属性：页面、可见性、缩放与修订令牌都由工位控制。 */
 export interface BrowserViewProps {
+  /** 当前页 `request` 为空表示空白页。 */
   request: BrowserRequest | null
+  /** 当前页手输地址；由页签对象保存，切页不串地址。 */
+  manual: string
+  /** 当前页签 id；切页时重置地址草稿。 */
+  activeId: string
   visible: boolean
   zoom: number
   /** 新 revision 递增；用来强制 iframe 重新加载。 */
   refreshToken: number
   onZoom: (value: number) => void
+  /** 地址栏提交：写回当前页；空串表示回到页面对象本身。 */
+  onNavigate: (manual: string) => void
 }
 
 /** 地址栏输入与 iframe 地址。手动地址优先于工程页，用于"输入网址浏览"。 */
@@ -131,7 +138,6 @@ export function createBrowserView(deps: BrowserViewDeps): (props: BrowserViewPro
   return function BrowserView(props: BrowserViewProps): unknown {
     const React = deps.React
     const [enabled, setEnabled] = React.useState(false)
-    const [manual, setManual] = React.useState('')
     const [address, setAddress] = React.useState('')
     const [reload, setReload] = React.useState(0)
     const [note, setNote] = React.useState('')
@@ -139,14 +145,15 @@ export function createBrowserView(deps: BrowserViewDeps): (props: BrowserViewPro
     const zoomRef = React.useRef<number>(props.zoom)
     zoomRef.current = props.zoom
 
-    // 生成/预览换了页面：清掉手输地址，地址栏回到工程页标签。
+    // 切页签/生成新版/地址变化：清掉输入的草稿，地址栏回到当前页对象。
     React.useEffect(() => {
-      setManual('')
       setAddress('')
       setReload(0)
       setNote('')
-    }, [props.request?.url])
+    }, [props.activeId, props.request?.url, props.manual])
 
+    const manual = props.manual ?? ''
+    const navigate = props.onNavigate ?? ((): void => {})
     // 新 revision 直接进 iframe key：key 变化会重建 frame，避免"同一地址读缓存"。
     const ids = manual === '' && props.request !== null
       ? { projectId: props.request.projectId, page: props.request.page }
@@ -180,15 +187,15 @@ export function createBrowserView(deps: BrowserViewDeps): (props: BrowserViewPro
       }
       // 输入回当前工程页：退出"手动浏览"模式，批注重新可用。
       if (props.request !== null && made.kind === 'page' && made.url === props.request.url) {
-        setManual('')
+        navigate('')
         setAddress('')
         setNote('')
         setEnabled(false)
         return
       }
-      setManual(made.url)
+      navigate(made.url)
       setAddress(made.url)
-      setNote(deps.t('browser.annotate.external'))
+      setNote(made.kind === 'external' ? deps.t('browser.annotate.external') : '')
       setEnabled(false)
     }
 
