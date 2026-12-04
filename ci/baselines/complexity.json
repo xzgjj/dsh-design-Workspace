@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T13:13:52.034Z",
+  "generatedAt": "2026-12-04T13:15:07.012Z",
   "files": {
     "src/bridge.ts": {
       "fileLines": 22,
@@ -236,9 +236,9 @@
       "depth": 0
     },
     "src/client/conversation/question-nav.ts": {
-      "fileLines": 137,
-      "functionLines": 83,
-      "cyclomatic": 20,
+      "fileLines": 159,
+      "functionLines": 39,
+      "cyclomatic": 6,
       "depth": 3
     },
     "src/client/conversation/questions.ts": {

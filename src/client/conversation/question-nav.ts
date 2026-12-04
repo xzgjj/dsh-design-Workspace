@@ -51,86 +51,108 @@ type ScrollHost = ScrollNode & {
   getBoundingClientRect?: () => { top: number }
 }
 
-function renderQuestionNav(deps: QuestionNavDeps): unknown {
-  const React = deps.React
-  const questions = questionOf(deps.turns)
-  const [active, setActive] = React.useState(0)
-  const nodesRef = React.useRef<number[]>([])
-  const containerRef = React.useRef<ScrollNode | null>(null)
+/** 量一次每个提问相对滚动容器的偏移；量不到就清空，导航静默消失。 */
+function measureTops(deps: QuestionNavDeps, refs: {
+ nodesRef: { current: number[] }
+ containerRef: { current: ScrollNode | null }
+ setActive: (index: number) => void
+}): void {
+ const thread = deps.scrollRef.current as ScrollHost | null
+ const container = scrollNodeOf(thread) as ScrollHost | null
+ if (thread === null || container === null || thread.querySelectorAll === undefined) {
+  refs.nodesRef.current = []
+  return
+ }
+ refs.containerRef.current = container
+ const nodes = Array.from(thread.querySelectorAll('.dsdc-turn[data-role="user"]'))
+ const base = container.getBoundingClientRect?.().top ?? 0
+ refs.nodesRef.current = nodes.map(node => node.getBoundingClientRect().top - base + container.scrollTop)
+ if (refs.nodesRef.current.length > 0) refs.setActive(activeQuestionAt(refs.nodesRef.current, container.scrollTop))
+}
 
-  const measure = (): void => {
-    const thread = deps.scrollRef.current as ScrollHost | null
-    const container = scrollNodeOf(thread) as ScrollHost | null
-    if (thread === null || container === null || thread.querySelectorAll === undefined) {
-      nodesRef.current = []
-      return
-    }
-    containerRef.current = container
-    const nodes = Array.from(thread.querySelectorAll('.dsdc-turn[data-role="user"]'))
-    const base = container.getBoundingClientRect?.().top ?? 0
-    nodesRef.current = nodes.map(node => node.getBoundingClientRect().top - base + container.scrollTop)
-    if (nodesRef.current.length > 0) setActive(activeQuestionAt(nodesRef.current, container.scrollTop))
-  }
-
-  React.useEffect(() => {
+/** 滚动时按帧节流量一次；没有 rAF 的环境直接量。 */
+function useScrollWatch(deps: QuestionNavDeps, measure: () => void): void {
+ deps.React.useEffect(() => {
+  const container = scrollNodeOf(deps.scrollRef.current)
+  if (container?.addEventListener === undefined) return undefined
+  let frame = 0
+  const onScroll = (): void => {
+   if (frame !== 0) return
+   if (typeof requestAnimationFrame !== 'function') {
     measure()
-  }, [deps.turns.length, deps.scrollRef])
-
-  React.useEffect(() => {
-    const container = scrollNodeOf(deps.scrollRef.current)
-    if (container?.addEventListener === undefined) return undefined
-    let frame = 0
-    const onScroll = (): void => {
-      if (frame !== 0) return
-      if (typeof requestAnimationFrame !== 'function') {
-        measure()
-        return
-      }
-      frame = requestAnimationFrame(() => {
-        frame = 0
-        measure()
-      })
-    }
-    container.addEventListener('scroll', onScroll)
-    return () => {
-      container.removeEventListener?.('scroll', onScroll)
-      if (frame !== 0 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame)
-    }
-  }, [deps.scrollRef, deps.turns.length])
-
-  const jump = (index: number): void => {
-    const top = nodesRef.current[index]
-    const container = containerRef.current
-    if (top === undefined || container === null) return
-    setActive(index)
-    const target = Math.max(0, top - 12)
-    if (container.scrollTo !== undefined) container.scrollTo({ top: target, behavior: 'smooth' })
-    else container.scrollTop = target
+    return
+   }
+   frame = requestAnimationFrame(() => {
+    frame = 0
+    measure()
+   })
   }
+  container.addEventListener('scroll', onScroll)
+  return () => {
+   container.removeEventListener?.('scroll', onScroll)
+   if (frame !== 0 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame)
+  }
+ }, [deps.scrollRef, deps.turns.length])
+}
 
-  return React.createElement(
-    'div',
-    {
-      className: `dsdc-qnav dsdc-qnav--${deps.layout}`,
-      role: 'navigation',
-      'aria-label': deps.t('chat.qnav.title'),
-      onMouseEnter: measure,
-    },
-    ...[-1, 0, 1].map(offset => {
-      const index = active + offset
-      const question = questions[index]
-      const disabled = question === undefined
-      return React.createElement('button', {
-        key: offset,
-        type: 'button',
-        className: 'dsdc-qnav-dot',
-        'data-active': String(offset === 0),
-        'data-side': offset === -1 ? 'prev' : offset === 1 ? 'next' : 'current',
-        disabled,
-        title: question === undefined ? undefined : question.text.slice(0, 120),
-        'aria-label': question === undefined ? deps.t('chat.qnav.empty') : `${index + 1}. ${question.text.slice(0, 60)}`,
-        onClick: () => { if (!disabled) jump(index) },
-      })
-    }),
-  )
+/** 单个圆点：上一个 / 当前 / 下一个，越界置灰。 */
+function dotNode(deps: QuestionNavDeps, args: {
+ offset: number
+ index: number
+ question: { text: string } | undefined
+ jump: (index: number) => void
+}): unknown {
+ const { offset, index, question, jump } = args
+ const disabled = question === undefined
+ return deps.React.createElement('button', {
+  key: offset,
+  type: 'button',
+  className: 'dsdc-qnav-dot',
+  'data-active': String(offset === 0),
+  'data-side': offset === -1 ? 'prev' : offset === 1 ? 'next' : 'current',
+  disabled,
+  title: question === undefined ? undefined : question.text.slice(0, 120),
+  'aria-label': question === undefined ? deps.t('chat.qnav.empty') : `${index + 1}. ${question.text.slice(0, 60)}`,
+  onClick: () => { if (!disabled) jump(index) },
+ })
+}
+
+function renderQuestionNav(deps: QuestionNavDeps): unknown {
+ const React = deps.React
+ const questions = questionOf(deps.turns)
+ const [active, setActive] = React.useState(0)
+ const nodesRef = React.useRef<number[]>([])
+ const containerRef = React.useRef<ScrollNode | null>(null)
+
+ const measure = (): void => measureTops(deps, { nodesRef, containerRef, setActive })
+
+ React.useEffect(() => {
+  measure()
+ }, [deps.turns.length, deps.scrollRef])
+
+ useScrollWatch(deps, measure)
+
+ const jump = (index: number): void => {
+  const top = nodesRef.current[index]
+  const container = containerRef.current
+  if (top === undefined || container === null) return
+  setActive(index)
+  const target = Math.max(0, top - 12)
+  if (container.scrollTo !== undefined) container.scrollTo({ top: target, behavior: 'smooth' })
+  else container.scrollTop = target
+ }
+
+ return React.createElement(
+  'div',
+  {
+   className: `dsdc-qnav dsdc-qnav--${deps.layout}`,
+   role: 'navigation',
+   'aria-label': deps.t('chat.qnav.title'),
+   onMouseEnter: measure,
+  },
+  ...[-1, 0, 1].map(offset => {
+   const index = active + offset
+   return dotNode(deps, { offset, index, question: questions[index], jump })
+  }),
+ )
 }
