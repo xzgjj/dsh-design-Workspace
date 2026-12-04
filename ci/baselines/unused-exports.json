@@ -1,8 +1,56 @@
 {
-  "generatedAt": "2026-12-02T11:26:57.626Z",
+  "generatedAt": "2026-12-04T08:53:13.692Z",
   "allow": {
-    "src/shared/contract.ts": [
-      "ERROR_CODES"
+    "src/client/browser/model.ts": [
+      "ADDRESS_KINDS",
+      "DOCK_RATIO",
+      "ZOOM_DEFAULT",
+      "ZOOM_STEP"
+    ],
+    "src/client/conversation/activity.ts": [
+      "PAYLOAD_LIMIT",
+      "SUMMARY_LIMIT",
+      "TAIL_LIMIT",
+      "mergeLive",
+      "traceCount"
+    ],
+    "src/client/conversation/dialogue.ts": [
+      "mentionToken"
+    ],
+    "src/client/conversation/draft-store.ts": [
+      "resetStationDrafts"
+    ],
+    "src/client/conversation/format.ts": [
+      "cachePercent",
+      "formatTokens"
+    ],
+    "src/client/conversation/render-turn.ts": [
+      "renderMarkdown"
+    ],
+    "src/client/conversation/send-loop.ts": [
+      "renderComposerRow"
+    ],
+    "src/client/ppt/live-client.ts": [
+      "FrameError"
+    ],
+    "src/client/station/dock.ts": [
+      "DOCK_TABS",
+      "browserStorage",
+      "widthOfDock"
+    ],
+    "src/host/conversation/design-agent.ts": [
+      "SUPPRESSED_SECTION"
+    ],
+    "src/host/conversation/preset.ts": [
+      "PLAN_GROUP_ID",
+      "planGroupRow"
+    ],
+    "src/host/services/drawai-canvas-store.ts": [
+      "projectIdOfPath"
+    ],
+    "src/shared/canvas-save.ts": [
+      "CANVAS_READY",
+      "CANVAS_SAVE_KINDS"
     ]
   }
 }

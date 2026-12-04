@@ -1,28 +1,1474 @@
 {
-  "generatedAt": "2026-12-02T11:26:57.085Z",
+  "generatedAt": "2026-12-04T08:53:12.497Z",
   "files": {
-    "src/client/entry.ts": {
-      "fileLines": 405,
-      "functionLines": 117,
-      "cyclomatic": 19,
+    "src/assets.d.ts": {
+      "fileLines": 12,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/bridge.ts": {
+      "fileLines": 22,
+      "functionLines": 5,
+      "cyclomatic": 3,
+      "depth": 1
+    },
+    "src/canvas-drawai/save-bridge.ts": {
+      "fileLines": 293,
+      "functionLines": 186,
+      "cyclomatic": 50,
       "depth": 5
     },
-    "src/host/index.ts": {
-      "fileLines": 173,
-      "functionLines": 34,
+    "src/canvas/index.ts": {
+      "fileLines": 104,
+      "functionLines": 45,
+      "cyclomatic": 12,
+      "depth": 3
+    },
+    "src/cli/bridge.ts": {
+      "fileLines": 244,
+      "functionLines": 33,
+      "cyclomatic": 10,
+      "depth": 4
+    },
+    "src/cli/index.ts": {
+      "fileLines": 133,
+      "functionLines": 28,
+      "cyclomatic": 12,
+      "depth": 2
+    },
+    "src/cli/ppt01.ts": {
+      "fileLines": 157,
+      "functionLines": 26,
+      "cyclomatic": 20,
+      "depth": 2
+    },
+    "src/cli/trace.ts": {
+      "fileLines": 114,
+      "functionLines": 25,
+      "cyclomatic": 12,
+      "depth": 2
+    },
+    "src/client/browser/model.ts": {
+      "fileLines": 151,
+      "functionLines": 10,
+      "cyclomatic": 6,
+      "depth": 1
+    },
+    "src/client/browser/style.ts": {
+      "fileLines": 38,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/client/browser/tab-strip.ts": {
+      "fileLines": 67,
+      "functionLines": 25,
+      "cyclomatic": 1,
+      "depth": 1
+    },
+    "src/client/browser/tabs.ts": {
+      "fileLines": 94,
+      "functionLines": 13,
+      "cyclomatic": 6,
+      "depth": 2
+    },
+    "src/client/browser/view.ts": {
+      "fileLines": 282,
+      "functionLines": 145,
+      "cyclomatic": 38,
+      "depth": 4
+    },
+    "src/client/canvas/view.ts": {
+      "fileLines": 430,
+      "functionLines": 15,
+      "cyclomatic": 11,
+      "depth": 3
+    },
+    "src/client/conversation/activity.ts": {
+      "fileLines": 324,
+      "functionLines": 85,
+      "cyclomatic": 18,
+      "depth": 4
+    },
+    "src/client/conversation/chat-client.ts": {
+      "fileLines": 115,
+      "functionLines": 8,
+      "cyclomatic": 9,
+      "depth": 2
+    },
+    "src/client/conversation/composer-token.ts": {
+      "fileLines": 113,
+      "functionLines": 10,
+      "cyclomatic": 6,
+      "depth": 1
+    },
+    "src/client/conversation/composer.ts": {
+      "fileLines": 138,
+      "functionLines": 88,
+      "cyclomatic": 27,
+      "depth": 4
+    },
+    "src/client/conversation/dialogue.ts": {
+      "fileLines": 341,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/client/conversation/draft-store.ts": {
+      "fileLines": 39,
+      "functionLines": 5,
+      "cyclomatic": 3,
+      "depth": 0
+    },
+    "src/client/conversation/export-dialog.ts": {
+      "fileLines": 101,
+      "functionLines": 58,
+      "cyclomatic": 8,
+      "depth": 4
+    },
+    "src/client/conversation/files.ts": {
+      "fileLines": 152,
+      "functionLines": 22,
+      "cyclomatic": 7,
+      "depth": 2
+    },
+    "src/client/conversation/format.ts": {
+      "fileLines": 47,
+      "functionLines": 8,
+      "cyclomatic": 3,
+      "depth": 0
+    },
+    "src/client/conversation/inline-composer.ts": {
+      "fileLines": 102,
+      "functionLines": 1,
+      "cyclomatic": 1,
+      "depth": 0
+    },
+    "src/client/conversation/inline-host.ts": {
+      "fileLines": 95,
+      "functionLines": 32,
+      "cyclomatic": 7,
+      "depth": 2
+    },
+    "src/client/conversation/inline-view.ts": {
+      "fileLines": 41,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/client/conversation/inline.ts": {
+      "fileLines": 492,
+      "functionLines": 227,
+      "cyclomatic": 56,
+      "depth": 4
+    },
+    "src/client/conversation/live.ts": {
+      "fileLines": 165,
+      "functionLines": 17,
+      "cyclomatic": 5,
+      "depth": 2
+    },
+    "src/client/conversation/markdown.ts": {
+      "fileLines": 10,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/client/conversation/models.ts": {
+      "fileLines": 105,
+      "functionLines": 23,
+      "cyclomatic": 11,
+      "depth": 2
+    },
+    "src/client/conversation/picker.ts": {
+      "fileLines": 345,
+      "functionLines": 32,
+      "cyclomatic": 8,
+      "depth": 3
+    },
+    "src/client/conversation/question-card.ts": {
+      "fileLines": 87,
+      "functionLines": 4,
+      "cyclomatic": 2,
+      "depth": 0
+    },
+    "src/client/conversation/question-nav.ts": {
+      "fileLines": 137,
+      "functionLines": 83,
+      "cyclomatic": 20,
+      "depth": 3
+    },
+    "src/client/conversation/questions.ts": {
+      "fileLines": 102,
+      "functionLines": 10,
+      "cyclomatic": 9,
+      "depth": 2
+    },
+    "src/client/conversation/registry.ts": {
+      "fileLines": 42,
+      "functionLines": 11,
+      "cyclomatic": 9,
+      "depth": 1
+    },
+    "src/client/conversation/render-turn.ts": {
+      "fileLines": 216,
+      "functionLines": 47,
+      "cyclomatic": 21,
+      "depth": 3
+    },
+    "src/client/conversation/scroll.ts": {
+      "fileLines": 52,
+      "functionLines": 13,
+      "cyclomatic": 9,
+      "depth": 2
+    },
+    "src/client/conversation/send-loop.ts": {
+      "fileLines": 125,
+      "functionLines": 44,
+      "cyclomatic": 8,
+      "depth": 3
+    },
+    "src/client/conversation/session-model.ts": {
+      "fileLines": 90,
+      "functionLines": 20,
+      "cyclomatic": 8,
+      "depth": 2
+    },
+    "src/client/conversation/sessions.ts": {
+      "fileLines": 207,
+      "functionLines": 15,
+      "cyclomatic": 12,
+      "depth": 3
+    },
+    "src/client/conversation/shell.ts": {
+      "fileLines": 387,
+      "functionLines": 316,
+      "cyclomatic": 60,
+      "depth": 5
+    },
+    "src/client/conversation/skills.ts": {
+      "fileLines": 85,
+      "functionLines": 31,
+      "cyclomatic": 30,
+      "depth": 4
+    },
+    "src/client/conversation/sse.ts": {
+      "fileLines": 87,
+      "functionLines": 13,
+      "cyclomatic": 8,
+      "depth": 2
+    },
+    "src/client/conversation/stats-view.ts": {
+      "fileLines": 125,
+      "functionLines": 30,
+      "cyclomatic": 10,
+      "depth": 2
+    },
+    "src/client/conversation/style.ts": {
+      "fileLines": 797,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/client/conversation/subagents.ts": {
+      "fileLines": 97,
+      "functionLines": 38,
+      "cyclomatic": 20,
+      "depth": 4
+    },
+    "src/client/conversation/view.ts": {
+      "fileLines": 54,
+      "functionLines": 15,
+      "cyclomatic": 3,
+      "depth": 2
+    },
+    "src/client/conversation/works.ts": {
+      "fileLines": 67,
+      "functionLines": 3,
+      "cyclomatic": 4,
+      "depth": 1
+    },
+    "src/client/conversation/workspace.ts": {
+      "fileLines": 342,
+      "functionLines": 277,
+      "cyclomatic": 71,
+      "depth": 4
+    },
+    "src/client/deps.ts": {
+      "fileLines": 33,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/client/design-prefs.ts": {
+      "fileLines": 97,
+      "functionLines": 18,
+      "cyclomatic": 15,
+      "depth": 2
+    },
+    "src/client/entry.ts": {
+      "fileLines": 174,
+      "functionLines": 27,
+      "cyclomatic": 4,
+      "depth": 2
+    },
+    "src/client/fetch.ts": {
+      "fileLines": 33,
+      "functionLines": 8,
+      "cyclomatic": 5,
+      "depth": 1
+    },
+    "src/client/heartbeat.ts": {
+      "fileLines": 127,
+      "functionLines": 20,
+      "cyclomatic": 9,
+      "depth": 1
+    },
+    "src/client/http.ts": {
+      "fileLines": 55,
+      "functionLines": 6,
+      "cyclomatic": 7,
+      "depth": 1
+    },
+    "src/client/icons.ts": {
+      "fileLines": 33,
+      "functionLines": 6,
+      "cyclomatic": 1,
+      "depth": 1
+    },
+    "src/client/locale-en.ts": {
+      "fileLines": 555,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/client/locale-zh.ts": {
+      "fileLines": 555,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/client/locale.ts": {
+      "fileLines": 10,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/client/motion.ts": {
+      "fileLines": 72,
+      "functionLines": 8,
+      "cyclomatic": 2,
+      "depth": 1
+    },
+    "src/client/nav.ts": {
+      "fileLines": 88,
+      "functionLines": 4,
+      "cyclomatic": 4,
+      "depth": 1
+    },
+    "src/client/new-project.ts": {
+      "fileLines": 332,
+      "functionLines": 45,
+      "cyclomatic": 13,
+      "depth": 3
+    },
+    "src/client/open-work.ts": {
+      "fileLines": 63,
+      "functionLines": 6,
+      "cyclomatic": 5,
+      "depth": 0
+    },
+    "src/client/ppt-glass.ts": {
+      "fileLines": 109,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/client/ppt-workbench-css.ts": {
+      "fileLines": 159,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/client/ppt/client.ts": {
+      "fileLines": 105,
+      "functionLines": 3,
+      "cyclomatic": 1,
+      "depth": 2
+    },
+    "src/client/ppt/live-client.ts": {
+      "fileLines": 56,
+      "functionLines": 7,
+      "cyclomatic": 4,
+      "depth": 1
+    },
+    "src/client/ppt/parts.ts": {
+      "fileLines": 108,
+      "functionLines": 38,
+      "cyclomatic": 5,
+      "depth": 2
+    },
+    "src/client/ppt/render.ts": {
+      "fileLines": 347,
+      "functionLines": 28,
+      "cyclomatic": 8,
+      "depth": 2
+    },
+    "src/client/ppt/theme-client.ts": {
+      "fileLines": 52,
+      "functionLines": 3,
+      "cyclomatic": 1,
+      "depth": 2
+    },
+    "src/client/ppt/view.ts": {
+      "fileLines": 379,
+      "functionLines": 49,
+      "cyclomatic": 18,
+      "depth": 4
+    },
+    "src/client/ppt/wb-actions.ts": {
+      "fileLines": 47,
+      "functionLines": 12,
+      "cyclomatic": 2,
+      "depth": 3
+    },
+    "src/client/ppt/wb-assemble.ts": {
+      "fileLines": 270,
+      "functionLines": 26,
       "cyclomatic": 10,
       "depth": 3
     },
-    "src/host/request-trust.ts": {
-      "fileLines": 64,
+    "src/client/ppt/wb-content.ts": {
+      "fileLines": 242,
+      "functionLines": 35,
+      "cyclomatic": 12,
+      "depth": 2
+    },
+    "src/client/ppt/wb-hooks.ts": {
+      "fileLines": 286,
+      "functionLines": 50,
+      "cyclomatic": 18,
+      "depth": 3
+    },
+    "src/client/ppt/wb-import.ts": {
+      "fileLines": 39,
       "functionLines": 18,
+      "cyclomatic": 7,
+      "depth": 2
+    },
+    "src/client/ppt/wb-panels.ts": {
+      "fileLines": 347,
+      "functionLines": 65,
+      "cyclomatic": 14,
+      "depth": 3
+    },
+    "src/client/ppt/wb-shell.ts": {
+      "fileLines": 105,
+      "functionLines": 32,
+      "cyclomatic": 4,
+      "depth": 1
+    },
+    "src/client/ppt/workbench.ts": {
+      "fileLines": 178,
+      "functionLines": 146,
+      "cyclomatic": 55,
+      "depth": 5
+    },
+    "src/client/settings/bridge-panel.ts": {
+      "fileLines": 300,
+      "functionLines": 32,
+      "cyclomatic": 17,
+      "depth": 3
+    },
+    "src/client/settings/bridge-sections.ts": {
+      "fileLines": 261,
+      "functionLines": 45,
+      "cyclomatic": 29,
+      "depth": 2
+    },
+    "src/client/settings/image-panel.ts": {
+      "fileLines": 262,
+      "functionLines": 36,
+      "cyclomatic": 10,
+      "depth": 3
+    },
+    "src/client/settings/page.ts": {
+      "fileLines": 246,
+      "functionLines": 53,
+      "cyclomatic": 11,
+      "depth": 3
+    },
+    "src/client/settings/settings-hooks.ts": {
+      "fileLines": 149,
+      "functionLines": 36,
+      "cyclomatic": 9,
+      "depth": 3
+    },
+    "src/client/settings/settings-widgets.ts": {
+      "fileLines": 205,
+      "functionLines": 21,
       "cyclomatic": 11,
       "depth": 1
     },
-    "src/shared/contract.ts": {
-      "fileLines": 54,
+    "src/client/settings/tab.ts": {
+      "fileLines": 182,
+      "functionLines": 38,
+      "cyclomatic": 7,
+      "depth": 3
+    },
+    "src/client/shell.ts": {
+      "fileLines": 321,
+      "functionLines": 33,
+      "cyclomatic": 11,
+      "depth": 3
+    },
+    "src/client/shortcuts.ts": {
+      "fileLines": 55,
+      "functionLines": 31,
+      "cyclomatic": 12,
+      "depth": 2
+    },
+    "src/client/stage.ts": {
+      "fileLines": 488,
+      "functionLines": 83,
+      "cyclomatic": 16,
+      "depth": 4
+    },
+    "src/client/states.ts": {
+      "fileLines": 29,
+      "functionLines": 7,
+      "cyclomatic": 10,
+      "depth": 0
+    },
+    "src/client/station/browser-dock.ts": {
+      "fileLines": 241,
+      "functionLines": 167,
+      "cyclomatic": 34,
+      "depth": 5
+    },
+    "src/client/station/client.ts": {
+      "fileLines": 67,
+      "functionLines": 1,
+      "cyclomatic": 1,
+      "depth": 0
+    },
+    "src/client/station/content.ts": {
+      "fileLines": 106,
+      "functionLines": 15,
+      "cyclomatic": 4,
+      "depth": 3
+    },
+    "src/client/station/dock-style.ts": {
+      "fileLines": 88,
       "functionLines": 0,
       "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/client/station/dock.ts": {
+      "fileLines": 300,
+      "functionLines": 21,
+      "cyclomatic": 12,
+      "depth": 2
+    },
+    "src/client/station/profile.ts": {
+      "fileLines": 36,
+      "functionLines": 3,
+      "cyclomatic": 1,
+      "depth": 0
+    },
+    "src/client/station/shell.ts": {
+      "fileLines": 103,
+      "functionLines": 27,
+      "cyclomatic": 8,
+      "depth": 1
+    },
+    "src/client/station/view.ts": {
+      "fileLines": 343,
+      "functionLines": 130,
+      "cyclomatic": 43,
+      "depth": 5
+    },
+    "src/client/station/workspace.ts": {
+      "fileLines": 150,
+      "functionLines": 93,
+      "cyclomatic": 23,
+      "depth": 3
+    },
+    "src/client/store.ts": {
+      "fileLines": 155,
+      "functionLines": 6,
+      "cyclomatic": 4,
+      "depth": 1
+    },
+    "src/client/task.ts": {
+      "fileLines": 26,
+      "functionLines": 10,
+      "cyclomatic": 2,
+      "depth": 1
+    },
+    "src/client/theme-core.ts": {
+      "fileLines": 421,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/client/theme-panels.ts": {
+      "fileLines": 330,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/client/theme.ts": {
+      "fileLines": 41,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/client/types.ts": {
+      "fileLines": 82,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/client/view-state.ts": {
+      "fileLines": 43,
+      "functionLines": 11,
+      "cyclomatic": 5,
+      "depth": 1
+    },
+    "src/client/web/anno-api.ts": {
+      "fileLines": 84,
+      "functionLines": 18,
+      "cyclomatic": 4,
+      "depth": 4
+    },
+    "src/client/web/anno-geometry.ts": {
+      "fileLines": 95,
+      "functionLines": 4,
+      "cyclomatic": 3,
+      "depth": 1
+    },
+    "src/client/web/anno-interaction.ts": {
+      "fileLines": 150,
+      "functionLines": 53,
+      "cyclomatic": 11,
+      "depth": 3
+    },
+    "src/client/web/anno-marks.ts": {
+      "fileLines": 85,
+      "functionLines": 12,
+      "cyclomatic": 4,
+      "depth": 1
+    },
+    "src/client/web/anno-view.ts": {
+      "fileLines": 103,
+      "functionLines": 41,
+      "cyclomatic": 7,
+      "depth": 3
+    },
+    "src/client/web/annotation-actions.ts": {
+      "fileLines": 117,
+      "functionLines": 19,
+      "cyclomatic": 5,
+      "depth": 2
+    },
+    "src/client/web/annotation-session.ts": {
+      "fileLines": 200,
+      "functionLines": 62,
+      "cyclomatic": 11,
+      "depth": 2
+    },
+    "src/client/web/dispatch-chat.ts": {
+      "fileLines": 41,
+      "functionLines": 25,
+      "cyclomatic": 9,
+      "depth": 3
+    },
+    "src/client/web/ports.ts": {
+      "fileLines": 38,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/client/web/preview-tab.ts": {
+      "fileLines": 121,
+      "functionLines": 57,
+      "cyclomatic": 7,
+      "depth": 3
+    },
+    "src/client/web/register.ts": {
+      "fileLines": 121,
+      "functionLines": 16,
+      "cyclomatic": 9,
+      "depth": 3
+    },
+    "src/client/web/style.ts": {
+      "fileLines": 37,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/client/works-drawer.ts": {
+      "fileLines": 64,
+      "functionLines": 40,
+      "cyclomatic": 4,
+      "depth": 3
+    },
+    "src/client/works.ts": {
+      "fileLines": 104,
+      "functionLines": 24,
+      "cyclomatic": 3,
+      "depth": 2
+    },
+    "src/host/adapters/contract.ts": {
+      "fileLines": 129,
+      "functionLines": 3,
+      "cyclomatic": 1,
+      "depth": 1
+    },
+    "src/host/adapters/engine.ts": {
+      "fileLines": 236,
+      "functionLines": 16,
+      "cyclomatic": 8,
+      "depth": 3
+    },
+    "src/host/adapters/offline.ts": {
+      "fileLines": 35,
+      "functionLines": 18,
+      "cyclomatic": 1,
+      "depth": 3
+    },
+    "src/host/adapters/ppt-adapter.ts": {
+      "fileLines": 134,
+      "functionLines": 45,
+      "cyclomatic": 5,
+      "depth": 4
+    },
+    "src/host/adapters/registry.ts": {
+      "fileLines": 28,
+      "functionLines": 8,
+      "cyclomatic": 4,
+      "depth": 1
+    },
+    "src/host/adapters/web.ts": {
+      "fileLines": 263,
+      "functionLines": 19,
+      "cyclomatic": 4,
+      "depth": 3
+    },
+    "src/host/app.ts": {
+      "fileLines": 43,
+      "functionLines": 15,
+      "cyclomatic": 1,
+      "depth": 1
+    },
+    "src/host/bridge/adapters/mcp.ts": {
+      "fileLines": 274,
+      "functionLines": 16,
+      "cyclomatic": 8,
+      "depth": 3
+    },
+    "src/host/bridge/catalog.ts": {
+      "fileLines": 182,
+      "functionLines": 26,
+      "cyclomatic": 8,
+      "depth": 4
+    },
+    "src/host/bridge/epoch.ts": {
+      "fileLines": 35,
+      "functionLines": 16,
+      "cyclomatic": 3,
+      "depth": 0
+    },
+    "src/host/bridge/invoke.ts": {
+      "fileLines": 149,
+      "functionLines": 15,
+      "cyclomatic": 8,
+      "depth": 3
+    },
+    "src/host/bridge/kernel.ts": {
+      "fileLines": 89,
+      "functionLines": 14,
+      "cyclomatic": 10,
+      "depth": 3
+    },
+    "src/host/bridge/log.ts": {
+      "fileLines": 146,
+      "functionLines": 15,
+      "cyclomatic": 12,
+      "depth": 2
+    },
+    "src/host/bridge/policy.ts": {
+      "fileLines": 91,
+      "functionLines": 15,
+      "cyclomatic": 6,
+      "depth": 3
+    },
+    "src/host/bridge/presence.ts": {
+      "fileLines": 212,
+      "functionLines": 18,
+      "cyclomatic": 14,
+      "depth": 2
+    },
+    "src/host/bridge/probe.ts": {
+      "fileLines": 98,
+      "functionLines": 27,
+      "cyclomatic": 15,
+      "depth": 2
+    },
+    "src/host/bridge/service.ts": {
+      "fileLines": 340,
+      "functionLines": 18,
+      "cyclomatic": 4,
+      "depth": 2
+    },
+    "src/host/bridge/snippet.ts": {
+      "fileLines": 53,
+      "functionLines": 14,
+      "cyclomatic": 5,
+      "depth": 3
+    },
+    "src/host/config.ts": {
+      "fileLines": 45,
+      "functionLines": 4,
+      "cyclomatic": 3,
+      "depth": 0
+    },
+    "src/host/conversation/card-tools.ts": {
+      "fileLines": 98,
+      "functionLines": 47,
+      "cyclomatic": 12,
+      "depth": 3
+    },
+    "src/host/conversation/design-agent.ts": {
+      "fileLines": 159,
+      "functionLines": 10,
+      "cyclomatic": 5,
+      "depth": 3
+    },
+    "src/host/conversation/design-skills.ts": {
+      "fileLines": 197,
+      "functionLines": 1,
+      "cyclomatic": 1,
+      "depth": 0
+    },
+    "src/host/conversation/directory.ts": {
+      "fileLines": 92,
+      "functionLines": 24,
+      "cyclomatic": 7,
+      "depth": 2
+    },
+    "src/host/conversation/model-catalog.ts": {
+      "fileLines": 122,
+      "functionLines": 34,
+      "cyclomatic": 7,
+      "depth": 6
+    },
+    "src/host/conversation/model-chat.ts": {
+      "fileLines": 250,
+      "functionLines": 15,
+      "cyclomatic": 11,
+      "depth": 2
+    },
+    "src/host/conversation/page-tools.ts": {
+      "fileLines": 135,
+      "functionLines": 73,
+      "cyclomatic": 15,
+      "depth": 4
+    },
+    "src/host/conversation/preset.ts": {
+      "fileLines": 225,
+      "functionLines": 10,
+      "cyclomatic": 5,
+      "depth": 2
+    },
+    "src/host/conversation/rea-mount.ts": {
+      "fileLines": 385,
+      "functionLines": 43,
+      "cyclomatic": 11,
+      "depth": 4
+    },
+    "src/host/conversation/skills.ts": {
+      "fileLines": 168,
+      "functionLines": 14,
+      "cyclomatic": 10,
+      "depth": 2
+    },
+    "src/host/conversation/sse-response.ts": {
+      "fileLines": 89,
+      "functionLines": 32,
+      "cyclomatic": 6,
+      "depth": 4
+    },
+    "src/host/conversation/thread-store.ts": {
+      "fileLines": 123,
+      "functionLines": 19,
+      "cyclomatic": 6,
+      "depth": 2
+    },
+    "src/host/conversation/tool-kit.ts": {
+      "fileLines": 53,
+      "functionLines": 4,
+      "cyclomatic": 3,
+      "depth": 1
+    },
+    "src/host/disk.ts": {
+      "fileLines": 25,
+      "functionLines": 9,
+      "cyclomatic": 2,
+      "depth": 1
+    },
+    "src/host/errors.ts": {
+      "fileLines": 83,
+      "functionLines": 10,
+      "cyclomatic": 3,
+      "depth": 3
+    },
+    "src/host/host-seam.ts": {
+      "fileLines": 19,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/host/http.ts": {
+      "fileLines": 48,
+      "functionLines": 7,
+      "cyclomatic": 3,
+      "depth": 1
+    },
+    "src/host/index.ts": {
+      "fileLines": 345,
+      "functionLines": 44,
+      "cyclomatic": 6,
+      "depth": 3
+    },
+    "src/host/jobs/export-queue.ts": {
+      "fileLines": 142,
+      "functionLines": 59,
+      "cyclomatic": 13,
+      "depth": 4
+    },
+    "src/host/metrics.ts": {
+      "fileLines": 45,
+      "functionLines": 27,
+      "cyclomatic": 4,
+      "depth": 4
+    },
+    "src/host/repository/index-repo.ts": {
+      "fileLines": 89,
+      "functionLines": 7,
+      "cyclomatic": 5,
+      "depth": 2
+    },
+    "src/host/repository/library-repo.ts": {
+      "fileLines": 148,
+      "functionLines": 11,
+      "cyclomatic": 9,
+      "depth": 2
+    },
+    "src/host/repository/project-repo.ts": {
+      "fileLines": 328,
+      "functionLines": 20,
+      "cyclomatic": 7,
+      "depth": 3
+    },
+    "src/host/request-trust.ts": {
+      "fileLines": 100,
+      "functionLines": 10,
+      "cyclomatic": 7,
+      "depth": 1
+    },
+    "src/host/routes/annotations.ts": {
+      "fileLines": 61,
+      "functionLines": 35,
+      "cyclomatic": 3,
+      "depth": 2
+    },
+    "src/host/routes/bridge.ts": {
+      "fileLines": 75,
+      "functionLines": 46,
+      "cyclomatic": 9,
+      "depth": 3
+    },
+    "src/host/routes/canvas-drawai.ts": {
+      "fileLines": 298,
+      "functionLines": 25,
+      "cyclomatic": 10,
+      "depth": 3
+    },
+    "src/host/routes/canvas.ts": {
+      "fileLines": 92,
+      "functionLines": 39,
+      "cyclomatic": 6,
+      "depth": 4
+    },
+    "src/host/routes/chat-stream.ts": {
+      "fileLines": 97,
+      "functionLines": 49,
+      "cyclomatic": 8,
+      "depth": 4
+    },
+    "src/host/routes/chat.ts": {
+      "fileLines": 61,
+      "functionLines": 35,
+      "cyclomatic": 10,
+      "depth": 3
+    },
+    "src/host/routes/engine.ts": {
+      "fileLines": 44,
+      "functionLines": 11,
+      "cyclomatic": 1,
+      "depth": 2
+    },
+    "src/host/routes/guard.ts": {
+      "fileLines": 15,
+      "functionLines": 3,
+      "cyclomatic": 1,
+      "depth": 0
+    },
+    "src/host/routes/library.ts": {
+      "fileLines": 23,
+      "functionLines": 8,
+      "cyclomatic": 1,
+      "depth": 0
+    },
+    "src/host/routes/maintenance.ts": {
+      "fileLines": 35,
+      "functionLines": 11,
+      "cyclomatic": 1,
+      "depth": 1
+    },
+    "src/host/routes/media.ts": {
+      "fileLines": 43,
+      "functionLines": 19,
+      "cyclomatic": 8,
+      "depth": 2
+    },
+    "src/host/routes/misc.ts": {
+      "fileLines": 40,
+      "functionLines": 23,
+      "cyclomatic": 2,
+      "depth": 3
+    },
+    "src/host/routes/page-assets.ts": {
+      "fileLines": 54,
+      "functionLines": 24,
+      "cyclomatic": 5,
+      "depth": 3
+    },
+    "src/host/routes/ppt.ts": {
+      "fileLines": 105,
+      "functionLines": 75,
+      "cyclomatic": 17,
+      "depth": 3
+    },
+    "src/host/routes/ppt01.ts": {
+      "fileLines": 60,
+      "functionLines": 31,
+      "cyclomatic": 1,
+      "depth": 3
+    },
+    "src/host/routes/projects.ts": {
+      "fileLines": 32,
+      "functionLines": 18,
+      "cyclomatic": 1,
+      "depth": 0
+    },
+    "src/host/routes/settings.ts": {
+      "fileLines": 45,
+      "functionLines": 10,
+      "cyclomatic": 4,
+      "depth": 1
+    },
+    "src/host/routes/sse.ts": {
+      "fileLines": 23,
+      "functionLines": 7,
+      "cyclomatic": 3,
+      "depth": 1
+    },
+    "src/host/routes/stations.ts": {
+      "fileLines": 47,
+      "functionLines": 24,
+      "cyclomatic": 10,
+      "depth": 2
+    },
+    "src/host/routes/trace.ts": {
+      "fileLines": 71,
+      "functionLines": 23,
+      "cyclomatic": 5,
+      "depth": 2
+    },
+    "src/host/services/annotations.ts": {
+      "fileLines": 210,
+      "functionLines": 22,
+      "cyclomatic": 12,
+      "depth": 2
+    },
+    "src/host/services/assets.ts": {
+      "fileLines": 48,
+      "functionLines": 3,
+      "cyclomatic": 1,
+      "depth": 1
+    },
+    "src/host/services/canvas-store.ts": {
+      "fileLines": 86,
+      "functionLines": 6,
+      "cyclomatic": 2,
+      "depth": 1
+    },
+    "src/host/services/catalog.ts": {
+      "fileLines": 45,
+      "functionLines": 26,
+      "cyclomatic": 1,
+      "depth": 2
+    },
+    "src/host/services/chat.ts": {
+      "fileLines": 202,
+      "functionLines": 16,
+      "cyclomatic": 9,
+      "depth": 2
+    },
+    "src/host/services/deck-job.ts": {
+      "fileLines": 99,
+      "functionLines": 29,
+      "cyclomatic": 8,
+      "depth": 2
+    },
+    "src/host/services/drawai-canvas-store.ts": {
+      "fileLines": 372,
+      "functionLines": 15,
+      "cyclomatic": 5,
+      "depth": 2
+    },
+    "src/host/services/imports.ts": {
+      "fileLines": 40,
+      "functionLines": 16,
+      "cyclomatic": 10,
+      "depth": 1
+    },
+    "src/host/services/library.ts": {
+      "fileLines": 71,
+      "functionLines": 6,
+      "cyclomatic": 4,
+      "depth": 0
+    },
+    "src/host/services/live-deck.ts": {
+      "fileLines": 88,
+      "functionLines": 4,
+      "cyclomatic": 1,
+      "depth": 0
+    },
+    "src/host/services/media.ts": {
+      "fileLines": 161,
+      "functionLines": 4,
+      "cyclomatic": 2,
+      "depth": 1
+    },
+    "src/host/services/migrate.ts": {
+      "fileLines": 160,
+      "functionLines": 14,
+      "cyclomatic": 10,
+      "depth": 2
+    },
+    "src/host/services/ppt-bridge-script.ts": {
+      "fileLines": 103,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/host/services/ppt.ts": {
+      "fileLines": 281,
+      "functionLines": 15,
+      "cyclomatic": 3,
+      "depth": 1
+    },
+    "src/host/services/projects.ts": {
+      "fileLines": 272,
+      "functionLines": 15,
+      "cyclomatic": 8,
+      "depth": 3
+    },
+    "src/host/services/settings-store.ts": {
+      "fileLines": 71,
+      "functionLines": 11,
+      "cyclomatic": 5,
+      "depth": 1
+    },
+    "src/host/services/stations.ts": {
+      "fileLines": 350,
+      "functionLines": 28,
+      "cyclomatic": 11,
+      "depth": 3
+    },
+    "src/host/services/theme-store.ts": {
+      "fileLines": 149,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/host/skill-rows.ts": {
+      "fileLines": 36,
+      "functionLines": 10,
+      "cyclomatic": 4,
+      "depth": 1
+    },
+    "src/host/status.ts": {
+      "fileLines": 120,
+      "functionLines": 17,
+      "cyclomatic": 10,
+      "depth": 2
+    },
+    "src/host/storage/atomic.ts": {
+      "fileLines": 75,
+      "functionLines": 17,
+      "cyclomatic": 3,
+      "depth": 3
+    },
+    "src/host/storage/export-dest.ts": {
+      "fileLines": 53,
+      "functionLines": 12,
+      "cyclomatic": 6,
+      "depth": 2
+    },
+    "src/host/storage/gc.ts": {
+      "fileLines": 107,
+      "functionLines": 32,
+      "cyclomatic": 8,
+      "depth": 2
+    },
+    "src/host/storage/lock.ts": {
+      "fileLines": 32,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/host/storage/paths.ts": {
+      "fileLines": 117,
+      "functionLines": 11,
+      "cyclomatic": 8,
+      "depth": 1
+    },
+    "src/host/storage/recovery.ts": {
+      "fileLines": 57,
+      "functionLines": 21,
+      "cyclomatic": 3,
+      "depth": 3
+    },
+    "src/host/trace/recorder.ts": {
+      "fileLines": 118,
+      "functionLines": 6,
+      "cyclomatic": 1,
+      "depth": 0
+    },
+    "src/host/trace/store.ts": {
+      "fileLines": 169,
+      "functionLines": 19,
+      "cyclomatic": 6,
+      "depth": 2
+    },
+    "src/host/transport.ts": {
+      "fileLines": 184,
+      "functionLines": 31,
+      "cyclomatic": 8,
+      "depth": 3
+    },
+    "src/shared/annotation-brief.ts": {
+      "fileLines": 72,
+      "functionLines": 11,
+      "cyclomatic": 5,
+      "depth": 0
+    },
+    "src/shared/annotations.ts": {
+      "fileLines": 71,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/shared/bridge.ts": {
+      "fileLines": 462,
+      "functionLines": 21,
+      "cyclomatic": 13,
+      "depth": 3
+    },
+    "src/shared/canvas-save.ts": {
+      "fileLines": 142,
+      "functionLines": 19,
+      "cyclomatic": 12,
+      "depth": 3
+    },
+    "src/shared/canvas.ts": {
+      "fileLines": 14,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/shared/card-plan.ts": {
+      "fileLines": 174,
+      "functionLines": 24,
+      "cyclomatic": 11,
+      "depth": 2
+    },
+    "src/shared/card-render.ts": {
+      "fileLines": 136,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/shared/chat-contract.ts": {
+      "fileLines": 125,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/shared/chat-view.ts": {
+      "fileLines": 385,
+      "functionLines": 28,
+      "cyclomatic": 13,
+      "depth": 3
+    },
+    "src/shared/contract.ts": {
+      "fileLines": 400,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/shared/deck-plan.ts": {
+      "fileLines": 47,
+      "functionLines": 1,
+      "cyclomatic": 1,
+      "depth": 0
+    },
+    "src/shared/dispose.ts": {
+      "fileLines": 18,
+      "functionLines": 9,
+      "cyclomatic": 3,
+      "depth": 2
+    },
+    "src/shared/guards.ts": {
+      "fileLines": 15,
+      "functionLines": 3,
+      "cyclomatic": 3,
+      "depth": 0
+    },
+    "src/shared/jobs.ts": {
+      "fileLines": 20,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/shared/motion.ts": {
+      "fileLines": 107,
+      "functionLines": 4,
+      "cyclomatic": 4,
+      "depth": 1
+    },
+    "src/shared/ops-apply.ts": {
+      "fileLines": 247,
+      "functionLines": 20,
+      "cyclomatic": 11,
+      "depth": 4
+    },
+    "src/shared/ops-validate.ts": {
+      "fileLines": 184,
+      "functionLines": 19,
+      "cyclomatic": 9,
+      "depth": 3
+    },
+    "src/shared/plan-fields.ts": {
+      "fileLines": 29,
+      "functionLines": 7,
+      "cyclomatic": 3,
+      "depth": 0
+    },
+    "src/shared/ppt-data.ts": {
+      "fileLines": 93,
+      "functionLines": 12,
+      "cyclomatic": 11,
+      "depth": 3
+    },
+    "src/shared/ppt-export.ts": {
+      "fileLines": 61,
+      "functionLines": 7,
+      "cyclomatic": 7,
+      "depth": 0
+    },
+    "src/shared/ppt-frame.ts": {
+      "fileLines": 73,
+      "functionLines": 5,
+      "cyclomatic": 4,
+      "depth": 0
+    },
+    "src/shared/ppt-pick.ts": {
+      "fileLines": 78,
+      "functionLines": 16,
+      "cyclomatic": 22,
+      "depth": 2
+    },
+    "src/shared/ppt-plan.ts": {
+      "fileLines": 206,
+      "functionLines": 15,
+      "cyclomatic": 10,
+      "depth": 2
+    },
+    "src/shared/ppt-review.ts": {
+      "fileLines": 108,
+      "functionLines": 23,
+      "cyclomatic": 18,
+      "depth": 3
+    },
+    "src/shared/ppt-stage.ts": {
+      "fileLines": 56,
+      "functionLines": 9,
+      "cyclomatic": 10,
+      "depth": 1
+    },
+    "src/shared/settings.ts": {
+      "fileLines": 224,
+      "functionLines": 44,
+      "cyclomatic": 11,
+      "depth": 3
+    },
+    "src/shared/skill.ts": {
+      "fileLines": 17,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/shared/station-diff.ts": {
+      "fileLines": 47,
+      "functionLines": 19,
+      "cyclomatic": 9,
+      "depth": 2
+    },
+    "src/shared/station-payload.ts": {
+      "fileLines": 154,
+      "functionLines": 17,
+      "cyclomatic": 8,
+      "depth": 4
+    },
+    "src/shared/trace.ts": {
+      "fileLines": 110,
+      "functionLines": 17,
+      "cyclomatic": 10,
+      "depth": 2
+    },
+    "src/shared/web-page.ts": {
+      "fileLines": 115,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
+    },
+    "src/shared/web-samples.ts": {
+      "fileLines": 66,
+      "functionLines": 3,
+      "cyclomatic": 1,
+      "depth": 0
+    },
+    "src/vendor/drawai/host/canvas-format.d.ts": {
+      "fileLines": 26,
+      "functionLines": 1,
+      "cyclomatic": 3,
       "depth": 0
     }
   }

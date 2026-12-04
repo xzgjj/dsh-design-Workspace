@@ -72,7 +72,7 @@ export function groupSessions(items: SessionSummary[], workspaces: string[] = []
  * @param items - 会话摘要。
  * @param activeId - 当前打开的会话 id。
  */
-export function collapseDrafts(items: SessionSummary[], activeId = ''): SessionSummary[] {
+export function collapseDrafts<T extends SessionSummary>(items: T[], activeId = ''): T[] {
   const drafts = items.filter(item => item.turnCount === 0 && item.title === '新对话' && !item.archived)
   if (drafts.length <= 1) return items
   const keep = drafts.find(item => item.id === activeId) ?? [...drafts].sort((left, right) => right.updatedAt - left.updatedAt)[0]

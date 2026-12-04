@@ -95,10 +95,24 @@
 | `src/host/conversation` | unit | node | `tests/unit/effort-relay.test.mjs` | fast, isolated |
 | `scripts/vendor-drawai` | unit | node | `tests/ci/vendor-drawai.test.mjs` | fast, isolated |
 | `src/host` | integration | node | `tests/integration/canvas-drawai-api.test.mjs` | fast, tmpdir |
+| `src/client/canvas` | unit | node | `tests/unit/canvas-save.test.mjs` | fast, isolated |
+| `src/canvas-drawai` | unit | node | `tests/unit/canvas-save-bridge.test.mjs` | fast, tmpdir, fake-ctx |
+| `src/host/routes` | integration | node | `tests/integration/canvas-save-closure.test.mjs` | fast, tmpdir, fake-ctx |
+| `src/shared` | unit | node | `tests/unit/card-plan.test.mjs` | fast, isolated |
+| `src/shared` | unit | node | `tests/unit/card-render.test.mjs` | fast, isolated |
+| `src/host/services` | integration | node | `tests/integration/card-engine.test.mjs` | fast, tmpdir, fake-ctx |
 | `src/client/conversation` | unit | node | `tests/unit/conversation-scroll.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/conversation-live.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/conversation-dialogue.test.mjs` | fast, isolated |
 | `src/host/conversation` | unit | node | `tests/unit/sse-response.test.mjs` | fast, isolated |
+| `src/shared` | unit | node | `tests/unit/bridge-contract.test.mjs` | fast, isolated |
+| `src/host/bridge` | unit | node | `tests/unit/bridge-policy.test.mjs` | fast, isolated |
+| `src/host/bridge` | unit | node | `tests/unit/bridge-log.test.mjs` | fast, tmpdir |
+| `src/cli` | unit | node | `tests/unit/bridge-cli.test.mjs` | fast, tmpdir |
+| `src/host/bridge` | integration | node | `tests/integration/bridge-api.test.mjs` | fast, tmpdir |
+| `src/host/bridge` | integration | node | `tests/integration/bridge-stdio.test.mjs` | fast, tmpdir |
+| `src/host` | integration | node | `tests/integration/settings-save-root.test.mjs` | fast, tmpdir |
+| `src/client` | unit | node | `tests/unit/bridge-ui.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/conversation-inline-question.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/conversation-question-nav.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/work-navigation.test.mjs` | fast, isolated |
@@ -124,3 +138,4 @@
 | `src/shared` | unit | node | `tests/unit/ppt-stage.test.mjs` | fast, isolated |
 | `src/cli` | unit | node | `tests/unit/ppt01-cli.test.mjs` | fast, tmpdir, isolated, needs-host |
 | `src/host` | e2e | node | `tests/e2e/ppt-flow.test.mjs` | slow, tmpdir, needs-host |
+

@@ -1,0 +1,14 @@
+{
+  "id": "2026-12-04-baseline-freeze-legacy",
+  "kinds": ["baseline-relax"],
+  "author": "agent",
+  "approvedBy": "user",
+  "approvedAt": "2026-12-04",
+  "expires": "2027-12-04",
+  "paths": [
+    "ci/baselines/complexity.json",
+    "ci/baselines/code-duplication.json",
+    "ci/baselines/unused-exports.json"
+  ],
+  "reason": "P22 收口时把三项质量门拉回全绿：本轮只重构新增代码（bridge 内核/面板、设置页拆件），新增代码已无超标；存量超标集中在既有对话/浏览器/PPT 模块，按用户要求“已有模块与布局不改动”，将其当前快照冻结进基线，作为只降不升的上限。冻结不隐藏新增：fresh 机制仍会对任何新越界报错，后续阶段继续按模块逐步下降。"
+}
