@@ -16,6 +16,7 @@
 import type { AgentFactoryLike, AgentHandleLike, AgentSetupContext } from '../../vendor/rea/host/agent.js'
 import { ensurePreset, type PresetRegistryLike } from './preset.js'
 import { registerPageTools, type PageToolDeps } from './page-tools.js'
+import { registerCardTools, type CardToolDeps } from './card-tools.js'
 
 /** 上游逆向人格段的 section 名；在设计域里被替换，而不是叠加。 */
 export const SUPPRESSED_SECTION = 'rea-workbench'
@@ -79,14 +80,18 @@ export function designScopedContext(context: AgentSetupContext): AgentSetupConte
 }
 
 /** 把人格段与守卫挂到一次 setup 上（factory 包装与测试共用）。 */
-export function mountDesignScope(context: AgentSetupContext, pageTools?: PageToolDeps | null): void {
+export function mountDesignScope(context: AgentSetupContext, pageTools?: PageToolDeps | null, cardTools?: CardToolDeps | null): void {
   context.systemPrompt.section({ name: 'design-workbench', order: 100, text: DESIGN_PERSONA })
   context.tools?.guard?.(designGuard)
   if (pageTools !== undefined && pageTools !== null) registerPageTools(context, pageTools)
+  if (cardTools !== undefined && cardTools !== null) registerCardTools(context, cardTools)
 }
 
 /** 把工作区路径解析成当前工程的网页工具依赖；不在工程根时返回 null。 */
 export type PageToolFactory = (projectDir: string) => PageToolDeps | null
+
+/** 卡片工具依赖的构造器：与网页工具同源（同一 dataDir / station / cwd）。 */
+export type CardToolFactory = (projectDir: string) => CardToolDeps | null
 
 /**
  * 包装上游 agent 工厂：原 setup 先跑（保留问题通道与联网工具），再挂设计域，
@@ -104,6 +109,7 @@ export function designFactory(
   factory: AgentFactoryLike,
   presets?: PresetRegistryLike,
   pageTools?: PageToolFactory,
+  cardTools?: CardToolFactory,
 ): AgentFactoryLike {
   const mountable = presets?.mount === undefined ? undefined : presets
   let ready: Promise<string> | undefined
@@ -122,11 +128,20 @@ export function designFactory(
       return null
     }
   }
+  const cardToolsOf = (cwd: string | undefined): CardToolDeps | null => {
+    if (cwd === undefined || cardTools === undefined) return null
+    try {
+      return cardTools(cwd)
+    } catch {
+      // 同理：卡片工具装配失败不影响其它能力。
+      return null
+    }
+  }
   const decorate = (setup: ((context: AgentSetupContext) => void) | undefined, cwd: string | undefined) =>
     async (context: AgentSetupContext): Promise<void> => {
       const scoped = designScopedContext(context)
       await setup?.(scoped)
-      mountDesignScope(scoped, pageToolsOf(cwd))
+      mountDesignScope(scoped, pageToolsOf(cwd), cardToolsOf(cwd))
       await mountPreset(context)
     }
   return {

@@ -9,7 +9,8 @@
  */
 
 import pkg from '../../package.json' with { type: 'json' }
-import { isAbsolute, join } from 'node:path'
+import { isAbsolute, join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { API_PREFIX } from '../shared/contract.js'
 import { createApp } from './app.js'
 import { resolveConfig, resolveDshHome } from './config.js'
@@ -40,12 +41,14 @@ import { SettingsStore } from './services/settings-store.js'
 import { registerSettingsRoutes } from './routes/settings.js'
 import { MediaService } from './services/media.js'
 import { registerMediaRoutes } from './routes/media.js'
+import { BridgeService } from './bridge/service.js'
+import { registerBridgeRoutes } from './routes/bridge.js'
 import { registerCanvasRoutes } from './routes/canvas.js'
 import { registerDrawaiCanvasRoutes } from './routes/canvas-drawai.js'
 import type { NativeDirectoryPicker } from './host-seam.js'
 import { PRESET_ID, PRESET_TOOLS, PRESET_FILE, assertToolSurface, presetDefinition, presetOrder, readPresetRows, toolSurface, type PresetRegistryLike } from './conversation/preset.js'
 import { createEngine, type EngineAdapter } from './adapters/engine.js'
-import { emptyStyles } from './adapters/contract.js'
+import { createOfflineEngine } from './adapters/offline.js'
 import { createWebEngine, inspectWebSkills } from './adapters/web.js'
 import { createPptAdapter } from './adapters/ppt-adapter.js'
 import { createEngineRegistry } from './adapters/registry.js'
@@ -62,17 +65,10 @@ import { registerMaintenanceRoutes } from './routes/maintenance.js'
 import { registerTraceRoutes } from './routes/trace.js'
 import { TraceStore } from './trace/store.js'
 import { TraceRecorder } from './trace/recorder.js'
-import { DesDesignError } from './errors.js'
 import { recoverDataDir } from './storage/recovery.js'
 
 /** 未注入引擎时的占位实现：只服务状态探测，任何构建都按未接通报错。 */
-const OFFLINE_ENGINE = {
- probe: async () => ({ ok: false, capabilities: {}, root: null, packageVersion: null, reason: '未注入 PPT 引擎' }),
- build: async () => { throw new DesDesignError('ENGINE_UNAVAILABLE', 'PPT 引擎未接通') },
- // 样式目录必须给"不可用 + 原因"，不能让上层遇到 undefined 直接崩。
- styles: async () => emptyStyles('未注入 PPT 引擎'),
- importDeck: async () => { throw new DesDesignError('ENGINE_UNAVAILABLE', 'PPT 引擎未接通') },
-} as unknown as EngineAdapter
+const OFFLINE_ENGINE = createOfflineEngine('未注入 PPT 引擎')
 
 /** 供契约/集成测试直接引用，避免测试去碰内部文件布局。 */
 export { createApp } from './app.js'
@@ -113,6 +109,8 @@ export { mountDesignSkills, createDesignSkillProvider } from './conversation/des
 export { EffortRelay } from './conversation/rea-mount.js'
 export { DEFAULT_SETTINGS, normalizeSettings, cloneSettings } from '../shared/settings.js'
 export type { PluginSettings } from '../shared/settings.js'
+export { BridgeService } from './bridge/service.js'
+export { BRIDGE_TOOLS, BRIDGE_TOOL_ID_PATTERN, validateArgs, isToolEffective, deriveBridgeState } from '../shared/bridge.js'
 export { extractPlanBlock } from '../shared/deck-plan.js'
 export { ensureThread, appendTurn, readHistory, newThreadId } from './conversation/thread-store.js'
 export { importFile, IMPORT_LIMIT_BYTES } from './services/imports.js'
@@ -140,7 +138,7 @@ interface HostContext {
 }
 
 /** 基线能力；`chat` 只在宿主真的提供 `llm` 时才追加，避免"报了却不能聊"。 */
-const CAPABILITIES = ['entry', 'status', 'projects', 'library', 'assets', 'examples'] as const
+const CAPABILITIES = ['entry', 'status', 'projects', 'library', 'assets', 'examples', 'bridge'] as const
 
 function capabilitiesOf(host: { get(name: string): unknown }): string[] {
   const base: string[] = [...CAPABILITIES]
@@ -174,7 +172,9 @@ export function createDataApp(
 ) {
   const traceStore = trace?.storage ?? new TraceStore(join(dataDir, 'trace'))
   const recorder = trace ?? new TraceRecorder(traceStore)
-  const projects = new ProjectService(dataDir)
+  // 设置先建：工程服务要用它决定"新建工程落点"，不能等到路由注册时才读。
+  const settings = new SettingsStore(dataDir)
+  const projects = new ProjectService(dataDir, async () => (await settings.read()).saveRoot)
   const library = new LibraryService(dataDir)
   const model = {
     llm: host.get('llm') as LlmLike | undefined,
@@ -203,6 +203,7 @@ export function createDataApp(
         agentFactory,
         host.get('agentPresets') as PresetRegistryLike | undefined,
         cwd => stations === undefined ? null : { dataDir, station: stations, projectDir: cwd },
+        cwd => stations === undefined ? null : { dataDir, station: stations, projectDir: cwd },
       ),
     subagents: host.get('subagents'),
     directoryPicker: host.get('directoryPicker') as NativeDirectoryPicker | undefined,
@@ -224,19 +225,35 @@ export function createDataApp(
       }
     },
   })
-  const ppt = new PptService(dataDir, engine, recorder)
+  const exportDefaultDir = async (): Promise<string> => (await settings.read()).exporting.outputDir
+  const ppt = new PptService(dataDir, engine, recorder, exportDefaultDir)
   // 融合工作台要改完就能看见画面：实时稿面按 revision 现场构建；自定义风格只存工作区。
   const liveDeck = new LiveDeckService(dataDir, engine)
   const themeStore = new ThemeStore(dataDir)
   const pageEngine = createWebEngine()
   // 注册表是"按家族取适配器"的唯一入口；PPT 只有真引擎（带 styles）才进表。
   const engines = createEngineRegistry(typeof (engine as { styles?: unknown }).styles === 'function' ? [createPptAdapter(engine as unknown as Parameters<typeof createPptAdapter>[0]), pageEngine] : [pageEngine])
-  stations = new StationService(dataDir, pageEngine, recorder)
+  stations = new StationService(dataDir, pageEngine, recorder, exportDefaultDir)
   const annotations = new AnnotationService(dataDir)
   const canvas = new CanvasStore(dataDir)
   const drawaiCanvas = new DrawaiCanvasStore(dataDir)
-  const settings = new SettingsStore(dataDir)
- const media = new MediaService(settings, dataDir)
+  const media = new MediaService(settings, dataDir)
+  // 模型调用桥：与 MCP / CLI 共用一套内核；入口路径按产物布局推导（lib/host/.. = lib/bridge.js）。
+  const bridge = new BridgeService({
+    dataDir,
+    version: pkg.version,
+    settings,
+    projects,
+    ppt,
+    stations,
+    status,
+    engine: { ok: false, reason: '尚未探测引擎' },
+    entryPath: join(dirname(fileURLToPath(import.meta.url)), '..', 'bridge.js'),
+  })
+  // 引擎可用性只影响"依赖提示"，不影响可调用性；启动后探测一次回填，失败即按未接通展示。
+  void status()
+    .then(view => bridge.setEngine({ ok: view.engine.ok, reason: view.engine.ok ? null : 'PPT 引擎未接通' }))
+    .catch(() => undefined)
   return createApp({
     status,
     onError: error => metrics.recordError(typeof (error as { code?: unknown }).code === 'string' ? String((error as { code?: unknown }).code) : 'INTERNAL'),
@@ -251,10 +268,11 @@ export function createDataApp(
       registerAnnotationRoutes(instance, annotations)
       registerPageAssetRoutes(instance, dataDir)
       // drawai 画布先注册：旧画布的方法栅栏是 `/canvas/*`，晚注册会把 `/canvas/drawai/*` 一起 405。
-      registerDrawaiCanvasRoutes(instance, drawaiCanvas, () => host.get('directoryPicker') as NativeDirectoryPicker | undefined)
+      registerDrawaiCanvasRoutes(instance, drawaiCanvas, () => host.get('directoryPicker') as NativeDirectoryPicker | undefined, recorder)
       registerCanvasRoutes(instance, canvas)
       registerSettingsRoutes(instance, settings)
   registerMediaRoutes(instance, media)
+      registerBridgeRoutes(instance, bridge)
       registerEngineRoutes(instance, { pptStyles: () => ppt.styles(), webSkills: () => inspectWebSkills() })
       registerMaintenanceRoutes(instance, dataDir, metrics)
       registerTraceRoutes(instance, traceStore)

@@ -12,26 +12,8 @@
 import { basename, resolve } from 'node:path'
 
 import { projectDirectory } from '../repository/project-repo.js'
-import { DesDesignError } from '../errors.js'
 import type { StationService } from '../services/stations.js'
-
-/** 只暴露注册口，避免依赖 vendor 的完整工具类型。 */
-interface PageToolContext {
-  tools?: {
-    register(definition: PageToolDefinition): unknown
-  }
-}
-
-interface PageToolDefinition {
-  name: string
-  description: string
-  parameters: Record<string, unknown>
-  output: {
-    schema: Record<string, unknown>
-    render(args: unknown, value: unknown): Array<{ type: 'text'; text: string }>
-  }
-  execute(args: unknown, exec: { signal?: AbortSignal }): Promise<string>
-}
+import { definitionOf, type AgentToolContext } from './tool-kit.js'
 
 /** 工具执行所需的宿主依赖。 */
 export interface PageToolDeps {
@@ -55,16 +37,6 @@ export function projectIdOf(dataDir: string, projectDir: string): string | null 
   return expected.toLowerCase() === dir.toLowerCase() ? id : null
 }
 
-function jsonOf(value: unknown): string {
-  return JSON.stringify(value)
-}
-
-function errorOf(caught: unknown): string {
-  if (caught instanceof DesDesignError) return jsonOf({ error: caught.code, message: caught.message })
-  const message = caught instanceof Error ? caught.message : String(caught)
-  return jsonOf({ error: 'INTERNAL', message })
-}
-
 function stringOf(value: unknown, max: number): string | undefined {
   if (typeof value !== 'string') return undefined
   const text = value.trim()
@@ -81,33 +53,13 @@ function sectionsOf(value: unknown): string[] | undefined {
   return rows.length === 0 ? undefined : rows
 }
 
-function definitionOf(
-  name: string,
-  description: string,
-  parameters: Record<string, unknown>,
-  execute: (args: Record<string, unknown>) => Promise<unknown>,
-): PageToolDefinition {
-  return {
-    name,
-    description,
-    parameters,
-    output: {
-      schema: { type: 'string' },
-      render: (_args, value) => [{ type: 'text', text: String(value) }],
-    },
-    async execute(args) {
-      return await execute(args as Record<string, unknown>).then(jsonOf, errorOf)
-    },
-  }
-}
-
 /**
  * 把三个网页工具挂到当前 agent 作用域。
  *
  * @param agentCtx - agent setup context。
  * @param deps - 工程目录与服务。
  */
-export function registerPageTools(agentCtx: PageToolContext, deps: PageToolDeps): void {
+export function registerPageTools(agentCtx: AgentToolContext, deps: PageToolDeps): void {
   if (agentCtx.tools === undefined || typeof agentCtx.tools.register !== 'function') return
   const id = projectIdOf(deps.dataDir, deps.projectDir)
   if (id === null) return
