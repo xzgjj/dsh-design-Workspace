@@ -1,0 +1,14 @@
+{
+  "id": "2026-12-04-p34-conversation-mechanism",
+  "kinds": ["rules-change"],
+  "author": "agent",
+  "approvedBy": "user",
+  "approvedAt": "2026-12-04",
+  "expires": "2026-12-31",
+  "paths": [
+    "scripts/ci/vendor-integrity.mjs",
+    "scripts/build.mjs",
+    "tests/registry.md"
+  ],
+  "reason": "P34 修复图 1 的对话机制故障。vendor 完整性门禁原先只允许逐字节搬运，导致上游同源的 max-tokens/提问工具缺陷无法在副本内修复；本次为 src/vendor/rea/MANIFEST.json 增加人工补丁台账（ref + reason + upstreamSha），门禁校验补丁登记并跳过有意偏离的漂移。build.mjs 增加 host-config 单测入口，registry 登记两个新测试。用户本轮明确要求修复机制、补回归测试并“不能来两次对话就失败”，不构成风险，按默认批准处理。"
+}

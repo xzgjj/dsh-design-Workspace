@@ -2,15 +2,18 @@
 /**
  * vendor 完整性门禁：`src/vendor/rea/` 是复用来的第三方源码，只允许"原样搬运 + 白名单裁剪"。
  *
- * 校验两件事（硬失败）：
+ * 校验三件事（硬失败）：
  * 1. 每个文件的 sha256 与 `MANIFEST.json` 一致（防止被悄悄改写）；
- * 2. 白名单删除的文件确实不存在（`client/entry.ts`、`host/index.ts`）。
+ * 2. 白名单删除的文件确实不存在（`client/entry.ts`、`host/index.ts`）；
+ * 3. 每个声明过的本地补丁（`patches`）都有 `ref` 与 `reason`，且文件仍在 vendor 里。
  *
  * 另有一件事只报告不失败（漂移）：
  * 3. 上游 `D:\dsh\plugins\dsh-rea\src` 正在持续开发，工作区内容随时会超过我们的基线。
  *    因此与上游的差异按"漂移"输出 —— 列出文件与上游 commit，由同步阶段（P13）处理；
  *    只有当 MANIFEST 记录的 commit 与上游 HEAD 相同、且上游工作区干净时，
  *    差异才算"记录失真"，直接失败。
+ * 4. 登记在 `patches` 里的文件是**有意偏离上游**的修复（例如 P34 对话机制），
+ *    不再算漂移；但补丁必须写明 ref 与 reason，且上游基线变化时要提示复核。
  *
  * 用法：
  *   node scripts/ci/vendor-integrity.mjs            # 校验
@@ -75,12 +78,15 @@ async function main() {
   const upstream = await upstreamState()
 
   if (write) {
+    const existing = await readManifest()
     const payload = {
       generatedAt: new Date().toISOString(),
       upstream: '../dsh-rea/src',
       upstreamCommit: upstream?.head ?? null,
       upstreamDirty: upstream?.dirty ?? null,
       files: actual,
+      // 补丁台账是人工声明，重算哈希时必须保留，不能被 --write 抹掉。
+      ...(existing?.patches === undefined ? {} : { patches: existing.patches }),
     }
     await writeFile(MANIFEST, `${JSON.stringify(payload, null, 2)}\n`, 'utf8')
     console.log(`已写入 ${MANIFEST}：${Object.keys(actual).length} 个文件，基线 ${upstream?.head ?? 'unknown'}`)
@@ -90,6 +96,7 @@ async function main() {
 
   const manifest = JSON.parse(await readFile(MANIFEST, 'utf8'))
   const expected = manifest.files ?? {}
+  const patches = typeof manifest.patches === 'object' && manifest.patches !== null ? manifest.patches : {}
   const issues = []
 
   for (const [file, hash] of Object.entries(actual)) {
@@ -100,19 +107,33 @@ async function main() {
   for (const file of Object.keys(expected)) {
     if (actual[file] === undefined) issues.push(`清单有、目录没有：${file}`)
   }
+  for (const [file, patch] of Object.entries(patches)) {
+    if (actual[file] === undefined) issues.push(`补丁文件不在 vendor：${file}`)
+    if (typeof patch?.ref !== 'string' || patch.ref.trim() === '') issues.push(`补丁缺 ref：${file}`)
+    if (typeof patch?.reason !== 'string' || patch.reason.trim() === '') issues.push(`补丁缺 reason：${file}`)
+  }
 
   // 上游存在时才比对；CI 上没有上游是正常情况。
   const notes = []
   const drift = []
   if (upstream !== null) {
     const head = upstream.head
+    let upstreamTree = null
     try {
-      const upstreamTree = await hashTree(UPSTREAM)
+      upstreamTree = await hashTree(UPSTREAM)
       for (const [file, hash] of Object.entries(actual)) {
         if (EXCLUDED.has(file)) continue
+        // 登记过的本地补丁本来就和上游不同，不算漂移。
+        if (patches[file] !== undefined) continue
         const source = upstreamTree[file]
         if (source === undefined) drift.push(`上游没有对应文件：${file}`)
         else if (source !== hash) drift.push(`上游已改：${file}`)
+      }
+      for (const [file, patch] of Object.entries(patches)) {
+        const source = upstreamTree[file]
+        if (source !== undefined && patch?.upstreamSha !== source) {
+          notes.push(`补丁上游基线已变：${file}`)
+        }
       }
     } catch {
       notes.push('上游目录存在但读取失败，跳过内容比对')
@@ -141,8 +162,22 @@ async function main() {
     finish(NAME, { ok: false, issues })
     return
   }
-  console.log(`✓ vendor 自洽：${Object.keys(actual).length} 个文件；漂移 ${drift.length} 个`)
-  finish(NAME, { ok: true, summary: [`${Object.keys(actual).length} 个文件未改动`], notes })
+  console.log(`✓ vendor 自洽：${Object.keys(actual).length} 个文件；补丁 ${Object.keys(patches).length} 个；漂移 ${drift.length} 个`)
+  finish(NAME, {
+    ok: true,
+    summary: [`${Object.keys(actual).length} 个文件与清单一致；${Object.keys(patches).length} 个登记补丁`],
+    notes,
+  })
+}
+
+/** 读取现有 MANIFEST；首次生成或文件损坏时返回 null。 */
+async function readManifest() {
+  try {
+    return JSON.parse(await readFile(MANIFEST, 'utf8'))
+  } catch {
+    // 首次生成没有清单；这里只影响 --write，不影响校验。
+    return null
+  }
 }
 
 main().catch(error => {

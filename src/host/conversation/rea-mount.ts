@@ -48,6 +48,8 @@ const runFile = promisify(execFile)
 /** 宿主能给 rea 依赖面提供的东西；全部可选，缺失即降级。 */
 export interface ReaHostDeps {
   dataDir: string
+  /** 单步输出预算；省略时由 vendor 用 8192 的默认值。 */
+  maxTokens?: number | undefined
   llm?: LlmLike | undefined
   selection?: (() => { provider: string; model: string } | null) | undefined
   /** 宿主 agent 工厂；类型由 vendor 契约约束，入口处只做一次 cast。 */
@@ -178,7 +180,10 @@ async function streamTurn(deps: ReaHostDeps, agents: AgentFactoryLike | undefine
   const conversationId = hooks.conversationId ?? request.conversationId
   if (conversationId === undefined) throw new ReaError(ERROR_CODES.INVALID_REQUEST, 'conversationId is required')
   const effort = EFFORT_RELAY.take(conversationId)
-  return traced(deps.trace, 'rea.agent', route, () => runAgentTurn(agents, agentTurnInput(conversationId, request, hooks, route, effort)), turnUsage)
+  return traced(deps.trace, 'rea.agent', route, () => runAgentTurn(agents, {
+    ...agentTurnInput(conversationId, request, hooks, route, effort),
+    ...(deps.maxTokens === undefined ? {} : { maxTokens: deps.maxTokens }),
+  }), turnUsage)
 }
 
 /** 模型目录：没有 providers 时只回当前选择，不假装有提供方。 */

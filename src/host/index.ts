@@ -173,6 +173,7 @@ export function createDataApp(
   engine: EngineAdapter = OFFLINE_ENGINE,
   metrics: Metrics = createMetrics(),
   trace?: TraceRecorder,
+  options: { maxTokens?: number } = {},
 ) {
   const traceStore = trace?.storage ?? new TraceStore(join(dataDir, 'trace'))
   const recorder = trace ?? new TraceRecorder(traceStore)
@@ -201,6 +202,7 @@ export function createDataApp(
   let stationPpt: PptService | undefined
   const reaDeps = createReaDeps({
     dataDir,
+    ...(options.maxTokens === undefined ? {} : { maxTokens: options.maxTokens }),
     llm: model.llm,
     selection: model.selection,
     agents: agentFactory === undefined
@@ -317,7 +319,7 @@ export function apply(ctx: HostContext, rawConfig?: Record<string, unknown>): vo
     })
     return { ...view, engine: { ok: probe.ok, root: probe.root, packageVersion: probe.packageVersion, capabilities: probe.capabilities }, runtime: metrics.snapshot() }
   }
-  const app = createDataApp(config.dataDir, status, host, engine, metrics, new TraceRecorder(new TraceStore(join(config.dataDir, 'trace')), { enabled: config.trace }))
+  const app = createDataApp(config.dataDir, status, host, engine, metrics, new TraceRecorder(new TraceStore(join(config.dataDir, 'trace')), { enabled: config.trace }), { maxTokens: config.maxTokens })
   const dispose = registerApi(ctx, {
     prefix: API_PREFIX,
     handler: async request => app.fetch(request),

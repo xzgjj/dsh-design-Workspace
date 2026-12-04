@@ -297,6 +297,8 @@ for (const [entry, outfile] of [
   ['src/client/conversation/registry.ts', 'lib/conversation-registry.js'],
   ['src/client/station/profile.ts', 'lib/station-profile.js'],
   ['src/host/routes/misc.ts', 'lib/host/routes/misc.js'],
+  // 输出预算属于对外配置：钳制规则单独成包，单测直接验证。
+  ['src/host/config.ts', 'lib/host-config.js'],
   ['src/client/conversation/export-dialog.ts', 'lib/conversation-export-dialog.js'],
   ['src/client/conversation/workspace.ts', 'lib/conversation-workspace.js'],
   ['src/host/storage/export-dest.ts', 'lib/export-dest.js'],

@@ -131,7 +131,8 @@ const HTTP_STATUS: Record<string, number> = {
   TIMEOUT: 504,
   CANCELED: 409,
   SPAWN_FAILED: 502,
-  PROVIDER_ERROR: 500,
+  PROVIDER_ERROR: 502,
+  OUTPUT_TRUNCATED: 502,
   INTERNAL: 500,
 }
 
@@ -510,9 +511,11 @@ interface ChatStreamHooks {
  * Run one streamed turn and keep its partial answer when it fails.
  *
  * A failed turn used to vanish from history: the user saw a half answer, reloaded,
- * and could not find it. The failure now appends the user message (always) and
- * the partial reply (when there is text) tagged with its state, then rethrows so
- * the SSE still ends with the documented `error` frame.
+ * and could not find it. The failure now appends the user message and the partial
+ * reply tagged with its state, then rethrows so the SSE still ends with the
+ * documented `error` frame. A turn truncated before any text (max-tokens) is
+ * persisted too: the empty row keeps the failure visible after a reload instead
+ * of leaving only the user message behind.
  *
  * @param deps - route dependencies.
  * @param request - parsed chat request.
@@ -537,9 +540,9 @@ async function chatStreamTurn(
 /** Append the user message and the partial answer of one failed turn. */
 async function persistPartial(deps: RouteDeps, request: ChatRequest, error: TurnFailureError): Promise<void> {
   const partial = error.partial
-  const turns: TurnInput[] = [{ role: 'user', text: request.message }]
-  if (partial.reply.trim() !== '') {
-    turns.push({
+  const turns: TurnInput[] = [
+    { role: 'user', text: request.message },
+    {
       role: 'assistant',
       text: partial.reply,
       state: partial.state,
@@ -548,8 +551,8 @@ async function persistPartial(deps: RouteDeps, request: ChatRequest, error: Turn
       ...(partial.trace.length === 0 ? {} : { trace: partial.trace }),
       ...(partial.context.length === 0 ? {} : { context: partial.context }),
       ...(partial.activity.length === 0 ? {} : { activity: partial.activity }),
-    })
-  }
+    },
+  ]
   try {
     await deps.history.append(turns, request.conversationId)
   } catch {

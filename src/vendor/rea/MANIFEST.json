@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T08:09:41.724Z",
+  "generatedAt": "2026-12-04T16:11:48.816Z",
   "upstream": "../dsh-rea/src",
   "upstreamCommit": "d78ceca1a5a0426602af100365d155ad5a319074",
   "upstreamDirty": false,
@@ -14,7 +14,7 @@
     "client/subagents.ts": "913d05a55266f6d886cce1f50aeeb43e911e8209f7a5248d13c3119e483bd11c",
     "client/tool-locale.ts": "c6009e3d369ee3ddf3db1b572a08c58d92b976f666e25e42a26e232ef406b619",
     "client/trajectory.ts": "0dc1dbad07da65feee88f7059caa0544bac70836dccff4ea90798f9ef5d079c0",
-    "host/agent.ts": "72bb40f377fe8bd9be0704f09f2a6d3a16b2960ec67c21c75945f17f5f43c243",
+    "host/agent.ts": "e63c97b51c1c42e6c2613048a44493a497a09ca707f1624506bc383be0545450",
     "host/analysis.ts": "218f0bdae11069c8b3aaea0ed0cc30b29405a05a6ec50a0f4699f2cf5ba21f2f",
     "host/capabilities.ts": "dfb76ff638d17c0c3b1030c5066b9dc34a668759743ecaa24756efa6319d6ec4",
     "host/chat.ts": "9042655b384d14aa73901681fcd1d988a4b982ea42939df49137565ba770cc92",
@@ -28,22 +28,49 @@
     "host/mcp-mount.ts": "4692e6a6f4058ef11d29906c36a26ed4f5c0234a4a2be21a2015373613e189e5",
     "host/node-version.ts": "88cac0fea439ae168fb6641448f170707167145c3ab0c3df20a6a685e2e5add7",
     "host/providers.ts": "6826655e67ebb2d9ba562483088e4d3d0f9d30e9c24446410d4ff7d7a74dc740",
-    "host/question-channel.ts": "2f7a7b33fb10de9d140fdf65f5b8feda0fb54234145dbf4d7c96fb5a31437cf3",
+    "host/question-channel.ts": "5ef4d0c6c232795bb67e32d4c14b385ef5eba8ea849dafe36b96aaa7248674aa",
     "host/rea-adapter.ts": "ef80a67ba368cf6c4f6f38ee3fb6c2b418d35b4d8b878f3af513f575f19e3260",
     "host/request-trust.ts": "6c81e01fd7f14394850c827aad585afef02f03f64e4c3d311461822139ccf077",
-    "host/routes.ts": "3a24323a3abdaf6a4a3053faa9de15211151b829e45813608ffd38a946698322",
+    "host/routes.ts": "f9e9b71f34e8b65213af9a1d0d54e01ecd0154b80b3412e9a3246cc9ec345408",
     "host/runtime.ts": "5e16eddfdcf71f246b5b154c4edf835843199e9f58607f6c0d6b96828b881483",
     "host/subagents.ts": "6a2d30e07662f8a35ba4e540200c3c7e2a9537eef915803102346fbd6ebb1c6e",
-    "host/user-questions.ts": "50acbea382d985ebf17a5b5c82becbab38518f7f5db4814a3c405b83e75f840c",
+    "host/user-questions.ts": "d80ad4eaad0a2943fcf405ee9a052f1d170776038f714dbe5550a8105648f251",
     "host/web-tools.ts": "2e25f38ff7946e76c2b25eeaf633045fb5c6d83604dd29c6ed339b995af8f8ff",
     "shared/activity.ts": "e1f13ba17e9ed686e1ff0eedca5938d0ff2d3e827787da2ed0c38e3d9abe8984",
     "shared/commands.ts": "75885c62fc999502b97deff6e13445e90afc0a56b02973bcbf5d6f53025fbabe",
-    "shared/contract.ts": "9466b7a0570f7e570225fb56bfd9a55d175d3b6bbd841ff54963b8e6a2cf8e50",
+    "shared/contract.ts": "44be1074ff6a9d183a7052d62547a76e4fb677a01b892cf8793f8c8a67bf7342",
     "shared/formats.ts": "5daaa32f799465dcad0371ce1ba816001cc555f7df7e52e37c33db0df69057aa",
     "shared/providers.ts": "2dd55d80653079c9c21be5b82f1d4042324b65b9f5039e8d0f680304ec68aea2",
     "shared/reply-stream.ts": "687573c3eb475662074168a50e043f23a71718068e5877e967ec13d0da3bf864",
     "shared/result.ts": "adbcdc59b6a43dfc5c159c6b4c4e42b221ce1d1bee0b356e53f420ebfe0d3cea",
     "shared/target.ts": "96036fefe4deee6c667394a36b7bf2e371cff14dd0d6a76600fd9840291495de",
     "shared/tool-presentation.ts": "8a28c3e0f771eacc8227aca3dde81eda7caf13f82af1ba7728902364c24bbf31"
+  },
+  "patches": {
+    "host/agent.ts": {
+      "ref": "P34-S2",
+      "upstreamSha": "72bb40f377fe8bd9be0704f09f2a6d3a16b2960ec67c21c75945f17f5f43c243",
+      "reason": "max-tokens 单独报错、空回复一次自愈、输出预算可配置"
+    },
+    "host/question-channel.ts": {
+      "ref": "P34-S1",
+      "upstreamSha": "2f7a7b33fb10de9d140fdf65f5b8feda0fb54234145dbf4d7c96fb5a31437cf3",
+      "reason": "execute 返回对象，render 负责序列化"
+    },
+    "host/routes.ts": {
+      "ref": "P34-S2",
+      "upstreamSha": "3a24323a3abdaf6a4a3053faa9de15211151b829e45813608ffd38a946698322",
+      "reason": "OUTPUT_TRUNCATED=502，空文本失败回合也落盘"
+    },
+    "host/user-questions.ts": {
+      "ref": "P34-S1",
+      "upstreamSha": "50acbea382d985ebf17a5b5c82becbab38518f7f5db4814a3c405b83e75f840c",
+      "reason": "输出 schema 接受 {answers} 或 {error} 两种对象"
+    },
+    "shared/contract.ts": {
+      "ref": "P34-S2",
+      "upstreamSha": "9466b7a0570f7e570225fb56bfd9a55d175d3b6bbd841ff54963b8e6a2cf8e50",
+      "reason": "新增 OUTPUT_TRUNCATED 错误码"
+    }
   }
 }

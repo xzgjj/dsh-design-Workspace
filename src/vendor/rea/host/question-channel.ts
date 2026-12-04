@@ -17,15 +17,16 @@ import {
   ASK_USER_PARAMETERS,
   ASK_USER_TOOL_NAME,
   QuestionProtocolError,
+  answerResult,
   assertIntents,
-  isQuestionProtocolError,
+  errorResult,
   parseAskUserArgs,
-  renderAnswer,
+  renderToolResult,
   validateAnswerBatch,
   type AskUserAnswerBatch,
   type AskUserQuestionAnswer,
   type AskUserQuestionItem,
-  type QuestionErrorCode,
+  type AskUserToolResult,
 } from './user-questions.js'
 
 /** Wire frames, identical to the Harness `question/*` events. */
@@ -279,7 +280,7 @@ interface AskUserToolDefinition {
     schema: Record<string, unknown>
     render(args: unknown, value: unknown): Array<{ type: 'text'; text: string }>
   }
-  execute(args: unknown, exec: { signal?: AbortSignal }): Promise<string>
+  execute(args: unknown, exec: { signal?: AbortSignal }): Promise<AskUserToolResult>
 }
 
 /**
@@ -305,7 +306,7 @@ function askUserTool(conversationId: string): AskUserToolDefinition {
     parameters: ASK_USER_PARAMETERS as unknown as Record<string, unknown>,
     output: {
       schema: ASK_USER_OUTPUT_SCHEMA as unknown as Record<string, unknown>,
-      render: (_args, value) => [{ type: 'text', text: String(value) }],
+      render: (_args, value) => [{ type: 'text', text: renderToolResult(value) }],
     },
     async execute(args, exec) {
       try {
@@ -314,20 +315,15 @@ function askUserTool(conversationId: string): AskUserToolDefinition {
           questions,
           ...exec.signal === undefined ? {} : { signal: exec.signal },
         })
-        return renderAnswer(answer)
+        // The tools runtime validates the *returned value* against the output
+        // schema before `render` runs; a JSON string is rejected as
+        // `"value" must be an object`, so the batch is returned as an object.
+        return answerResult(answer)
       } catch (caught) {
-        return failureJson(caught)
+        return errorResult(caught)
       }
     },
   }
-}
-
-/** Tool failures stay data: the model reads the code, the turn keeps running. */
-function failureJson(caught: unknown): string {
-  const code: QuestionErrorCode = isQuestionProtocolError(caught) ? caught.code : 'NO_PROVIDER'
-  const name = caught instanceof Error ? caught.name : 'Error'
-  const message = caught instanceof Error ? caught.message : String(caught)
-  return JSON.stringify({ error: { name, code, message } })
 }
 
 /** Narrowing port for callers that only have `unknown` (routes, CLI). */

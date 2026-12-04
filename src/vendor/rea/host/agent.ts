@@ -136,13 +136,36 @@ export interface AgentRunInput {
   signal?: AbortSignal
   /** Watchdog bound for one turn; tests shorten it, production uses 20 minutes. */
   turnTimeoutMs?: number
+  /**
+   * Output budget for one step. Reasoning models spend this budget before they
+   * emit any text, so 4096 (the old value) could end a turn with no visible
+   * output at all. The adapter passes the plugin config; the default is 8192.
+   */
+  maxTokens?: number
 }
 
-const MAX_TOKENS = 4096
+/** Output budget when the caller has no opinion. */
+const MAX_TOKENS = 8192
+const MAX_TOKENS_FLOOR = 1024
+const MAX_TOKENS_CEILING = 32768
 const TRACE_LIMIT = 50
 const PREVIEW_LIMIT = 1200
 const CONTEXT_WINDOW_FALLBACK = 128_000
 const TURN_TIMEOUT_MS = 20 * 60 * 1000
+
+/** One truncated, text-less turn may be retried once before it is reported. */
+const MAX_TRUNCATED_RETRIES = 1
+
+/**
+ * Hidden nudge for a turn whose whole output budget went into reasoning.
+ *
+ * It is injected as a plugin message, not a user message: the retry must not
+ * show up in the transcript as something the user said.
+ */
+const TRUNCATED_RETRY_PROMPT =
+  '上一回合的输出预算在推理阶段耗尽，没有产生任何可见文字或工具调用。' +
+  '请立即继续这次任务：先用一句话说明要做的动作，然后直接调用工具或给出结论；' +
+  '不要重复整段推理，也不要把同一个工具调用再写一遍。'
 
 const REA_PROMPT = [
   '你在 DSH-REA 工作台内运行，面向逆向工程分析。',
@@ -399,13 +422,14 @@ async function executeTurn(factory: AgentFactoryLike, input: AgentRunInput): Pro
       reason: 'aborted',
     })
   }
-  const accumulator = new RunAccumulator(input.onDelta, input.onEvent)
+  let accumulator = new RunAccumulator(input.onDelta, input.onEvent)
   const opened = await ensureAgent(factory, input, accumulator)
   const live = opened.live
-  const failure = new TurnFailure()
+  let failure = new TurnFailure()
   live.failure = failure
   const abort = () => live.handle.agent.cancel({ kind: 'user' })
   const startedAt = Date.now()
+  const maxTokens = resolveAgentMaxTokens(input.maxTokens)
 
   /** What the user already saw, captured before a failed turn is reported. */
   const partial = (state: 'interrupted' | 'error', reason: TurnPartial['reason']): TurnPartial => ({
@@ -446,32 +470,51 @@ async function executeTurn(factory: AgentFactoryLike, input: AgentRunInput): Pro
   accumulator.setContext(context, startedAt)
   input.onEvent?.({ type: 'context', items: context, at: startedAt })
   let reason: TurnReason
+  let attempts = 0
   try {
-    // The route and its effort must be durable before step preparation; the
-    // Harness rejects an `agent/request` override as too late.
-    const model = live.handle.agent.model
-    if (model !== undefined) {
-      const active = model.current()
-      const provider = input.model?.provider ?? active?.provider
-      const modelId = input.model?.model ?? active?.model
-      if (provider !== undefined && modelId !== undefined) {
-        model.select({
-          provider,
-          model: modelId,
-          ...(input.reasoningEffort === undefined
-            ? {}
-            : { reasoningEffort: input.reasoningEffort }),
-        })
+    for (;;) {
+      if (attempts > 0) {
+        // The retry is a new durable turn: give it its own latch and rows, so
+        // the page never mixes the truncated attempt with the recovered one.
+        accumulator = new RunAccumulator(input.onDelta, input.onEvent)
+        accumulator.setContext(context, startedAt)
+        live.current = accumulator
+        failure = new TurnFailure()
+        live.failure = failure
       }
+      // The route and its effort must be durable before step preparation; the
+      // Harness rejects an `agent/request` override as too late.
+      const model = live.handle.agent.model
+      if (model !== undefined) {
+        const active = model.current()
+        const provider = input.model?.provider ?? active?.provider
+        const modelId = input.model?.model ?? active?.model
+        if (provider !== undefined && modelId !== undefined) {
+          model.select({
+            provider,
+            model: modelId,
+            ...(input.reasoningEffort === undefined
+              ? {}
+              : { reasoningEffort: input.reasoningEffort }),
+          })
+        }
+      }
+      live.handle.agent.followup(
+        attempts === 0 ? userMessage(input.message) : pluginMessage(TRUNCATED_RETRY_PROMPT),
+      )
+      reason = await waitForTurn(
+        live.handle.agent,
+        accumulator,
+        failure,
+        input.signal,
+        input.turnTimeoutMs ?? TURN_TIMEOUT_MS,
+      )
+      if (canRetryTruncated(reason, accumulator, attempts, input.signal)) {
+        attempts += 1
+        continue
+      }
+      break
     }
-    live.handle.agent.followup(userMessage(input.message))
-    reason = await waitForTurn(
-      live.handle.agent,
-      accumulator,
-      failure,
-      input.signal,
-      input.turnTimeoutMs ?? TURN_TIMEOUT_MS,
-    )
   } catch (caught) {
     if (aborted(input.signal)) {
       fail(ERROR_CODES.CANCELED, 'the turn was canceled', 'interrupted', 'aborted')
@@ -499,20 +542,26 @@ async function executeTurn(factory: AgentFactoryLike, input: AgentRunInput): Pro
       reason.kind,
     )
   }
+  // `max-tokens` used to fall through as a normal completion: an empty reply
+  // then surfaced as the misleading PROVIDER_ERROR. It is its own failure now,
+  // with the budget and the retry outcome in the message.
+  if (reason.kind === 'max-tokens') {
+    fail(ERROR_CODES.OUTPUT_TRUNCATED, truncationText(maxTokens, attempts), 'error', 'max-tokens')
+  }
+  const reply = accumulator.reply()
+  if (reply === '' && accumulator.toolCallCount() === 0) {
+    fail(
+      ERROR_CODES.PROVIDER_ERROR,
+      '本回合结束但没有可见回答；模型或工具可能静默失败，请重试',
+      'error',
+      'error',
+    )
+  }
   const stats = accumulator.stats(sessionEvents(live.handle.agent), Date.now() - startedAt, live.totals, live.scan)
   live.totals = addTotals(live.totals, accumulator.turnTotals())
   const trace = accumulator.trace()
   const activity = settleActivity(accumulator.activity())
   input.onEvent?.({ type: 'stats', stats, at: Date.now() })
-  const reply = accumulator.reply()
-  if (reply === '') {
-    fail(
-      ERROR_CODES.PROVIDER_ERROR,
-      'the turn ended without assistant text; the model or a tool may have failed silently',
-      'error',
-      'error',
-    )
-  }
   return {
     reply,
     ...(input.model === undefined ? {} : { model: input.model.model }),
@@ -524,6 +573,38 @@ async function executeTurn(factory: AgentFactoryLike, input: AgentRunInput): Pro
   }
 }
 
+/** Clamp a caller-supplied output budget into the vendor-safe range. */
+function resolveAgentMaxTokens(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value)) return MAX_TOKENS
+  return Math.min(MAX_TOKENS_CEILING, Math.max(MAX_TOKENS_FLOOR, Math.trunc(value)))
+}
+
+/**
+ * A turn that spent its whole budget on reasoning produced nothing the user can
+ * act on. Retry once with a short nudge, but only when no text and no tool call
+ * escaped: retrying after a side effect would run that side effect twice.
+ */
+function canRetryTruncated(
+  reason: TurnReason,
+  accumulator: RunAccumulator,
+  attempts: number,
+  signal: AbortSignal | undefined,
+): boolean {
+  return (
+    reason.kind === 'max-tokens' &&
+    attempts < MAX_TRUNCATED_RETRIES &&
+    !aborted(signal) &&
+    accumulator.reply() === '' &&
+    accumulator.toolCallCount() === 0
+  )
+}
+
+/** Human-readable truncation message; names the budget and whether a retry ran. */
+function truncationText(maxTokens: number, retries: number): string {
+  const retried = retries > 0 ? '已自动重试一次仍未恢复。' : ''
+  return `本轮输出达到上限（${maxTokens} token），回答或工具参数被截断。${retried}请缩小单次任务后重试。`
+}
+
 /** Keep the partial answer of a failed turn so a reload still shows it. */
 export interface TurnPartial {
   reply: string
@@ -531,7 +612,7 @@ export interface TurnPartial {
   activity: ActivityItem[]
   context: ContextItem[]
   state: 'interrupted' | 'error'
-  reason: 'aborted' | 'timeout' | 'error' | 'blocked' | 'interrupted'
+  reason: 'aborted' | 'timeout' | 'error' | 'blocked' | 'interrupted' | 'max-tokens'
   stats?: RunStats
 }
 
@@ -671,9 +752,12 @@ async function ensureAgent(
   }
 
   const config = {
-    ...(input.model === undefined
-      ? {}
-      : { agentOptions: { provider: input.model.provider, model: input.model.model, maxTokens: MAX_TOKENS } }),
+    // 预算每轮都带：没有显式 model 时若不传，会退回 provider 适配器的默认值，
+    // 与插件配置不一致；显式传 8192 才能保证设置页与实际请求一致。
+    agentOptions: {
+      ...(input.model === undefined ? {} : { provider: input.model.provider, model: input.model.model }),
+      maxTokens: resolveAgentMaxTokens(input.maxTokens),
+    },
     setup: (agentCtx: AgentSetupContext) => {
       agentCtx.systemPrompt.section({ name: 'rea-workbench', order: 90, text: REA_PROMPT })
       registerWebTools(agentCtx)
@@ -955,6 +1039,11 @@ class RunAccumulator {
   /** Assistant text for this turn; the assembled message wins over deltas. */
   reply(): string {
     return (this.lastReply.trim() === '' ? this.text : this.lastReply).trim()
+  }
+
+  /** Tool calls observed this turn; used to tell "did work" from "did nothing". */
+  toolCallCount(): number {
+    return this.liveToolCalls
   }
 
   trace(): ToolTrace[] {

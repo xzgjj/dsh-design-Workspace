@@ -145,7 +145,26 @@ export const ASK_USER_PARAMETERS = {
   required: ['questions'],
 } as const
 
-/** Output schema: the batch shape, so a tools runtime can validate before rendering. */
+/**
+ * One tool result.
+ *
+ * The tools runtime validates the value against {@link ASK_USER_OUTPUT_SCHEMA}
+ * before rendering it, so the value must be an object. A refusal stays data
+ * (`error`) instead of throwing, exactly like the web tools: the model reads the
+ * code and the turn keeps running.
+ */
+export type AskUserToolResult =
+  | { answers: AskUserQuestionAnswer[] }
+  | { error: { name: string; code: QuestionErrorCode; message: string } }
+
+/**
+ * Output schema: either the answered batch, or a typed refusal.
+ *
+ * `answers` was previously required while the tool returned a JSON string,
+ * which made the Harness reject every call with `"value" must be an object`.
+ * Keeping both shapes optional is what lets a refused question return an object
+ * without weakening the success shape.
+ */
 export const ASK_USER_OUTPUT_SCHEMA = {
   type: 'object',
   additionalProperties: false,
@@ -163,8 +182,17 @@ export const ASK_USER_OUTPUT_SCHEMA = {
         required: ['id', 'selected'],
       },
     },
+    error: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        name: { type: 'string' },
+        code: { type: 'string' },
+        message: { type: 'string' },
+      },
+      required: ['code', 'message'],
+    },
   },
-  required: ['answers'],
 } as const
 
 /**
@@ -343,6 +371,47 @@ export function renderAnswer(batch: AskUserAnswerBatch): string {
       ...answer.custom === undefined ? {} : { custom: answer.custom },
     })),
   })
+}
+
+/**
+ * Build the success value handed to the tools runtime.
+ *
+ * @param batch - the accepted answer batch.
+ * @returns an object that matches the `answers` branch of the output schema.
+ */
+export function answerResult(batch: AskUserAnswerBatch): AskUserToolResult {
+  return {
+    answers: batch.answers.map(answer => ({
+      id: answer.id,
+      selected: [...answer.selected],
+      ...answer.custom === undefined ? {} : { custom: answer.custom },
+    })),
+  }
+}
+
+/**
+ * Build the refusal value. Tool failures stay data; the turn keeps running.
+ *
+ * @param caught - a {@link QuestionProtocolError} or any unexpected throw.
+ * @returns an object that matches the `error` branch of the output schema.
+ */
+export function errorResult(caught: unknown): AskUserToolResult {
+  return {
+    error: {
+      name: caught instanceof Error ? caught.name : 'Error',
+      code: isQuestionProtocolError(caught) ? caught.code : 'NO_PROVIDER',
+      message: caught instanceof Error ? caught.message : String(caught),
+    },
+  }
+}
+
+/**
+ * Render one tool value as the compact JSON text the model reads.
+ *
+ * @param value - object already validated by the tools runtime.
+ */
+export function renderToolResult(value: unknown): string {
+  return JSON.stringify(value)
 }
 
 /** Read a non-blank string field. */

@@ -37,6 +37,8 @@
 | `src/shared` | unit | node | `tests/unit/motion.test.mjs` | fast, isolated |
 | `src/host` | unit | node | `tests/unit/thread-store.test.mjs` | fast, tmpdir |
 | `src/host` | unit | node | `tests/unit/model-chat.test.mjs` | fast, fake-ctx |
+| `src/host` | unit | node | `tests/unit/config-max-tokens.test.mjs` | fast, isolated |
+| `src/host` | integration | node | `tests/integration/conversation-mechanism.test.mjs` | fast, fake-ctx, tmpdir |
 | `src/host` | integration | node | `tests/integration/chat-api.test.mjs` | fast, fake-ctx |
 | `src/host` | integration | node | `tests/integration/status-channels.test.mjs` | fast, fake-ctx |
 | `scripts/ci` | unit | node | `tests/unit/launch-contract.test.mjs` | fast, isolated |
