@@ -50,3 +50,21 @@ export function definitionOf(
     },
   }
 }
+
+/**
+ * 静默挂一个工具：宿主没给注册口就跳过，注册抛错也不阻断 Agent 创建。
+ *
+ * 这些工具都是"有则更好"的增强（网页 / 卡片 / 演示文稿），不该因为它们
+ * 让整轮对话起不来；具体工具自己的错误仍由 `definitionOf` 转成 JSON 回给模型。
+ *
+ * @param agentCtx - agent setup context。
+ * @param tool - 已构造好的工具定义。
+ */
+export function registerQuietly(agentCtx: AgentToolContext, tool: AgentToolDefinition): void {
+  if (agentCtx.tools === undefined || typeof agentCtx.tools.register !== 'function') return
+  try {
+    agentCtx.tools.register(tool)
+  } catch {
+    // 注册口存在但拒绝：按可选能力处理，不冒泡。
+  }
+}

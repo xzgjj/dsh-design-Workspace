@@ -21,6 +21,27 @@ function requireRevision(value: unknown): number {
  return value as number
 }
 
+/** 旧稿导入（按路径）与上传导入（按字节）两条入口；扩展名分流在服务层。 */
+function registerImportRoutes(app: Hono, service: PptService): void {
+ // S5：旧稿打开（pptx → 可编辑工程）。
+ app.post(`${BASE}/import`, async context => {
+  const body = await readJsonBody(context.req.raw).catch(() => null)
+  if (!isRecord(body) || typeof body.path !== 'string') throw new DesDesignError('BAD_REQUEST', '需要给出 path')
+  const project = await service.importPptx({ path: body.path, ...(typeof body.title === 'string' ? { title: body.title } : {}) })
+  return jsonOk({ meta: project.meta }, 201)
+ })
+ guardMethod(app, `${BASE}/import`, 'POST')
+
+ // 文件选择器只能给字节：用原始 body 上传，文件名走 query；pptx 与 office 文档共用。
+ app.post(`${BASE}/import/upload`, async context => {
+  const name = context.req.query('name') ?? ''
+  if (name.trim() === '') throw new DesDesignError('BAD_REQUEST', '缺少 name（原始文件名）')
+  const project = await service.importUpload({ name, bytes: new Uint8Array(await context.req.arrayBuffer()) })
+  return jsonOk({ meta: project.meta }, 201)
+ })
+ guardMethod(app, `${BASE}/import/upload`, 'POST')
+}
+
 /**
  * 注册 PPT 工位路由。
  *
@@ -35,24 +56,7 @@ export function registerPptRoutes(app: Hono, service: PptService): void {
  app.get(`${API_PREFIX}/engine/styles`, async () => jsonOk(await service.styles()))
  guardMethod(app, `${API_PREFIX}/engine/styles`, 'GET, HEAD')
 
- // S5：旧稿打开（pptx → 可编辑工程）。
- app.post(`${BASE}/import`, async context => {
-  const body = await readJsonBody(context.req.raw).catch(() => null)
-  if (!isRecord(body) || typeof body.path !== 'string') throw new DesDesignError('BAD_REQUEST', '需要给出 path')
-  const project = await service.importPptx({ path: body.path, ...(typeof body.title === 'string' ? { title: body.title } : {}) })
-  return jsonOk({ meta: project.meta }, 201)
- })
- guardMethod(app, `${BASE}/import`, 'POST')
-
- // 文件选择器只能给字节：用原始 body 上传，文件名走 query；pptx 与 office 文档共用。
- app.post(`${BASE}/import/upload`, async context => {
-  const name = context.req.query('name') ?? ''
-  if (name.trim() === '') throw new DesDesignError('BAD_REQUEST', '缺少 name（原始文件名）')
-  const bytes = new Uint8Array(await context.req.arrayBuffer())
-  const project = await service.importUpload({ name, bytes })
-  return jsonOk({ meta: project.meta }, 201)
- })
- guardMethod(app, `${BASE}/import/upload`, 'POST')
+ registerImportRoutes(app, service)
 
  // S5：异步导出队列。旧同步接口保留（单页快速导出仍走它）。
  app.post(`${BASE}/:id/export/jobs`, async context => {

@@ -12,6 +12,7 @@
 import type { ProjectKind } from '../shared/contract.js'
 import { PAGE_STYLES } from '../shared/web-page.js'
 import type { DesignPrefs } from './design-prefs.js'
+import { AUTO_NOTE, createFilePick, createGroupChip } from './new-project-parts.js'
 import type { ReactApi, Translate } from './types.js'
 
 export type NewSource = 'blueprint' | 'import' | 'pptx'
@@ -187,137 +188,6 @@ function titleField(el: El, t: Translate, fields: NewProjectFields, isPpt: boole
   )
 }
 
-/**
- * 范式折叠组：标题栏显示当前选择与可选数量，点开才铺全部选项。
- *
- * 三组（行业场景蓝图 / 标杆范本契约 / 视觉主题）共用同一套折叠展开结构。
- * 第一项固定是「自动导演匹配」，对应 dsh-ppt 原稿的 `auto` 语义：
- * 蓝图不限、范本按场景路由、主题在选范本时优先继承范本。
- *
- * 选中任意一项后立即收起 —— 选完还铺着 20 个 chip 会挡住下面的字段。
- */
-function createGroupChip(React: ReactApi) {
-  return function GroupChip(props: {
-    label: string
-    hint: string
-    value: string
-    options: Array<{ id: string; name: string; note?: string }>
-    onChange: (value: string) => void
-  }): unknown {
-    const el = React.createElement
-    const [open, setOpen] = React.useState(false)
-    const current = props.options.find(option => option.id === props.value) ?? props.options[0]
-    const head = el('summary', { className: 'dsd-new-group-sum' },
-      el('span', { className: 'dsd-new-group-label' }, props.label),
-      el('span', { className: 'dsd-new-group-value', 'data-auto': String(current?.id === 'none') }, current?.name ?? ''),
-      el('span', { className: 'dsd-new-group-count' }, props.hint),
-      el('span', { className: 'dsd-new-group-caret', 'aria-hidden': 'true' }, '⌄'),
-    )
-    const chips = props.options.map(option => el('button', {
-      key: option.id,
-      type: 'button',
-      className: 'dsd-new-chip',
-      'data-active': String(option.id === props.value),
-      'aria-pressed': String(option.id === props.value),
-      title: option.note ?? option.name,
-      onClick: () => { setOpen(false); props.onChange(option.id) },
-    },
-    el('span', { className: 'dsd-new-chip-name' }, option.name),
-    option.note === undefined ? null : el('span', { className: 'dsd-new-chip-note' }, option.note),
-    ))
-    return el('details', {
-      className: 'dsd-new-group',
-      open,
-      onToggle: (event: Record<string, unknown>) => {
-        const next = (event.target as { open?: boolean } | undefined)?.open
-        if (typeof next === 'boolean' && next !== open) setOpen(next)
-      },
-    }, head, el('div', { className: 'dsd-new-chips' }, ...chips))
-  }
-}
-
-/**
- * 文件选择区：拖拽 + 原生选择器。
- *
- * 只给字节，不给路径 —— 浏览器沙箱里拿不到绝对路径，上传由服务端落临时文件。
- */
-function createFilePick(React: ReactApi) {
-  return function FilePick(props: {
-    label: string
-    hint: string
-    accept: string
-    file: File | null
-    onPick: (file: File | null) => void
-    t: Translate
-  }): unknown {
-    const el = React.createElement
-    const [over, setOver] = React.useState(false)
-    const take = (list: FileList | null | undefined): void => {
-      const picked = list?.[0]
-      if (picked !== undefined) props.onPick(picked)
-    }
-    return el('div', { className: 'dsd-new-field' },
-      el('span', { className: 'dsd-new-label' }, props.label),
-      el('div', {
-        className: 'dsd-new-drop',
-        'data-over': String(over),
-        'data-has': String(props.file !== null),
-        onDragOver: (event: Record<string, unknown>) => {
-          (event as { preventDefault?: () => void }).preventDefault?.()
-          setOver(true)
-        },
-        onDragLeave: () => setOver(false),
-        onDrop: (event: Record<string, unknown>) => {
-          const dom = event as { preventDefault?: () => void; dataTransfer?: { files?: FileList } }
-          dom.preventDefault?.()
-          setOver(false)
-          take(dom.dataTransfer?.files)
-        },
-      },
-      props.file === null
-        ? el('span', { className: 'dsd-new-drop-hint' }, props.hint)
-        : el('span', { className: 'dsd-new-drop-name' }, props.file.name, el('span', { className: 'dsd-new-drop-size' }, sizeOf(props.file.size))),
-      el('div', { className: 'dsd-new-drop-row' },
-        el('label', { className: 'dsd-btn dsd-btn-quiet dsd-new-pick' },
-          props.t('new.file.pick'),
-          el('input', {
-            type: 'file',
-            accept: props.accept,
-            className: 'dsd-new-pick-input',
-            onChange: (event: Record<string, unknown>) => {
-              const target = event.target as { files?: FileList; value?: string } | undefined
-              take(target?.files)
-              if (target !== undefined) target.value = ''
-            },
-          }),
-        ),
-        props.file === null
-          ? null
-          : el('button', {
-              type: 'button',
-              className: 'dsd-new-link',
-              onClick: () => props.onPick(null),
-            }, props.t('new.file.clear')),
-      ),
-      ),
-    )
-  }
-}
-
-/** 体积文案：只用于让人确认选对了文件。 */
-function sizeOf(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`
-  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`
-  return `${bytes} B`
-}
-
-/** 三组的两个中性选项：不设限制（沿用引擎默认）与自动导演匹配（dsh-ppt 原稿的 auto 语义）。 */
-const AUTO_NOTE: Record<'blueprint' | 'template' | 'theme', string> = {
-  blueprint: '按大纲自动升维版式',
-  template: '按场景路由最佳范本',
-  theme: '优先继承范本主题',
-}
-
 /** PPT 三个范式组（场景蓝图 / 范本契约 / 视觉主题）→ 大纲或文件，按来源只显示相关的。 */
 function pptFieldsOf(
   el: El,
@@ -416,6 +286,21 @@ function sourcesOf(el: El, t: Translate, fields: NewProjectFields, patch: (value
  *
  * @param deps - React、翻译、偏好、样式清单与回调。
  */
+/** 卡片头：右栏面板里标题在栏头，卡里只留关闭键。 */
+function cardHeadOf(el: El, t: Translate, panel: boolean, isPpt: boolean, onClose: () => void): unknown {
+  const title = panel ? null : el('h2', { id: 'dsd-new-title' }, t(isPpt ? 'new.head.ppt' : 'new.head.station'))
+  return el('header', { className: 'dsd-new-head' }, title,
+    el('button', { type: 'button', className: 'dsd-icon-btn', onClick: onClose, 'aria-label': t('new.close') }, '×'))
+}
+
+/** 卡片脚：主操作 + 取消。 */
+function cardFootOf(el: El, t: Translate, isPpt: boolean, submit: () => void, onClose: () => void): unknown {
+  return el('footer', { className: 'dsd-new-foot' },
+    el('button', { type: 'button', className: 'dsd-btn dsd-btn-primary dsd-new-cta', onClick: submit }, t(isPpt ? 'new.submit.ppt' : 'new.submit')),
+    el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', onClick: onClose }, t('new.cancel')),
+  )
+}
+
 export function createNewProjectDialog(deps: NewProjectDialogDeps) {
   return function NewProjectDialog(): unknown {
     const { React, t } = deps
@@ -436,26 +321,15 @@ export function createNewProjectDialog(deps: NewProjectDialogDeps) {
 
     const styles = typeof deps.styles === 'function' ? deps.styles() : deps.styles
     const body = isPpt ? pptFieldsOf(el, React, t, fields, patch, styles) : stationFieldsOf(el, t, fields, patch)
-    const panel = deps.variant === 'dialog' ? false : true
+    const panel = deps.variant !== 'dialog'
     const card = el('div', { className: 'dsd-new-card', 'data-glass': 'true', 'data-variant': panel ? 'panel' : 'dialog' },
-      el('header', { className: 'dsd-new-head' },
-        panel ? null : el('h2', { id: 'dsd-new-title' }, t(isPpt ? 'new.head.ppt' : 'new.head.station')),
-        el('button', {
-          type: 'button',
-          className: 'dsd-icon-btn',
-          onClick: deps.onClose,
-          'aria-label': t('new.close'),
-        }, '×'),
-      ),
+      cardHeadOf(el, t, panel, isPpt, deps.onClose),
       // 来源说明只在右栏头部出现一次（那里常显），卡片里不再重复一遍。
       isPpt ? null : el('p', { className: 'dsd-new-hint' }, t('new.hint.station')),
       isPpt ? sourcesOf(el, t, fields, patch) : null,
       el('div', { className: 'dsd-new-body' }, titleField(el, t, fields, isPpt, patch), ...body),
       error === '' ? null : el('p', { className: 'dsd-error', role: 'alert' }, error),
-      el('footer', { className: 'dsd-new-foot' },
-        el('button', { type: 'button', className: 'dsd-btn dsd-btn-primary dsd-new-cta', onClick: submit }, t(isPpt ? 'new.submit.ppt' : 'new.submit')),
-        el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', onClick: deps.onClose }, t('new.cancel')),
-      ),
+      cardFootOf(el, t, isPpt, submit, deps.onClose),
     )
     return panel
       ? el('section', { className: 'dsd-new-panel', 'aria-label': t(isPpt ? 'new.head.ppt' : 'new.head.station') }, card)
