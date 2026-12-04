@@ -4,10 +4,26 @@
  * 写用 tmp + rename：断电或并发写只会留下旧的完整文件，不会出现半截 JSON。
  */
 
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { access, mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { constants } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import { cloneSettings, DEFAULT_SETTINGS, normalizeSettings, type PluginSettings } from '../../shared/settings.js'
+import { DesDesignError } from '../errors.js'
+import { assertExportDir } from '../storage/export-dest.js'
+
+/** 项目保存根必须是已存在、可写的绝对目录；空串表示回到默认目录。 */
+async function assertSaveRoot(value: string): Promise<void> {
+  const dir = assertExportDir(value)
+  const info = await stat(dir).catch(() => null)
+  if (info === null) throw new DesDesignError('BAD_REQUEST', `项目保存目录不存在：${dir}`)
+  if (!info.isDirectory()) throw new DesDesignError('BAD_REQUEST', `项目保存位置不是目录：${dir}`)
+  try {
+    await access(dir, constants.W_OK)
+  } catch {
+    throw new DesDesignError('BAD_REQUEST', `项目保存目录不可写：${dir}`)
+  }
+}
 
 /**
  * 设置读写服务。
@@ -43,6 +59,8 @@ export class SettingsStore {
   async patch(patch: unknown): Promise<PluginSettings> {
     const current = await this.read()
     const next = normalizeSettings(patch, current)
+    // 保存根是"新建工程落点"，点错目录会直接影响后续写盘；先验存在与可写，再落配置。
+    if (next.saveRoot.trim() !== '') await assertSaveRoot(next.saveRoot)
     await mkdir(dirname(this.file), { recursive: true })
     const temp = `${this.file}.tmp`
     await writeFile(temp, JSON.stringify(next, null, 2), 'utf8')

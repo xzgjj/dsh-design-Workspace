@@ -37,6 +37,16 @@ await build({
   external: ['node:*'],
 })
 
+// 桥进程入口单独成包：MCP 客户端 spawn 的是这个文件，不能并进 host 通道。
+await build({
+  ...shared,
+  entryPoints: ['src/bridge.ts'],
+  outfile: 'lib/bridge.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+  external: ['node:*'],
+})
 
 await build({
   ...shared,
@@ -175,10 +185,57 @@ await build({
   target: 'node22',
 })
 
+// 卡片工位真引擎（P22）：计划层 / 渲染 / 工具 / 工位服务都能在 Node 里直测。
+await build({
+  ...shared,
+  entryPoints: ['src/shared/card-plan.ts'],
+  outfile: 'lib/card-plan.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})
+
+await build({
+  ...shared,
+  entryPoints: ['src/shared/card-render.ts'],
+  outfile: 'lib/card-render.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})
+
+await build({
+  ...shared,
+  entryPoints: ['src/host/services/stations.ts'],
+  outfile: 'lib/stations.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})
+
+await build({
+  ...shared,
+  entryPoints: ['src/host/conversation/card-tools.ts'],
+  outfile: 'lib/card-tools.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})
+
 await build({
   ...shared,
   entryPoints: ['src/client/canvas/view.ts'],
   outfile: 'lib/canvas-view.js',
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+})
+
+// 页内保存桥（P29）：纯状态机 + fetch 包装，不碰真实 DOM 之外的东西，可在 Node 里用假 window 驱动。
+await build({
+  ...shared,
+  entryPoints: ['src/canvas-drawai/save-bridge.ts'],
+  outfile: 'lib/canvas-save-bridge.js',
   platform: 'node',
   format: 'esm',
   target: 'node22',
@@ -191,6 +248,7 @@ for (const [entry, outfile] of [
   ['src/host/trace/recorder.ts', 'lib/trace-recorder.js'],
   ['src/cli/trace.ts', 'lib/cli-trace.js'],
   ['src/client/design-prefs.ts', 'lib/design-prefs.js'],
+  ['src/shared/canvas-save.ts', 'lib/canvas-save.js'],
   ['src/client/open-work.ts', 'lib/open-work.js'],
   ['src/client/nav.ts', 'lib/nav.js'],
   ['src/shared/web-samples.ts', 'lib/web-samples.js'],
@@ -233,6 +291,13 @@ for (const [entry, outfile] of [
   ['src/host/conversation/skills.ts', 'lib/skill-catalog.js'],
   ['src/host/conversation/sse-response.ts', 'lib/sse-response.js'],
   ['src/client/conversation/draft-store.ts', 'lib/conversation-draft-store.js'],
+  ['src/shared/bridge.ts', 'lib/bridge-shared.js'],
+  ['src/host/bridge/policy.ts', 'lib/bridge-policy.js'],
+  ['src/host/bridge/log.ts', 'lib/bridge-log.js'],
+  ['src/host/bridge/presence.ts', 'lib/bridge-presence.js'],
+  ['src/host/bridge/snippet.ts', 'lib/bridge-snippet.js'],
+  ['src/cli/bridge.ts', 'lib/bridge-cli.js'],
+  ['src/client/settings/bridge-panel.ts', 'lib/bridge-panel.js'],
 ]) {
   await build({
     ...shared,

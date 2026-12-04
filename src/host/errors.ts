@@ -32,6 +32,9 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   JOB_INTERRUPTED: 409,
   DISK_FULL: 507,
   ASSET_MISSING: 404,
+  BRIDGE_DISABLED: 503,
+  BRIDGE_DENIED: 403,
+  BRIDGE_TIMEOUT: 504,
 }
 
 /**

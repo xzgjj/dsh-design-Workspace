@@ -250,4 +250,81 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsd-set2-check { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dsd-text-2); }
 .dsd-set2-check input { accent-color: #1B1A17; }
 .dsd-set2-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* P22 模型调用：状态灯、三步进度、能力行、代码块与结果面板，沿用同一套玻璃边框。 */
+.dsd-bridge-page { display: flex; flex-direction: column; gap: 14px; }
+.dsd-bridge-top { display: flex; align-items: center; gap: 10px; }
+.dsd-bridge-top h2 { flex: 1; margin: 0; font-size: 15px; }
+.dsd-bridge-toast { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.9);
+  background: rgba(255,255,255,.72); box-shadow: inset 0 1px 0 #fff; }
+.dsd-bridge-toast[data-tone="ok"] { color: var(--dsd-success); }
+.dsd-bridge-toast[data-tone="bad"] { color: #b42318; }
+.dsd-bridge-toast[data-tone="warn"] { color: var(--dsd-warn); }
+.dsd-bridge-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; background: #c9c7c1; }
+.dsd-bridge-dot[data-tone="warm"] { background: #d99a2b; }
+.dsd-bridge-dot[data-tone="ok"] { background: #2f9e68; box-shadow: 0 0 0 3px rgba(47,158,104,.14); }
+.dsd-bridge-dot[data-tone="warn"] { background: #c98a13; }
+.dsd-bridge-dot[data-tone="bad"] { background: #c0392b; box-shadow: 0 0 0 3px rgba(192,57,43,.14); }
+.dsd-bridge-card-head { display: flex; align-items: center; gap: 10px; }
+.dsd-bridge-card-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.dsd-bridge-card-text strong { font-size: 13px; }
+.dsd-bridge-card-text span { font-size: 11px; color: var(--dsd-text-4); }
+.dsd-bridge-head { display: flex; align-items: center; gap: 8px; }
+.dsd-bridge-head h3 { flex: 1; }
+.dsd-bridge-switch { padding: 5px 12px; font-size: 12px; border-radius: 999px; }
+.dsd-bridge-switch[data-on="true"] { background: rgba(58,56,50,.92); border-color: rgba(58,56,50,.95); color: #fff; }
+.dsd-bridge-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.dsd-bridge-step { font-size: 11px; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(27,26,23,.08);
+  background: rgba(255,255,255,.5); color: var(--dsd-text-4); }
+.dsd-bridge-step[data-done="true"] { color: var(--dsd-text-1); border-color: rgba(27,26,23,.18); background: rgba(255,255,255,.9); }
+.dsd-bridge-step-static { color: var(--dsd-text-3); }
+.dsd-bridge-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dsd-bridge-probe { font-size: 11px; }
+.dsd-bridge-probe[data-tone="ok"] { color: var(--dsd-success); }
+.dsd-bridge-probe[data-tone="bad"] { color: #b42318; }
+.dsd-bridge-probe[data-tone="warn"] { color: var(--dsd-warn); }
+.dsd-bridge-checks { display: flex; flex-wrap: wrap; gap: 8px; }
+.dsd-bridge-check { font-size: 11px; color: var(--dsd-text-4); }
+.dsd-bridge-check[data-pass="true"] { color: var(--dsd-success); }
+.dsd-bridge-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.dsd-bridge-tool { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 4px 10px;
+  padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(27,26,23,.07); background: rgba(255,255,255,.55); }
+.dsd-bridge-tool[data-on="false"] { opacity: .62; }
+.dsd-bridge-tool-main { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.dsd-bridge-tool-title { font-size: 13px; font-weight: 600; color: var(--dsd-text-1); }
+.dsd-bridge-tool-id { font-size: 11px; color: var(--dsd-text-4); }
+.dsd-bridge-tool-risk { font-size: 10px; padding: 1px 6px; border-radius: 999px; border: 1px solid rgba(27,26,23,.12); }
+.dsd-bridge-tool-risk[data-risk="write"] { color: #8a4b00; border-color: rgba(138,75,0,.28); background: rgba(255,244,229,.7); }
+.dsd-bridge-tool-summary { grid-column: 1; font-size: 11px; color: var(--dsd-text-4); }
+.dsd-bridge-tool-note { grid-column: 1; font-size: 11px; color: var(--dsd-warn); }
+.dsd-bridge-tool .dsd-bridge-switch { grid-column: 2; grid-row: 1 / span 2; }
+.dsd-bridge-code { margin: 0; max-height: 180px; overflow: auto; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid rgba(27,26,23,.06); background: rgba(27,26,23,.04); color: var(--dsd-text-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.55; white-space: pre-wrap; word-break: break-all; }
+.dsd-bridge-form { display: flex; flex-direction: column; gap: 8px; }
+.dsd-bridge-warn { color: var(--dsd-warn); }
+.dsd-bridge-result { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid rgba(27,26,23,.08); background: rgba(255,255,255,.7); }
+.dsd-bridge-result[data-tone="ok"] { border-color: rgba(47,158,104,.28); }
+.dsd-bridge-result[data-tone="bad"] { border-color: rgba(192,57,43,.26); }
+.dsd-bridge-result-head { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.dsd-bridge-result-head span { color: var(--dsd-text-4); }
+.dsd-bridge-code-tag { margin-left: auto; padding: 2px 7px; border-radius: 6px; background: rgba(27,26,23,.06);
+  font-family: ui-monospace, monospace; font-size: 11px; }
+.dsd-bridge-hint { margin: 0; font-size: 11px; color: var(--dsd-text-3); }
+.dsd-bridge-sessions, .dsd-bridge-calls { display: flex; flex-direction: column; gap: 6px; }
+.dsd-bridge-session, .dsd-bridge-call { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px;
+  border: 1px solid rgba(27,26,23,.06); background: rgba(255,255,255,.55); font-size: 11px; }
+.dsd-bridge-session-pid { font-family: ui-monospace, monospace; color: var(--dsd-text-1); }
+.dsd-bridge-session-state { padding: 1px 7px; border-radius: 999px; background: rgba(47,158,104,.12); color: #1f6d49; }
+.dsd-bridge-session-state[data-state="stale"], .dsd-bridge-session-state[data-state="lagging"] { background: rgba(201,138,19,.14); color: #7a5300; }
+.dsd-bridge-session-state[data-state="foreign"], .dsd-bridge-session-state[data-state="stopping"] { background: rgba(27,26,23,.07); color: var(--dsd-text-3); }
+.dsd-bridge-session-meta, .dsd-bridge-session-epoch { color: var(--dsd-text-4); }
+.dsd-bridge-session-epoch { font-family: ui-monospace, monospace; }
+.dsd-bridge-session .dsd-btn { margin-left: auto; padding: 3px 9px; font-size: 11px; }
+.dsd-bridge-call-time { font-family: ui-monospace, monospace; color: var(--dsd-text-3); }
+.dsd-bridge-call-tool { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsd-bridge-call-meta { color: var(--dsd-text-4); }
+.dsd-bridge-call-code { min-width: 46px; text-align: right; color: var(--dsd-success); }
+.dsd-bridge-call[data-ok="false"] .dsd-bridge-call-code { color: #b42318; }
+.dsd-bridge-path { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
 `

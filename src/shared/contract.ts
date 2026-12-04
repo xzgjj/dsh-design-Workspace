@@ -54,6 +54,9 @@ export const ERROR_CODES = [
   'JOB_INTERRUPTED',
   'DISK_FULL',
   'ASSET_MISSING',
+  'BRIDGE_DISABLED',
+  'BRIDGE_DENIED',
+  'BRIDGE_TIMEOUT',
 ] as const
 
 export type ErrorCode = (typeof ERROR_CODES)[number]
@@ -206,11 +209,17 @@ export interface WebProject {
  assets: Array<{ id: string; kind: 'image' | 'icon' | 'font'; path: string; alt?: string; usedBy: string[] }>
 }
 
-/** 卡片组载荷：组内画幅一致。 */
+/** 卡片画幅 / 主题 / 版式：与 `card-plan.ts` 的预设一一对应，新增只加预设。 */
+export type CardAspect = '3:4' | '4:5' | '1:1' | '21:9' | '9:16'
+export type CardTheme = 'ink-classic' | 'indigo-porcelain' | 'forest-ink' | 'kraft-paper' | 'dune' | 'midnight-ink' | 'ikb' | 'lemon' | 'lemon-green' | 'safety-orange'
+export type CardLayout = 'cover' | 'point' | 'comparison' | 'checklist' | 'quote' | 'end'
+
+/** 卡片组载荷：组内画幅、主题一致；`layout` 缺省按观点渲染（兼容旧载荷）。 */
 export interface CardSet {
- aspect: '3:4' | '1:1' | '21:9'
+ aspect: CardAspect
  groupId: string
- cards: Array<{ id: string; title: string; body: string; image?: string; status: 'draft' | 'ready' | 'failed'; render?: string }>
+ theme?: CardTheme
+ cards: Array<{ id: string; title: string; body: string; image?: string; status: 'draft' | 'ready' | 'failed'; render?: string; layout?: CardLayout; footnote?: string }>
 }
 
 /** 文字工位载荷：原文 + 改写 + 逐段取舍。 */
