@@ -23,6 +23,12 @@
       "where": "scripts/vendor-drawai/build-canvas.mjs#wrapper",
       "what": "只导出 CanvasBody / CSS / setClient，不调用 apply(ctx)、不注册任何插槽",
       "touchesVendor": false
+    },
+    {
+      "id": "F-1",
+      "where": "scripts/vendor-drawai/build-canvas.mjs#VENDOR_FIXES",
+      "what": "上游 0.4.9 拼写缺陷定点修正：setNameInputRef → nameInputRef（新建画布点下去即 ReferenceError）",
+      "touchesVendor": false
     }
   ],
   "files": [

@@ -25,6 +25,7 @@ export const EN: Record<string, string> = {
  'canvas.whereFail': 'Save location not set: the folder must exist and be writable.',
  'canvas.whereDone': 'Save location changed; new canvases land here, open ones stay put.',
  'canvas.drawai': 'Opens straight onto the canvas: you can create one without a project, and change the save location anytime.',
+ 'canvas.stalled': 'The canvas is not responding (it may be stuck): click "Reload" above to reopen this page. Saved work is not lost.',
  'canvas.save.saving': 'Saving…',
  'canvas.save.failed': 'Save failed',
  'canvas.save.conflict': 'Save conflict',

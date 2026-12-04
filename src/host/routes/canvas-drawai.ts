@@ -83,6 +83,14 @@ function failureReply(error: unknown): Reply {
 /** 只接受确定支持的动作；其余一律显式拒绝，不假装成功。 */
 const PASSTHROUGH_ACTIONS = new Set(['selection', 'focus'])
 
+/**
+ * 任务轮询：本工位按 W-1 裁掉了生成/导出/镜头能力，客户端仍然每 1.5 秒问一次"有任务吗"。
+ *
+ * 回空列表是**事实**（这里确实没有任务），不是假装成功：不改这条，画布每 1.5 秒吃三条 422，
+ * 控制台与网络面板被刷满，看着就像"点了没反应"。
+ */
+const TASK_POLL_ACTIONS = new Set(['drawing-task-list', 'media-video-export-list', 'motion-task-list'])
+
 /** 目录选择器（宿主席）；没有就如实报错，让用户自己在页面里换位置。 */
 type Picker = NativeDirectoryPicker | undefined
 
@@ -127,13 +135,22 @@ async function createAction(store: DrawaiCanvasStore, body: Record<string, unkno
   return { status: 200, payload: { ok: true, path: created.path, absolute: created.path } }
 }
 
-/** suggest：给一个带时间戳的默认名字。 */
-function suggestAction(body: Record<string, unknown>): Reply {
-  const base = str(body.base).length > 0 ? str(body.base) : '画布'
-  const stamp = new Intl.DateTimeFormat('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
-    .format(new Date())
-    .replace(/[^0-9]/g, '')
-  return { status: 200, payload: { ok: true, name: `${base}-${stamp}` } }
+/**
+ * suggest：给一个没被占用的默认名字（`untitled` / `untitled-2` …），与上游面板的说明一致。
+ *
+ * 不给时间戳：上游把它当"能直接回车就用"的名字，`untitled-12041800` 又长又难认。
+ * 只探名不落盘 —— 用户可能点取消。
+ */
+async function suggestAction(store: DrawaiCanvasStore, body: Record<string, unknown>): Promise<Reply> {
+  const base = str(body.base).length > 0 ? str(body.base) : 'untitled'
+  const listed = await store.list()
+  const taken = new Set(listed.files.map(file => (file.split('/').pop() ?? '').replace(/\.drawai$/i, '')))
+  if (!taken.has(base)) return { status: 200, payload: { ok: true, name: base } }
+  for (let index = 2; index <= 500; index += 1) {
+    const candidate = `${base}-${String(index)}`
+    if (!taken.has(candidate)) return { status: 200, payload: { ok: true, name: candidate } }
+  }
+  return { status: 200, payload: { ok: true, name: `${base}-${String(Date.now())}` } }
 }
 
 /** 写：整份覆盖；revision 不一致 409，`createOnly` 遇到已存在目标则如实报 exists。 */
@@ -175,9 +192,11 @@ async function saveAction(store: DrawaiCanvasStore, body: Record<string, unknown
     const reverted = await store.revert(path)
     return { status: 200, payload: { ok: true, revision: reverted.revision, absolute: reverted.path } }
   }
-  if (action === 'suggest') return suggestAction(body)
+  if (action === 'suggest') return suggestAction(store, body)
   // 选区/聚焦只是"告诉宿主用户在动哪个节点"；本工位没有 AI 观察者，收下即可。
   if (PASSTHROUGH_ACTIONS.has(action)) return { status: 200, payload: { ok: true } }
+  // 任务轮询：能力已裁，任务必然为空；回空列表让客户端的轮询安静下来。
+  if (TASK_POLL_ACTIONS.has(action)) return { status: 200, payload: { ok: true, jobs: [] } }
   if (action !== '') {
     // 生成类（imagegen/media/drawing-task/export-result/render-result…）明确未支持：
     // 返回可读原因，不静默成功，也不让客户端以为"导出已经完成"。

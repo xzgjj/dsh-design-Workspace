@@ -98,6 +98,8 @@
 | `src/client/canvas` | unit | node | `tests/unit/canvas-save.test.mjs` | fast, isolated |
 | `src/canvas-drawai` | unit | node | `tests/unit/canvas-save-bridge.test.mjs` | fast, tmpdir, fake-ctx |
 | `src/host/routes` | integration | node | `tests/integration/canvas-save-closure.test.mjs` | fast, tmpdir, fake-ctx |
+| `scripts/vendor-drawai` | unit | node | `tests/unit/canvas-vendor-fix.test.mjs` | fast, isolated |
+| `src/host/routes` | integration | node | `tests/integration/canvas-protocol-repair.test.mjs` | fast, tmpdir, fake-ctx |
 | `src/shared` | unit | node | `tests/unit/card-plan.test.mjs` | fast, isolated |
 | `src/shared` | unit | node | `tests/unit/card-render.test.mjs` | fast, isolated |
 | `src/host/services` | integration | node | `tests/integration/card-engine.test.mjs` | fast, tmpdir, fake-ctx |

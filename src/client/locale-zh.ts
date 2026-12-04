@@ -25,6 +25,7 @@ export const ZH: Record<string, string> = {
  'canvas.whereFail': '保存位置没设成：目录要已存在且可写。',
  'canvas.whereDone': '保存位置已换；新建的画布落在这里，已打开的文件不搬。',
  'canvas.drawai': '点开就是画布：没选工程也能新建，保存位置可以随时换。',
+ 'canvas.stalled': '画布没有回应（可能卡住了）：点上方「重新载入」重开这一页，已保存的内容不会丢。',
  'canvas.save.saving': '保存中…',
  'canvas.save.failed': '保存失败',
  'canvas.save.conflict': '保存冲突',

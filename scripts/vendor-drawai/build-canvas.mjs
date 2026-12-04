@@ -28,6 +28,39 @@ const CLIENT_SOURCE_START = "const React = require('react')"
 const SAVE_ENDPOINT_SOURCE = "const SAVE_ENDPOINT = '/drawai/api/save'"
 const SAVE_ENDPOINT_TARGET = "const SAVE_ENDPOINT = '/des-design/api/canvas/drawai/save'"
 
+/**
+ * 上游缺陷的定点修正（F 系列）：只改装配层这一行，`src/vendor/drawai/**` 字节不动。
+ *
+ * 每条都断言"锚点存在 + 命中恰好一次"：上游一旦修好或改了结构，构建必须失败让人复查，
+ * 而不是静默改两处、或者改了个不存在的字符串还以为修好了。
+ */
+const VENDOR_FIXES = [
+  {
+    id: 'F-1',
+    // dsh-drawai 0.4.9 client/client.js:14756 —— ref 声明叫 nameInputRef（:8431），
+    // 新建面板却写成 setNameInputRef（未声明标识符）。ESM 严格模式下点「文件 → 新建画布…」
+    // 立刻抛 `ReferenceError: setNameInputRef is not defined`，suggest 探名那步整体短路：
+    // 用户看到的是"点了没反应"，默认名也永远停在 untitled。
+    before: 'setNameInputRef.current = null',
+    after: 'nameInputRef.current = null',
+    anchor: 'const nameInputRef = React.useRef(null)',
+  },
+]
+
+/** 按 F 系列逐条打补丁；任何一条对不上就构建失败。 */
+function applyVendorFixes(body) {
+  let text = body
+  for (const fix of VENDOR_FIXES) {
+    if (!text.includes(fix.anchor)) {
+      throw new Error(`${fix.id} 的锚点不存在，上游结构已变：${fix.anchor.slice(0, 40)}`)
+    }
+    const hits = text.split(fix.before).length - 1
+    if (hits !== 1) throw new Error(`${fix.id} 的替换点命中 ${hits} 次（应为 1）：${fix.before}`)
+    text = text.replace(fix.before, fix.after)
+  }
+  return text
+}
+
 function normalizeNewlines(text) {
   return text.replace(/\r\n/g, '\n')
 }
@@ -259,9 +292,9 @@ export async function buildDrawaiCanvas() {
   const body = cutRail(composeBody())
   const occurrences = body.split(SAVE_ENDPOINT_SOURCE).length - 1
   if (occurrences !== 1) throw new Error(`drawai 画布的保存端点应出现 1 次，实际 ${occurrences} 次（上游结构已变）`)
-  const patched = body.replace(SAVE_ENDPOINT_SOURCE, SAVE_ENDPOINT_TARGET)
+  const fixed = applyVendorFixes(body.replace(SAVE_ENDPOINT_SOURCE, SAVE_ENDPOINT_TARGET))
   await build({
-    stdin: { contents: wrapper(patched), resolveDir: '.', loader: 'ts', sourcefile: 'canvas-drawai.entry.ts' },
+    stdin: { contents: wrapper(fixed), resolveDir: '.', loader: 'ts', sourcefile: 'canvas-drawai.entry.ts' },
     outfile: 'lib/canvas-drawai.js',
     bundle: true,
     sourcemap: false,

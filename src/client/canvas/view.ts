@@ -63,6 +63,12 @@ const CANVAS_ROOT_ENDPOINT = '/des-design/api/canvas/drawai/root'
 /** flush 的最长等待；大图（几十 MB）落盘可能超过 3 秒，留到 4 秒再如实报超时。 */
 const FLUSH_TIMEOUT_MS = 4000
 
+/**
+ * 画布页"回执超时"：bundle 约 4.8MB，冷启动要给足时间；超过这个数还没收到 ready，
+ * 就当这一页卡住了 —— 与其让用户对着"点了没反应"猜，不如直接把「重新载入」摆出来。
+ */
+const STALL_TIMEOUT_MS = 12000
+
 /** 内置画布（Excalidraw）的 iframe 地址，保留给已有工程回看。 */
 export function canvasSrc(projectId: string): string {
   return `/des-design/api/canvas/page?projectId=${encodeURIComponent(projectId)}`
@@ -139,6 +145,7 @@ export function createCanvasHost(deps: CanvasDeps): (props?: { visible?: boolean
     const [whereOpen, setWhereOpen] = React.useState(false)
     const [where, setWhere] = React.useState('')
     const [details, setDetails] = React.useState<CanvasStatView | null>(null)
+    const [stalled, setStalled] = React.useState(false)
 
     const frameRef = React.useRef<unknown>(null)
     const pendingRef = React.useRef<{ map: Map<string, (result: CanvasFlushResult) => void> }>({ map: new Map() })
@@ -212,6 +219,7 @@ export function createCanvasHost(deps: CanvasDeps): (props?: { visible?: boolean
         if (message === null) return
         if (message.type === 'dsd:canvas/ready') {
           readyRef.current.ready = true
+          setStalled(false)
           return
         }
         if (message.type === CANVAS_STATE) {
@@ -239,6 +247,20 @@ export function createCanvasHost(deps: CanvasDeps): (props?: { visible?: boolean
       if (!visible || projectId === target.projectId) return
       void switchTo(projectId)
     }, [visible, projectId, target.projectId])
+
+    /**
+     * 每一代 iframe 起一次计时：到点还没收到 `ready` 就摆出「重新载入」。
+     *
+     * 面板常驻，iframe 卡住不会自己报错；这一条是"点了没反应"唯一能被用户看见的出口，
+     * 而且不猜原因 —— 只说"没回执"，让用户一键自愈。
+     */
+    React.useEffect(() => {
+      setStalled(false)
+      const timer = setTimeout(() => {
+        setStalled(!readyRef.current.ready)
+      }, STALL_TIMEOUT_MS)
+      return () => clearTimeout(timer)
+    }, [target.projectId, target.path, target.generation])
 
     const openWhere = async (): Promise<void> => {
       setWhereOpen(true)
@@ -416,6 +438,16 @@ export function createCanvasHost(deps: CanvasDeps): (props?: { visible?: boolean
       whereRow,
       confirmRow,
       note.length === 0 ? null : React.createElement('p', { className: 'dsd-canvas-note' }, note),
+      stalled
+        ? React.createElement('div', { className: 'dsd-canvas-confirm', 'data-testid': 'canvas-stalled' },
+          React.createElement('span', { className: 'dsd-canvas-note' }, deps.t('canvas.stalled')),
+          React.createElement('button', {
+            type: 'button',
+            className: 'dsd-btn dsd-btn-primary',
+            onClick: () => void reload(),
+          }, deps.t('canvas.reload')),
+        )
+        : null,
       React.createElement('iframe', {
         key: `${target.projectId ?? 'new'}|${target.path ?? ''}|${String(target.generation)}`,
         ref: frameRef,
