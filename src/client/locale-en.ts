@@ -208,6 +208,8 @@ const BASE_EN: Record<string, string> = {
  'new.head.station': 'New work',
  'new.hint.ppt': 'Pick one: blueprint/outline, import a document, or reimport an old PPTX.',
  'new.auto': 'Auto-Director match',
+ 'new.none': 'No constraint',
+ 'new.none.note': 'Engine default',
  'new.hint.station': 'One brief is enough; style and aspect can change later.',
  'new.submit': 'Generate',
  'new.submit.ppt': 'Generate deck now',

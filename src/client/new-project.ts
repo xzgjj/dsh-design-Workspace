@@ -311,7 +311,7 @@ function sizeOf(bytes: number): string {
   return `${bytes} B`
 }
 
-/** 三组的「自动导演匹配」说明：对应 dsh-ppt 原稿的 auto 语义，不是空选项。 */
+/** 三组的两个中性选项：不设限制（沿用引擎默认）与自动导演匹配（dsh-ppt 原稿的 auto 语义）。 */
 const AUTO_NOTE: Record<'blueprint' | 'template' | 'theme', string> = {
   blueprint: '按大纲自动升维版式',
   template: '按场景路由最佳范本',
@@ -329,17 +329,20 @@ function pptFieldsOf(
 ): unknown[] {
   const Group = createGroupChip(React)
   const FilePick = createFilePick(React)
-  const auto = (label: string, kind: 'blueprint' | 'template' | 'theme'): Array<{ id: string; name: string; note?: string }> =>
-    [{ id: 'none', name: label, note: AUTO_NOTE[kind] }]
-  const blueprints = [...auto(t('new.auto'), 'blueprint'), ...(styles?.templates ?? []).map(item => ({ id: item.id, name: item.name }))]
-  const templates = [...auto(t('new.auto'), 'template'), ...(styles?.blueprints ?? []).map(item => ({ id: item.id, name: item.name }))]
-  const themes = [...auto(t('new.auto'), 'theme'), ...(styles?.themes ?? []).map(item => ({ id: item.id, name: item.name }))]
+  // 每组两枚中性选项：不设限制（不落 op，用引擎默认）与自动导演匹配（落 auto，由引擎决定）。
+  const auto = (kind: 'blueprint' | 'template' | 'theme'): Array<{ id: string; name: string; note?: string }> => [
+    { id: 'none', name: t('new.none'), note: t('new.none.note') },
+    { id: 'auto', name: t('new.auto'), note: AUTO_NOTE[kind] },
+  ]
+  const blueprints = [...auto('blueprint'), ...(styles?.templates ?? []).map(item => ({ id: item.id, name: item.name }))]
+  const templates = [...auto('template'), ...(styles?.blueprints ?? []).map(item => ({ id: item.id, name: item.name }))]
+  const themes = [...auto('theme'), ...(styles?.themes ?? []).map(item => ({ id: item.id, name: item.name }))]
   const group = (key: string, label: string, count: number, value: string, options: Array<{ id: string; name: string; note?: string }>, onChange: (id: string) => void): unknown =>
     React.createElement(Group, { key, label, hint: `${String(count)} 套可选`, value, options, onChange })
   const style: unknown[] = [
-    group('blueprint', t('new.blueprint'), blueprints.length - 1, fields.blueprintId, blueprints, value => patch({ blueprintId: value })),
-    group('template', t('new.template'), templates.length - 1, fields.templateId, templates, value => patch({ templateId: value })),
-    group('theme', t('new.theme'), themes.length - 1, fields.themeId, themes, value => patch({ themeId: value })),
+    group('blueprint', t('new.blueprint'), blueprints.length - 2, fields.blueprintId, blueprints, value => patch({ blueprintId: value })),
+    group('template', t('new.template'), templates.length - 2, fields.templateId, templates, value => patch({ templateId: value })),
+    group('theme', t('new.theme'), themes.length - 2, fields.themeId, themes, value => patch({ themeId: value })),
   ]
   if (fields.source !== 'blueprint') {
     const isPptx = fields.source === 'pptx'

@@ -208,6 +208,8 @@ const BASE_ZH: Record<string, string> = {
  'new.head.station': '新建作品',
  'new.hint.ppt': '三选一：蓝图新建、导入文档、旧稿演进。',
  'new.auto': '自动导演匹配',
+ 'new.none': '不设限制',
+ 'new.none.note': '沿用引擎默认',
  'new.hint.station': '一句 brief 就够，风格与画幅之后还能改。',
  'new.submit': '生成',
  'new.submit.ppt': '立即生成演示文稿',

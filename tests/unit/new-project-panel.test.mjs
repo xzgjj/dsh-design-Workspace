@@ -111,18 +111,20 @@ test('三组范式都是折叠组：默认收起，选中后立刻收起', async
   assert.match(src, /open,\s*\n\s*onToggle:/, 'details 受控，展开态可被选中动作改写')
 })
 
-test('三组目录接引擎全量：场景 20、范本 8、主题 24，且每组首项是自动导演匹配', async () => {
+test('三组目录接引擎全量：场景 20、范本 8、主题 24，且每组同时给不设限制与自动导演匹配', async () => {
   const src = await readFile(new URL('../../src/client/new-project.ts', import.meta.url), 'utf8')
   assert.match(src, /styles\?\.templates/, '行业场景蓝图取引擎 templates')
   assert.match(src, /styles\?\.blueprints/, '标杆范本契约取引擎 blueprints')
   assert.match(src, /styles\?\.themes/, '视觉主题取引擎 themes')
-  // 与 dsh-ppt 原稿一致：首项是 auto 语义，不是空占位。
-  assert.match(src, /const auto = \(label: string, kind: 'blueprint' \| 'template' \| 'theme'\)/, '三组共用 auto 项')
-  assert.match(src, /\[\{ id: 'none', name: label, note: AUTO_NOTE\[kind\] \}\]/, '首项 id 仍是 none（映射引擎 auto），带一行说明')
-  for (const name of ['blueprints', 'templates', 'themes']) {
-    assert.ok(src.includes(`auto(t('new.auto'), '${name === 'blueprints' ? 'blueprint' : name === 'templates' ? 'template' : 'theme'}')`), `${name} 的第一项必须是自动导演匹配`)
+  // 两枚中性选项并存：不设限制在前，自动导演匹配在后。
+  assert.match(src, /const auto = \(kind: 'blueprint' \| 'template' \| 'theme'\)/, '三组共用中性选项')
+  assert.match(src, /\[\s*\{ id: 'none', name: t\('new\.none'\), note: t\('new\.none\.note'\) \},\s*\{ id: 'auto', name: t\('new\.auto'\), note: AUTO_NOTE\[kind\] \},\s*\]/u, '两枚都在，顺序固定')
+  for (const kind of ['blueprint', 'template', 'theme']) {
+    assert.ok(src.includes(`auto('${kind}')`), `${kind} 组必须走同一套中性选项`)
   }
-  assert.match(src, /'new\.auto': '自动导演匹配'|t\('new\.auto'\)/, '文案键存在')
+  // 套数只数引擎条目，两枚中性项不算在内。
+  assert.match(src, /blueprints\.length - 2/, '蓝图套数不含两枚中性项')
+  assert.match(src, /themes\.length - 2/, '主题套数不含两枚中性项')
 })
 
 test('目录用 getter 注入：异步到位后不必重挂表单，也不会一直显示 0 套', async () => {
