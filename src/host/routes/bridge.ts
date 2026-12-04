@@ -10,7 +10,7 @@ import type { Hono } from 'hono'
 
 import { API_PREFIX } from '../../shared/api-paths.js'
 import { DesDesignError } from '../errors.js'
-import { jsonOk } from '../http.js'
+import { jsonOk, readJsonBodyOr } from '../http.js'
 import { guardMethod } from './guard.js'
 import type { BridgeService } from '../bridge/service.js'
 
@@ -30,7 +30,7 @@ export function registerBridgeRoutes(app: Hono, bridge: BridgeService): void {
   app.get(BASE, async () => jsonOk(await bridge.view()))
 
   app.patch(BASE, async context => {
-    const body = await context.req.json().catch(() => undefined)
+    const body = await readJsonBodyOr(context.req.raw, undefined)
     return jsonOk(await bridge.patch(body as unknown))
   })
 
@@ -41,7 +41,7 @@ export function registerBridgeRoutes(app: Hono, bridge: BridgeService): void {
   app.post(`${BASE}/probe`, async () => jsonOk(await bridge.probe()))
 
   app.post(`${BASE}/invoke`, async context => {
-    const body = record(await context.req.json().catch(() => undefined))
+    const body = record(await readJsonBodyOr(context.req.raw, undefined))
     if (typeof body.tool !== 'string' || body.tool === '') {
       throw new DesDesignError('BAD_REQUEST', '缺少 tool')
     }

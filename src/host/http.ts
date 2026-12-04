@@ -35,13 +35,67 @@ export function methodNotAllowed(allow: string): Response {
   return response
 }
 
+/** 单个 JSON 请求体上限：4 MB。画稿载荷按 MB 级设计，超出几乎一定是误传大文件。 */
+export const MAX_BODY_BYTES = 4 * 1024 * 1024
+
+/** 按块读取请求体，超过上限立即取消流，避免先把整个 body 读进内存再判断。 */
+async function readCapped(request: Request, limit: number): Promise<string> {
+  const body = request.body
+  if (body === null) return ''
+  const reader = body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > limit) {
+        await reader.cancel()
+        throw new DesDesignError('PAYLOAD_TOO_LARGE', `请求体超过上限（${limit / 1024 / 1024} MB）`)
+      }
+      chunks.push(value)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  const merged = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    merged.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return new TextDecoder().decode(merged)
+}
+
 /**
  * 解析 JSON 请求体；语法错误一律 400，不把解析器异常漏成 500。
+ *
+ * @throws DesDesignError `PAYLOAD_TOO_LARGE` 超过 `MAX_BODY_BYTES`；`BAD_REQUEST` 不是合法 JSON。
  */
 export async function readJsonBody(request: Request): Promise<unknown> {
+  const declared = Number(request.headers.get('content-length') ?? Number.NaN)
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    throw new DesDesignError('PAYLOAD_TOO_LARGE', `请求体超过上限（${MAX_BODY_BYTES / 1024 / 1024} MB）`)
+  }
+  const text = await readCapped(request, MAX_BODY_BYTES)
   try {
-    return await request.json()
+    return JSON.parse(text) as unknown
   } catch {
     throw new DesDesignError('BAD_REQUEST', '请求体不是合法 JSON')
+  }
+}
+
+/**
+ * 容错版 JSON 解析：坏 JSON 退回 `fallback`，但超限仍然拒绝。
+ *
+ * 给"body 可选、缺字段走默认"的路由用；解析错误可以降级，体积超限不能。
+ */
+export async function readJsonBodyOr<T>(request: Request, fallback: T): Promise<unknown | T> {
+  try {
+    return await readJsonBody(request)
+  } catch (error) {
+    if (error instanceof DesDesignError && error.code === 'BAD_REQUEST') return fallback
+    throw error
   }
 }

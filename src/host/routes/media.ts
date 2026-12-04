@@ -8,7 +8,7 @@
 import type { Hono } from 'hono'
 
 import { API_PREFIX } from '../../shared/api-paths.js'
-import { jsonOk, methodNotAllowed } from '../http.js'
+import { jsonOk, methodNotAllowed, readJsonBodyOr } from '../http.js'
 import { guardMethod } from './guard.js'
 import type { MediaService } from '../services/media.js'
 
@@ -25,14 +25,14 @@ export function registerMediaRoutes(app: Hono, media: MediaService): void {
   app.get(BASE, async () => jsonOk(await media.view()))
 
   app.patch(BASE, async context => {
-    const body = (await context.req.json().catch(() => undefined)) as unknown
+    const body = (await readJsonBodyOr(context.req.raw, undefined)) as unknown
     return jsonOk(await media.patch(body))
   })
 
   app.post(`${BASE}/probe`, async () => jsonOk(await media.probe()))
 
   app.post(PLAN, async context => {
-    const body = (await context.req.json().catch(() => undefined)) as unknown
+    const body = (await readJsonBodyOr(context.req.raw, undefined)) as unknown
     const source = typeof body === 'object' && body !== null && !Array.isArray(body) ? (body as Record<string, unknown>) : {}
     const projectId = typeof source.projectId === 'string' && source.projectId !== '' ? source.projectId : null
     return jsonOk(await media.plan(projectId))

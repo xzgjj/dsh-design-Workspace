@@ -11,7 +11,7 @@
 import type { Hono } from 'hono'
 
 import { API_PREFIX } from '../../shared/api-paths.js'
-import { jsonOk, methodNotAllowed } from '../http.js'
+import { jsonOk, methodNotAllowed, readJsonBodyOr } from '../http.js'
 import { guardMethod } from './guard.js'
 import type { AnnotationService } from '../services/annotations.js'
 
@@ -30,7 +30,7 @@ export function registerAnnotationRoutes(app: Hono, service: AnnotationService):
  })
 
  app.post(BASE, async context => {
-  const body = (await context.req.json().catch(() => ({}))) as Record<string, unknown>
+  const body = (await readJsonBodyOr(context.req.raw, {})) as Record<string, unknown>
   return jsonOk(
    await service.create({
     projectId: body.projectId,
@@ -50,7 +50,7 @@ export function registerAnnotationRoutes(app: Hono, service: AnnotationService):
 
  // 落点已记录后补说明：坐标与编号不可改，只接受 note。
  app.patch(BASE, async context => {
-  const body = (await context.req.json().catch(() => ({}))) as Record<string, unknown>
+  const body = (await readJsonBodyOr(context.req.raw, {})) as Record<string, unknown>
   return jsonOk(
    await service.updateNote({ projectId: body.projectId, page: body.page, id: body.id, note: body.note }),
   )

@@ -8,7 +8,7 @@ import type { Hono } from 'hono'
 
 import { API_PREFIX } from '../../shared/api-paths.js'
 import { isRecord } from '../../shared/guards.js'
-import { jsonOk, methodNotAllowed, readJsonBody } from '../http.js'
+import { jsonOk, methodNotAllowed, readJsonBody, readJsonBodyOr } from '../http.js'
 import { guardMethod } from './guard.js'
 import type { StationService } from '../services/stations.js'
 
@@ -26,7 +26,7 @@ export function registerStationRoutes(app: Hono, service: StationService): void 
 
  // S1：一句话 brief → 真渲染单页 HTML（缺 skill/Playwright 时回 degraded）。
  app.post(`${BASE}/:id/station/generate`, async context => {
-  const body = await context.req.json().catch(() => ({})) as { title?: string; goal?: string; audience?: string; sections?: string[]; styleId?: string }
+  const body = await readJsonBodyOr(context.req.raw, {}) as { title?: string; goal?: string; audience?: string; sections?: string[]; styleId?: string }
   return jsonOk(await service.generatePage(context.req.param('id'), body), 201)
  })
  guardMethod(app, `${BASE}/:id/station/generate`, 'POST')

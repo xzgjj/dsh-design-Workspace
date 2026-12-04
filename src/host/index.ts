@@ -48,8 +48,6 @@ import { PRESET_ID, PRESET_TOOLS, PRESET_FILE, assertToolSurface, presetDefiniti
 import { createEngine, type EngineAdapter } from './adapters/engine.js'
 import { createOfflineEngine } from './adapters/offline.js'
 import { createWebEngine, inspectWebSkills } from './adapters/web.js'
-import { createPptAdapter } from './adapters/ppt-adapter.js'
-import { createEngineRegistry } from './adapters/registry.js'
 import { registerEngineRoutes } from './routes/engine.js'
 import { PptService } from './services/ppt.js'
 import { registerPptRoutes } from './routes/ppt.js'
@@ -89,7 +87,6 @@ export { ChatService } from './services/chat.js'
 export { createEngine, findEngineRoot } from './adapters/engine.js'
 export { createWebEngine, inspectWebSkills } from './adapters/web.js'
 export { createPptAdapter } from './adapters/ppt-adapter.js'
-export { createEngineRegistry } from './adapters/registry.js'
 export { createExportQueue } from './jobs/export-queue.js'
 export { PAGE_STYLES, buildPageHtml, auditPage, resolvePageStyle } from '../shared/web-page.js'
 export { PptService, buildFrames } from './services/ppt.js'
@@ -123,6 +120,7 @@ export { MIN_LAYOUT, ratioOf, stageBox, stageMaxWidthExpr, STAGE_HEIGHT_CAP_VH, 
 export { runDeckJob, type DeckJobInput, type DeckJobResult } from './services/deck-job.js'
 export { createProject, readProject, applyProjectOps, undoProject, restoreProject, recoverProject, listHistory } from './repository/project-repo.js'
 export { writeDerived, readTextIfExists } from './storage/derived.js'
+export { readJsonBody, readJsonBodyOr, MAX_BODY_BYTES } from './http.js'
 export { FRAME_ID_PATTERN } from '../shared/frame-id.js'
 export { listIndex, upsertIndex, countIndex } from './repository/index-repo.js'
 export { addLibraryItem, listLibrary, relinkLibraryItem } from './repository/library-repo.js'
@@ -231,8 +229,6 @@ export function createDataApp(
   const liveDeck = new LiveDeckService(dataDir, engine)
   const themeStore = new ThemeStore(dataDir)
   const pageEngine = createWebEngine()
-  // 注册表是"按家族取适配器"的唯一入口；PPT 只有真引擎（带 styles）才进表。
-  const engines = createEngineRegistry(typeof (engine as { styles?: unknown }).styles === 'function' ? [createPptAdapter(engine as unknown as Parameters<typeof createPptAdapter>[0]), pageEngine] : [pageEngine])
   stations = new StationService(dataDir, pageEngine, recorder, exportDefaultDir)
   const annotations = new AnnotationService(dataDir)
   const drawaiCanvas = new DrawaiCanvasStore(dataDir)
@@ -275,7 +271,6 @@ export function createDataApp(
       registerMaintenanceRoutes(instance, dataDir, metrics)
       registerTraceRoutes(instance, traceStore)
       mountReaRoutes(instance, reaDeps)
-      void engines
     },
   })
 }

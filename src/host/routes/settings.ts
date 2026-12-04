@@ -8,7 +8,7 @@ import type { Hono } from 'hono'
 
 import { API_PREFIX } from '../../shared/api-paths.js'
 import { toImageView, type PluginSettings } from '../../shared/settings.js'
-import { jsonOk, methodNotAllowed } from '../http.js'
+import { jsonOk, methodNotAllowed, readJsonBodyOr } from '../http.js'
 import { guardMethod } from './guard.js'
 import type { SettingsStore } from '../services/settings-store.js'
 
@@ -36,7 +36,7 @@ export function registerSettingsRoutes(app: Hono, store: SettingsStore): void {
   app.get(BASE, async () => jsonOk(publicView(await store.read())))
 
   app.patch(BASE, async context => {
-    const body = (await context.req.json().catch(() => undefined)) as unknown
+    const body = (await readJsonBodyOr(context.req.raw, undefined)) as unknown
     return jsonOk(publicView(await store.patch(withoutImage(body))))
   })
 

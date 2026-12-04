@@ -19,7 +19,7 @@ import type { Hono } from 'hono'
 import { API_PREFIX } from '../../shared/api-paths.js'
 import { PROJECT_ID_PATTERN } from '../../shared/contract.js'
 import { DesDesignError, statusFor } from '../errors.js'
-import { jsonError } from '../http.js'
+import { jsonError, readJsonBodyOr } from '../http.js'
 import { guardMethod } from './guard.js'
 import type { NativeDirectoryPicker } from '../host-seam.js'
 import type { DrawaiCanvasStore } from '../services/drawai-canvas-store.js'
@@ -269,7 +269,7 @@ export function registerDrawaiCanvasRoutes(
   app.get(`${BASE}/root`, async context => context.json({ ok: true, data: { root: await store.root() } }))
 
   app.post(`${BASE}/root`, async context => {
-    const body = (await context.req.json().catch(() => ({}))) as Record<string, unknown>
+    const body = (await readJsonBodyOr(context.req.raw, {})) as Record<string, unknown>
     const root = await store.setRoot(await pickDir(picker, body))
     return context.json({ ok: true, data: { root } })
   })
@@ -288,7 +288,7 @@ export function registerDrawaiCanvasRoutes(
     if (context.req.header(DRAWAI_HEADER) !== '1') {
       return drawaiJson({ ok: false, error: '缺少画布保存请求头', code: 'FORBIDDEN' }, statusFor('FORBIDDEN'))
     }
-    const body = (await context.req.json().catch(() => undefined)) as Record<string, unknown> | undefined
+    const body = (await readJsonBodyOr(context.req.raw, undefined)) as Record<string, unknown> | undefined
     if (body === undefined || body === null || Array.isArray(body)) {
       return drawaiJson({ ok: false, error: '画布请求体必须是对象', code: 'BAD_REQUEST' }, statusFor('BAD_REQUEST'))
     }
