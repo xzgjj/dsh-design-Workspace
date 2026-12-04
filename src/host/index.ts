@@ -122,6 +122,8 @@ export { injectFrameBridge, frameUrl, frameHash, FRAME_BRIDGE_SRC } from '../sha
 export { matchPick, pickOp, type FramePick, type PickMatch } from '../shared/ppt-pick.js'
 export { reviewDeck, type ReviewIssue, type ReviewResult } from '../shared/ppt-review.js'
 export { readChart, simulate, chartOp, dataSlides, type SimScenario } from '../shared/ppt-data.js'
+export { artifactLine, EXPORT_FORMATS, formatLabel, formatOf, missingFormats, sizeLabel, type ExportFormat } from '../shared/ppt-export.js'
+export { MIN_LAYOUT, ratioOf, stageBox, stageMaxWidthExpr, STAGE_HEIGHT_CAP_VH, type StageBox } from '../shared/ppt-stage.js'
 export { runDeckJob, type DeckJobInput, type DeckJobResult } from './services/deck-job.js'
 export { createProject, readProject, applyProjectOps, undoProject, restoreProject, recoverProject, listHistory } from './repository/project-repo.js'
 export { listIndex, upsertIndex, countIndex } from './repository/index-repo.js'

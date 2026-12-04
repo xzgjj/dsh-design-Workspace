@@ -30,6 +30,13 @@ export interface WbShellContext {
   onUndo: () => void
   onExport: () => void
   onRefresh: () => void
+  /** 打开「导入旧稿」路径条。 */
+  onImportOpen: () => void
+  /** 非空时在页签上方立冲突横幅；点按钮刷新重试。 */
+  conflict: string
+  onConflictRetry: () => void
+  /** 导入条元素；关闭时传 null，不占位。 */
+  importBar: unknown
   /** 应用方式：直接应用 / 预览确认。 */
   applyMode: 'preview' | 'direct'
   onToggleMode: () => void
@@ -76,12 +83,20 @@ export function wbShell(context: WbShellContext): unknown {
         badge(React, context),
         context.notice === '' ? null : el('span', { className: 'dsd-wb-notice', role: 'status' }, context.notice),
         el('div', { className: 'dsd-wb-actions' },
+          el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', disabled: context.busy, onClick: context.onImportOpen }, '导入旧稿'),
           el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', disabled: context.busy, onClick: context.onRefresh }, '刷新画面'),
           el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', disabled: context.busy, onClick: context.onUndo }, '撤销'),
           el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', 'aria-label': '切换应用方式', onClick: context.onToggleMode }, context.applyMode === 'direct' ? '直接应用' : '预览确认'),
           el('button', { type: 'button', className: 'dsd-btn dsd-btn-primary', disabled: context.busy, onClick: context.onExport }, '导出'),
         ),
       ),
+      context.importBar,
+      context.conflict === ''
+        ? null
+        : el('div', { className: 'dsd-wb-conflict', role: 'alert' },
+            el('span', { className: 'dsd-wb-conflict-text' }, context.conflict),
+            el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', onClick: context.onConflictRetry }, '刷新并重试'),
+          ),
       tabBar(React, context),
       el('div', { className: 'dsd-wb-body' }, context.body),
     ),

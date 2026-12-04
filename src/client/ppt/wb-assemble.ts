@@ -127,13 +127,34 @@ export function assembleStyle(input: StyleInput): WbStyleContext {
 }
 
 /** 视觉检查页签。 */
-export function assembleCheck(React: ReactApi, result: ReviewResult | null, engineQuality: WbCheckContext['engineQuality'], onJump: (id: string) => void, onRefresh: () => void): WbCheckContext {
+export interface CheckInput {
+  React: ReactApi
+  result: ReviewResult | null
+  engineQuality: WbCheckContext['engineQuality']
+  artifacts: WbCheckContext['artifacts']
+  exportedRevision: number
+  revision: number
+  onJump: (id: string) => void
+  onRefresh: () => void
+  onExport: () => void
+}
+
+/**
+ * 视觉检查页签入参：检查结果 + 最近一次导出产物。
+ *
+ * @param input - 检查结果、导出产物与回调。
+ */
+export function assembleCheck(input: CheckInput): WbCheckContext {
   return {
-    React,
-    result: result ?? { ok: true, issues: [], counts: { error: 0, warn: 0, info: 0 }, summary: '还没加载稿件' },
-    engineQuality,
-    onJump,
-    onRefresh,
+    React: input.React,
+    result: input.result ?? { ok: true, issues: [], counts: { error: 0, warn: 0, info: 0 }, summary: '还没加载稿件' },
+    engineQuality: input.engineQuality,
+    artifacts: input.artifacts,
+    exportedRevision: input.exportedRevision,
+    revision: input.revision,
+    onJump: input.onJump,
+    onRefresh: input.onRefresh,
+    onExport: input.onExport,
   }
 }
 

@@ -9,7 +9,7 @@ import type { Slide, WorkbenchProject } from '../../shared/contract.js'
 import type { SimScenario } from '../../shared/ppt-data.js'
 import { matchPick, pickOp } from '../../shared/ppt-pick.js'
 import type { ReactApi } from '../types.js'
-import { describeError } from '../http.js'
+import { describeError, WorkbenchError } from '../http.js'
 import { runBusy } from '../task.js'
 import type { PptClient } from './client.js'
 import { fetchFrameHtml, toBlobUrl, themeVars } from './live-client.js'
@@ -124,8 +124,7 @@ export function useWbData(React: ReactApi, deckSlides: Slide[]) {
   }
 }
 
-/** 工作区自定义风格：列表、草稿、套到画面上的广播。 */
-export function useWbThemes(React: ReactApi, fetchImpl: Parameters<typeof createThemeClient>[0]['fetchImpl'], projectId: string, notify: (text: string) => void) {
+/** 工作区自定义风格：列表、草稿、套到画面上的广播。 */export function useWbThemes(React: ReactApi, fetchImpl: Parameters<typeof createThemeClient>[0]['fetchImpl'], projectId: string, notify: (text: string) => void) {
   const api: ThemeClient = createThemeClient({ fetchImpl })
   const [busy, setBusy] = React.useState<boolean>(false)
   const busyRun = (run: () => Promise<void>): void => { void runBusy(setBusy, error => notify(describeError(error)), run) }
@@ -213,5 +212,74 @@ export function useWbDirectApply(React: ReactApi, pick: { pick: WbPickView | nul
     }
     pick.setPick(null)
   }, [mode, text, draft])
+}
+
+/** 版本冲突：只有 `REVISION_CONFLICT` 才升级成横幅，其余错误仍按普通提示走。 */
+export interface WbConflict {
+  message: string
+  /** 认出冲突并立起横幅；返回是否接管了这个错误。 */
+  capture: (error: unknown) => boolean
+  clear: () => void
+}
+
+/**
+ * 冲突横幅状态。
+ *
+ * @param React - 宿主 React。
+ */
+export function useWbConflict(React: ReactApi): WbConflict {
+  const [message, setMessage] = React.useState<string>('')
+  const capture = (error: unknown): boolean => {
+    if (!(error instanceof WorkbenchError) || error.code !== 'REVISION_CONFLICT') return false
+    setMessage(`稿件已被别处更新${error.current === null ? '' : `（服务端 R${error.current}）`}，刷新后可继续改`)
+    return true
+  }
+  return { message, capture, clear: () => setMessage('') }
+}
+
+/** 导入旧稿：把存量 .pptx 转成工程并切过去。 */
+export interface WbImport {
+  open: boolean
+  path: string
+  busy: boolean
+  error: string
+  start: () => void
+  close: () => void
+  setPath: (value: string) => void
+  submit: () => void
+}
+
+/**
+ * 导入旧稿流程：只负责调接口与状态，成功后由调用方切工程。
+ *
+ * @param React - 宿主 React。
+ * @param client - 工位客户端。
+ * @param notify - 顶部提示出口。
+ * @param onDone - 导入成功回调，带新工程 id 与标题。
+ */
+export function useWbImport(React: ReactApi, client: PptClient, notify: (text: string) => void, onDone: (id: string, title: string) => void): WbImport {
+  const [open, setOpen] = React.useState<boolean>(false)
+  const [path, setPath] = React.useState<string>('')
+  const [busy, setBusy] = React.useState<boolean>(false)
+  const [error, setError] = React.useState<string>('')
+  const submit = (): void => {
+    const target = path.trim()
+    if (target === '') { setError('先填 .pptx 的完整路径'); return }
+    setBusy(true)
+    setError('')
+    client.importPptx(target).then(result => {
+      notify(`已导入 ${result.meta.title}`)
+      setOpen(false)
+      setPath('')
+      onDone(result.meta.id, result.meta.title)
+    }).catch((reason: unknown) => setError(describeError(reason))).finally(() => setBusy(false))
+  }
+  return {
+    open, path, busy, error,
+    start: () => { setOpen(true); setError('') },
+    close: () => { setOpen(false); setError(''); setPath('') },
+    setPath: (value: string) => { setPath(value); setError('') },
+    submit,
+  }
 }
 

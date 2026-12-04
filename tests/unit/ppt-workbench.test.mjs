@@ -62,3 +62,31 @@ test('应用方式可切换，默认预览确认', async () => {
   assert.ok(code.includes('直接应用'))
   assert.ok(code.includes('dsd.ppt.applyMode'))
 })
+
+test('P27-5 冲突横幅：只有 REVISION_CONFLICT 升级成横幅，且带刷新重试', async () => {
+  const code = decode(await bundle())
+  assert.ok(code.includes('dsd-wb-conflict'), '要有冲突横幅容器')
+  assert.ok(code.includes('刷新并重试'), '横幅要能一键恢复')
+  assert.match(code, /REVISION_CONFLICT/, '按错误码判定，不靠文案匹配')
+})
+
+test('P27-5 导出产物：三件格式齐全，缺件如实标注', async () => {
+  const code = decode(await bundle())
+  assert.ok(code.includes('导出产物'), '检查页要有导出产物块')
+  assert.ok(code.includes('dsd-wb-artifact'), '每件产物一行')
+  assert.ok(code.includes('引擎本次未产出'), '缺格式要说清楚')
+  assert.ok(code.includes('需要重新导出'), '导出版本落后要提示')
+})
+
+test('P27-6 导入旧稿：工作台内有入口与路径条', async () => {
+  const code = decode(await bundle())
+  assert.ok(code.includes('导入旧稿'), '顶栏要有导入入口')
+  assert.ok(code.includes('dsd-wb-import'), '要有一行路径条')
+  assert.match(code, /importPptx/, '走既有导入接口，不另开路由')
+})
+
+test('P27-7 缩比：舞台宽度受高度封顶约束，不留被压扁的 16:9', async () => {
+  const text = await bundle()
+  // 值由 `stageMaxWidthExpr` 运行时算出（calc(62vh * 1.7778)），这里只锁住"必须按封顶回缩"这一结构。
+  assert.match(text, /\.dsd-wb-stage\s*\{[^}]*max-width:\s*min\(960px,\s*\$\{STAGE_16_9\}\)/, '宽度要按封顶高度回缩')
+})

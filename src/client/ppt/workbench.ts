@@ -11,9 +11,11 @@ import type { PptDeps } from './view.js'
 import { usePptExport, usePptProject, usePptSave, usePptStyles, usePptUndo } from './view.js'
 import { createExportDialog } from '../conversation/export-dialog.js'
 import { ensureInlineComponent } from '../conversation/inline-host.js'
+import { describeError } from '../http.js'
 import { useStationWorkspace } from '../station/workspace.js'
-import { readApplyMode, useWbData, useWbDirectApply, useWbLive, useWbPick, useWbRehearse, useWbThemes, writeApplyMode, type WbApplyMode } from './wb-hooks.js'
+import { readApplyMode, useWbConflict, useWbData, useWbDirectApply, useWbImport, useWbLive, useWbPick, useWbRehearse, useWbThemes, writeApplyMode, type WbApplyMode } from './wb-hooks.js'
 import { contentCallbacks, styleCallbacks } from './wb-actions.js'
+import { importBar } from './wb-import.js'
 import { assembleCheck, assembleContent, assembleData, assembleDerived, assembleRehearse, assembleShell, assembleStyle } from './wb-assemble.js'
 import { contentPanel } from './wb-content.js'
 import { checkPanel, dataPanel, rehearsePanel, stylePanel } from './wb-panels.js'
@@ -57,14 +59,22 @@ export function createPptWorkbench(deps: PptDeps): unknown {
     const pick = useWbPick(R, state.project, state.setNotice)
     const rehearse = useWbRehearse(R, slides.length, tab)
     const data = useWbData(R, slides)
+    const conflict = useWbConflict(R)
+    const importer = useWbImport(R, client, state.setNotice, id => deps.store.setSelectedProject(id))
 
     R.useEffect(() => { setNotes(selected?.notes ?? '') }, [selectedId])
 
     const apply = async (ops: Array<Record<string, unknown>>, message: string, slideId?: string): Promise<void> => {
       if (state.project === null) return
-      const result = await client.applyOps(projectId, state.project.meta.revision, ops)
-      await state.reload(slideId ?? selectedId)
-      state.setNotice(`${message} · R${result.revision}`)
+      try {
+        const result = await client.applyOps(projectId, state.project.meta.revision, ops)
+        await state.reload(slideId ?? selectedId)
+        state.setNotice(`${message} · R${result.revision}`)
+      } catch (error: unknown) {
+        // 冲突升级成横幅（带刷新重试），其余错误仍走一句提示，不吞掉。
+        if (conflict.capture(error)) return
+        state.setNotice(describeError(error))
+      }
     }
 
     if (projectId === '') {
@@ -106,9 +116,17 @@ export function createPptWorkbench(deps: PptDeps): unknown {
       onApplyCustom: () => themes.broadcast(themes.items.find(item => item.id === themes.customId) ?? null),
     }))
 
-    const check = checkPanel(assembleCheck(R, derived.review, actions.exportView?.quality ?? null,
-      slideId => { state.setSelectedId(slideId); setTab('content'); setRefine(true) },
-      () => state.setNotice('检查已刷新')))
+    const check = checkPanel(assembleCheck({
+      React: R,
+      result: derived.review,
+      engineQuality: actions.exportView?.quality ?? null,
+      artifacts: actions.exportView?.files ?? [],
+      exportedRevision: actions.exportView?.revision ?? 0,
+      revision,
+      onJump: slideId => { state.setSelectedId(slideId); setTab('content'); setRefine(true) },
+      onRefresh: () => state.setNotice('检查已刷新'),
+      onExport: () => actions.exportNow(),
+    }))
 
     const rehearseNode = rehearsePanel(assembleRehearse({
       React: R, liveUrl: live.url, liveError: live.error, slides,
@@ -146,6 +164,10 @@ export function createPptWorkbench(deps: PptDeps): unknown {
         tab, setTab,
         onBack: () => { deps.store.setSelectedProject(null); deps.store.setPage('works') },
         onUndo: () => void undo.undoNow(), onExport: () => actions.exportNow(), onRefresh: live.reload, applyMode, onToggleMode: toggleMode,
+        onImportOpen: importer.start,
+        conflict: conflict.message,
+        onConflictRetry: () => { conflict.clear(); void state.reload(); live.reload() },
+        importBar: importer.open ? importBar({ React: R, state: importer }) : null,
         rail, body: panels[tab],
       })),
       actions.dialog, workspace.panel,

@@ -6,6 +6,11 @@
  * 不用渐变、光晕与投影堆叠；动效只有位移与淡入，180ms。
  */
 
+import { stageMaxWidthExpr } from '../shared/ppt-stage.js'
+
+/** 16:9 舞台在高度封顶时的最大宽度；与 `ppt-stage` 的公式同源。 */
+const STAGE_16_9 = stageMaxWidthExpr('16:9')
+
 export const PPT_WORKBENCH_CSS = `
 .dsd-wb-host { position: relative; display: block; min-height: 640px; overflow: auto; }
 /* 最小可排版尺寸：320 对话轨 + 五页签 + 一页画面；再窄就让外层滚动，不把布局压塌。 */
@@ -29,6 +34,21 @@ export const PPT_WORKBENCH_CSS = `
 .dsd-wb-tab { flex: 1; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--dsd-text-2); font-size: 13px; cursor: pointer; transition: background 180ms ease, color 180ms ease; }
 .dsd-wb-tab:hover { background: rgba(255,255,255,0.9); }
 .dsd-wb-tab[data-active="true"] { background: #FFFFFF; color: var(--dsd-text-1); box-shadow: 0 1px 2px rgba(27,26,23,0.06); }
+/* 冲突横幅：只在版本被别处改过时出现，压住页签上方一行，不遮挡画面。 */
+.dsd-wb-conflict { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid rgba(180,83,9,0.28); border-radius: 10px; background: rgba(255,247,237,0.92); }
+.dsd-wb-conflict-text { flex: 1; min-width: 0; font-size: 12px; color: #9A3412; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 导入旧稿条：一行路径 + 确认，不弹二级窗。 */
+.dsd-wb-import { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--dsd-line); border-radius: 10px; background: rgba(255,255,255,0.72); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.dsd-wb-import-label { flex: 0 0 auto; font-size: 12px; color: var(--dsd-text-3); }
+.dsd-wb-import-error { font-size: 12px; color: #B91C1C; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 导出产物：三行格式清单，等宽数字对齐。 */
+.dsd-wb-artifacts { display: flex; flex-direction: column; gap: 4px; }
+.dsd-wb-artifact { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--dsd-line); border-radius: 8px; background: rgba(255,255,255,0.7); }
+.dsd-wb-artifact-format { flex: 0 0 auto; min-width: 84px; font-size: 12px; color: var(--dsd-text-2); }
+.dsd-wb-artifact-format[data-format="pptx"] { color: #1D4ED8; }
+.dsd-wb-artifact-format[data-format="html"] { color: #0D7A4E; }
+.dsd-wb-artifact-name { flex: 1; min-width: 0; font-size: 12px; color: var(--dsd-text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsd-wb-artifact-size { flex: 0 0 auto; font-size: 12px; color: var(--dsd-text-4); font-variant-numeric: tabular-nums; }
 .dsd-wb-body { flex: 1; min-height: 0; display: flex; }
 .dsd-wb-content { display: flex; flex-direction: column; gap: 12px; width: 100%; min-height: 0; }
 .dsd-wb-film { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 10px; border: 1px solid rgba(27,26,23,0.07); border-radius: 14px; background: rgba(255,255,255,0.6); }
@@ -56,7 +76,7 @@ export const PPT_WORKBENCH_CSS = `
 .dsd-wb-dir { display: flex; flex-direction: column; gap: 2px; max-height: 100%; overflow: auto; padding: 4px; border: 1px solid rgba(27,26,23,0.07); border-radius: 12px; background: rgba(255,255,255,0.6); }
 .dsd-wb-dir-item { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 6px; padding: 6px; border: 0; border-radius: 8px; background: transparent; text-align: left; font-size: 11px; color: var(--dsd-text-3); cursor: pointer; }
 .dsd-wb-dir-item[data-active="true"] { background: #FFFFFF; color: var(--dsd-text-1); }
-.dsd-wb-stage { position: relative; width: 100%; max-width: 960px; max-height: 62vh; margin: 0 auto; border: 1px solid var(--dsd-line); border-radius: 12px; background: #FFFFFF; overflow: hidden; }
+.dsd-wb-stage { position: relative; width: 100%; max-width: min(960px, ${STAGE_16_9}); max-height: 62vh; margin: 0 auto; border: 1px solid var(--dsd-line); border-radius: 12px; background: #FFFFFF; overflow: hidden; }
 .dsd-wb-stage iframe { width: 100%; height: 100%; display: block; }
 .dsd-wb-stage-main { flex: 1; }
 .dsd-wb-stage-empty { display: flex; align-items: center; justify-content: center; min-height: 220px; border: 1px dashed var(--dsd-line); border-radius: 12px; color: var(--dsd-text-4); font-size: 12px; }

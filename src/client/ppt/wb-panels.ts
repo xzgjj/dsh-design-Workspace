@@ -8,6 +8,7 @@
 
 import type { ReactApi } from '../types.js'
 import type { ReviewIssue, ReviewResult } from '../../shared/ppt-review.js'
+import { artifactLine, formatLabel, missingFormats } from '../../shared/ppt-export.js'
 import type { SimScenario } from '../../shared/ppt-data.js'
 import type { Aspect } from '../../shared/contract.js'
 import type { StyleOption, StyleCatalogView } from './client.js'
@@ -116,16 +117,54 @@ export interface WbCheckContext {
   React: ReactApi
   result: ReviewResult
   engineQuality: { ok: boolean; errorCount: number; warningCount: number } | null
+  /** 最近一次导出的产物；没导出过为空数组。 */
+  artifacts: Array<{ name: string; path: string; bytes: number }>
+  /** 最近一次导出的版本号；0 表示还没导出。 */
+  exportedRevision: number
+  /** 当前稿版本，用于提示"导出的是旧版"。 */
+  revision: number
   onJump: (slideId: string) => void
   onRefresh: () => void
+  onExport: () => void
 }
 
 const LEVEL_LABEL: Record<ReviewIssue['level'], string> = { error: '必须修', warn: '建议', info: '提示' }
 
+/** 导出产物：按 html / pptx / json 三行铺，缺哪件就标哪件。 */
+function exportBlock(React: ReactApi, context: WbCheckContext): unknown {
+  const el = React.createElement
+  const missing = missingFormats(context.artifacts)
+  const stale = context.exportedRevision !== 0 && context.exportedRevision !== context.revision
+  return el('section', { className: 'dsd-wb-block' },
+    el('h3', null, '导出产物'),
+    context.artifacts.length === 0
+      ? el('p', { className: 'dsd-wb-hint' }, '还没导出。点右上角「导出」生成 HTML / PPTX / JSON 三件。')
+      : el('div', { className: 'dsd-wb-artifacts' },
+          ...context.artifacts.map((file, index) => {
+            const line = artifactLine(file)
+            return el('div', { key: `${file.name}-${index}`, className: 'dsd-wb-artifact', title: file.path },
+              el('span', { className: 'dsd-wb-artifact-format', 'data-format': line.format }, line.label),
+              el('span', { className: 'dsd-wb-artifact-name' }, file.name),
+              el('span', { className: 'dsd-wb-artifact-size' }, line.size),
+            )
+          }),
+        ),
+    missing.length === 0
+      ? null
+      : el('p', { className: 'dsd-wb-hint' }, `引擎本次未产出：${missing.map(formatLabel).join(' / ')}`),
+    stale
+      ? el('p', { className: 'dsd-wb-hint', 'data-stale': 'true' }, `导出的是 R${context.exportedRevision}，当前已到 R${context.revision}，需要重新导出`)
+      : null,
+    el('div', { className: 'dsd-wb-field-row' },
+      el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', onClick: context.onExport }, '立即导出三件'),
+    ),
+  )
+}
+
 /**
  * 视觉检查页签：问题按页聚合，点一条就跳到那一页精修。
  *
- * @param context - 检查结果与跳页回调。
+ * @param context - 检查结果、导出产物与跳页回调。
  */
 export function checkPanel(context: WbCheckContext): unknown {
   const el = context.React.createElement
@@ -138,6 +177,7 @@ export function checkPanel(context: WbCheckContext): unknown {
         context.engineQuality === null ? null : el('span', { className: 'dsd-wb-hint' }, `引擎导出体检：${context.engineQuality.ok ? '通过' : `${context.engineQuality.errorCount} 处错误`}`),
       ),
     ),
+    exportBlock(context.React, context),
     context.result.issues.length === 0
       ? el('p', { className: 'dsd-wb-hint' }, '没有发现问题。导出前仍建议走一遍演练。')
       : el('div', { className: 'dsd-wb-issues' },
