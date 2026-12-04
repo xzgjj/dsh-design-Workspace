@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T13:10:22.355Z",
+  "generatedAt": "2026-12-04T13:11:07.837Z",
   "files": {
     "src/bridge.ts": {
       "fileLines": 22,
@@ -674,10 +674,10 @@
       "depth": 2
     },
     "src/client/station/workspace.ts": {
-      "fileLines": 150,
-      "functionLines": 93,
-      "cyclomatic": 23,
-      "depth": 3
+      "fileLines": 173,
+      "functionLines": 43,
+      "cyclomatic": 10,
+      "depth": 2
     },
     "src/client/store.ts": {
       "fileLines": 156,
