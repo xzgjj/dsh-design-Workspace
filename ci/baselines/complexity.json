@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T12:35:30.078Z",
+  "generatedAt": "2026-12-04T12:39:51.900Z",
   "files": {
     "src/bridge.ts": {
       "fileLines": 22,
@@ -313,11 +313,17 @@
       "cyclomatic": 4,
       "depth": 1
     },
+    "src/client/conversation/workspace-rows.ts": {
+      "fileLines": 288,
+      "functionLines": 49,
+      "cyclomatic": 5,
+      "depth": 3
+    },
     "src/client/conversation/workspace.ts": {
-      "fileLines": 342,
-      "functionLines": 277,
-      "cyclomatic": 71,
-      "depth": 4
+      "fileLines": 316,
+      "functionLines": 52,
+      "cyclomatic": 10,
+      "depth": 3
     },
     "src/client/deps.ts": {
       "fileLines": 33,

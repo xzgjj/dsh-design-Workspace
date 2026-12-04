@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T12:26:47.257Z",
+  "generatedAt": "2026-12-04T12:40:45.678Z",
   "note": "修改或删除这里列出的测试需要 test-change 批准",
   "files": {
     "tests/ci/ci.test.mjs": "21c5b1d060128c07ad40295f8a74159a8f21efc64da9c08bf590818ee78cc109",
@@ -77,7 +77,7 @@
     "tests/unit/conversation-subagents.test.mjs": "55d6f863cdd35ef94e95db2ee38433ca39c1248715a53fe3036e65dca42c44df",
     "tests/unit/conversation-view.test.mjs": "9ce9e9ea5e4a886b2f9e8761c8d8289341b9ce78a7099210e5d33a026bdcb8a8",
     "tests/unit/conversation-works.test.mjs": "fa1881e80d332acd51c7c1aa34b120807ec748a9650aef2b34938d58bfb7b405",
-    "tests/unit/conversation-workspace.test.mjs": "d40762c6688076e0f1913f44af5b4fa3877c92afcd1286500a09e7fc235b2361",
+    "tests/unit/conversation-workspace.test.mjs": "0f2cf5f434481daf8a80459143cf4556c2fb96a76413bf883cdd82f58c5fac0b",
     "tests/unit/deck-job.test.mjs": "f3927c17c64a5bc02d99a38f047f717ed8fdc6ef5f6b46f1a574c79231a6d63a",
     "tests/unit/deck-plan.test.mjs": "cc201e9fbeb5fa7e6bd78fc5803401b23d4fb8a49238556793af61f83e74b324",
     "tests/unit/design-agent.test.mjs": "e668dff57384829c9fafa94f3fb81a01ea98d8dfb287f3f7070783c29ccd71d5",

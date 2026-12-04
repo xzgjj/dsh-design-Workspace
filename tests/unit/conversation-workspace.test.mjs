@@ -229,8 +229,7 @@ test('顶部新建默认落到工位工作区，分组行内新建仍可显式�
  assert.deepEqual(box.calls[0], ['create', 'D:\\data\\workspaces\\ppt'])
 })
 
-test('网页工位只显示网页公共目录与作品目录', async () => {
- const history = {
+test('网页工位只显示网页公共目录与作品目录', async () => { const history = {
   conversationId: 's1',
   title: '当前',
   workspace: 'D:\\data\\workspaces\\page',
@@ -250,4 +249,37 @@ test('网页工位只显示网页公共目录与作品目录', async () => {
  assert.deepEqual(names, ['📁 page', '📁 des-abc'])
  const rows = all(box.tree(), node => node.props?.className === 'dsdc-ws-item').map(node => node.children[0].children[0])
  assert.deepEqual(rows, ['网页会话', '作品会话'])
+})
+
+test('会话菜单的置顶只发一次 patch，不触发删除', async () => {
+ const box = mount()
+ box.runEffects()
+ await tick()
+ box.render()
+ const menus = all(box.tree(), node => node.type === 'button' && node.props['aria-label'] === 'chat.ws.manage')
+ menus[1].props.onClick()
+ box.render()
+ const pin = find(box.tree(), node => node.type === 'button' && node.children[0] === 'chat.ws.pin')
+ assert.ok(pin !== null, '未置顶的会话应显示「置顶」')
+ pin.props.onClick()
+ await tick()
+ assert.deepEqual(box.calls, [['patch', 's2', { pinned: true }]])
+ assert.deepEqual(box.deleted, [], '置顶不是删除')
+})
+
+test('重命名会话：去空格后提交，空标题不发请求', async () => {
+ const box = mount()
+ box.runEffects()
+ await tick()
+ box.render()
+ all(box.tree(), node => node.type === 'button' && node.props['aria-label'] === 'chat.ws.manage')[1].props.onClick()
+ box.render()
+ find(box.tree(), node => node.type === 'button' && node.children[0] === 'chat.ws.rename').props.onClick()
+ box.render()
+ const input = find(box.tree(), node => node.type === 'input' && node.props['aria-label'] === 'chat.ws.rename')
+ input.props.onChange({ target: { value: '  季度复盘 v2  ' } })
+ box.render()
+ find(box.tree(), node => node.type === 'button' && node.children[0] === 'chat.ws.save').props.onClick()
+ await tick()
+ assert.deepEqual(box.calls, [['patch', 's2', { title: '季度复盘 v2' }]])
 })
