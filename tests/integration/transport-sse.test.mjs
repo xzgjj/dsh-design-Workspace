@@ -142,6 +142,22 @@ test('POST 带请求体的 SSE 回合必须真的流出帧（回归：200 + 0 �
   }
 })
 
+test('思考档随请求下发，必须到 agent 的 model.select（不能被转发层提前取走）', async () => {
+  const app = await boot([{ text: '收到。' }])
+  try {
+    const conversationId = await newConversation(app)
+    const init = streamInit(conversationId, '给我深思一下')
+    init.body = JSON.stringify({ ...JSON.parse(init.body), reasoningEffort: 'high' })
+    const text = await readStream(`${app.base}/des-design/api/rea/chat/stream`, init)
+    assert.match(text, /event: done/)
+
+    const effort = app.harness.modelSelections.at(-1)
+    assert.equal(effort?.reasoningEffort, 'high', '思考档没到 agent：转发层的 finally 把待用值提前取走了')
+  } finally {
+    await app.close()
+  }
+})
+
 test('客户端中途断开只停传输，回合继续落盘且下一轮可续', async () => {
   const app = await boot([
     { pauseMs: 120, text: '慢回合的完整回答。' },

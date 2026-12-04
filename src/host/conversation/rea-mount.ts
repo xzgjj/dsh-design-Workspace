@@ -104,6 +104,13 @@ export class EffortRelay {
     if (value !== undefined) this.pending.delete(used)
     return value
   }
+
+  /** 丢弃某个会话的待用档位；回合根本没跑起来时用，避免串到下一轮。 */
+  forget(conversationId: unknown): void {
+    const key = typeof conversationId === 'string' ? conversationId : ''
+    this.pending.delete(key)
+    if (key !== '') this.pending.delete('')
+  }
 }
 
 /** 进程内中继：一个挂载实例一份，避免跨插件共享。 */
@@ -304,7 +311,13 @@ export function mountReaRoutes(app: Hono, routeDeps: RouteDeps): void {
     const abortTransport = (): void => transportController.abort()
     context.req.raw.signal.addEventListener('abort', abortTransport, { once: true })
     // 断开可能发生在监听器挂上之前；补一次同步检查，避免漏掉已取消的请求。
+    // 这个信号只代表"客户端真的走了"：传输层按响应侧 close + 请求侧 aborted 判定，
+    // 不再拿 `req` 的 close（请求体读完就触发）当断线。
     if (context.req.raw.signal.aborted) transportController.abort()
+    const relayKey = typeof (read.body as { conversationId?: string } | undefined)?.conversationId === 'string'
+      ? String((read.body as { conversationId: string }).conversationId)
+      : ''
+    const isChatStream = target.startsWith('/rea/api/chat/stream')
     try {
       // 思考档只对真正跑 agent 的流式回合有意义；在转发前记下，避免 vendor 丢字段。
       if (suffix.startsWith('/chat/stream')) {
@@ -316,14 +329,15 @@ export function mountReaRoutes(app: Hono, routeDeps: RouteDeps): void {
       }
       return await forwardRoute(context, target, read.body, turnController, transportController, routeDeps)
     } catch (error) {
+      // 回合没跑起来，档位不能留到下一轮。
+      if (isChatStream) EFFORT_RELAY.forget(relayKey)
       const { status, payload } = errorPayloadOf(error)
       return context.json({ ok: false, error: payload }, status as 400)
     } finally {
       context.req.raw.signal.removeEventListener('abort', abortTransport)
-      // 没走到 agent 分支（裸模型/失败）时不能把档位留到下一轮。
-      EFFORT_RELAY.take(typeof (read.body as { conversationId?: string } | undefined)?.conversationId === 'string'
-        ? String((read.body as { conversationId?: string }).conversationId)
-        : '')
+      // 流式回合的取用发生在 SSE 生成器里（转发只负责把流交出去），这里提前取走
+      // 会让思考档永远传不到 agent；只有确定不会跑 agent 的路径才清。
+      if (!isChatStream) EFFORT_RELAY.take(relayKey)
     }
   })
 }

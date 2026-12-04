@@ -19,6 +19,7 @@ export function createFakeHarness(turns) {
   const tools = new Map()
   const toolResults = []
   const toolErrors = []
+  const modelSelections = []
   let disposedCount = 0
 
   const validate = (name, schema, value) => {
@@ -136,7 +137,10 @@ export function createFakeHarness(turns) {
       session: { events: sessionEvents },
       model: {
         current: () => null,
-        select() {},
+        /** 记下每轮的模型路由；`reasoningEffort` 是否传到这里就是参数一致性的证据。 */
+        select(selection) {
+          modelSelections.push(selection)
+        },
       },
       followup(message) {
         assertProducerSource(message)
@@ -197,6 +201,7 @@ export function createFakeHarness(turns) {
     tools,
     toolResults,
     toolErrors,
+    modelSelections,
     isDisposed: () => disposedCount > 0,
     registered: name => tools.has(name),
   }
