@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T12:58:13.895Z",
+  "generatedAt": "2026-12-04T12:59:55.570Z",
   "files": {
     "src/bridge.ts": {
       "fileLines": 22,
@@ -524,10 +524,10 @@
       "depth": 1
     },
     "src/client/ppt/workbench.ts": {
-      "fileLines": 178,
-      "functionLines": 146,
-      "cyclomatic": 55,
-      "depth": 5
+      "fileLines": 248,
+      "functionLines": 35,
+      "cyclomatic": 11,
+      "depth": 4
     },
     "src/client/settings/bridge-panel.ts": {
       "fileLines": 301,
