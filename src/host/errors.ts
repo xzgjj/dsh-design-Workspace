@@ -19,17 +19,12 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   OP_UNSUPPORTED: 422,
   PROJECT_NOT_FOUND: 404,
   ENGINE_UNAVAILABLE: 503,
-  ENGINE_VERSION: 503,
   RENDER_FAILED: 502,
   EXPORT_FAILED: 502,
   NO_MODEL: 503,
-  NO_VISION_MODEL: 503,
   AGENT_UNAVAILABLE: 503,
-  TURN_BUSY: 409,
   CANCELED: 409,
   PROVIDER_ERROR: 502,
-  SKILL_MISSING: 503,
-  JOB_INTERRUPTED: 409,
   DISK_FULL: 507,
   ASSET_MISSING: 404,
   BRIDGE_DISABLED: 503,
@@ -79,4 +74,3 @@ export function toEnvelope(error: unknown): Envelope<never> {
 function ensure(condition: unknown, code: ErrorCode, message: string): asserts condition {
   if (!condition) throw new DesDesignError(code, message)
 }
-

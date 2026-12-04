@@ -1,0 +1,11 @@
+{
+  "id": "2026-12-04-p32-s3-error-codes",
+  "kinds": ["test-change"],
+  "author": "agent",
+  "approvedBy": "user",
+  "approvedAt": "2026-12-04",
+  "expires": "2026-12-18",
+  "paths": ["tests/unit/contract.test.mjs", "ci/approvals/2026-12-04-p32-s3-error-codes.json"],
+  "limits": { "maxFiles": 3, "maxLines": 40 },
+  "reason": "按用户决定从契约删除 5 个「有码无实现」错误码（ENGINE_VERSION、NO_VISION_MODEL、TURN_BUSY、SKILL_MISSING、JOB_INTERRUPTED），同步把错误码总数断言从 26 改为 21。"
+}

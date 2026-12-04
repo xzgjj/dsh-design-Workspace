@@ -21,7 +21,7 @@ test('错误码全集唯一、完整且与 HTTP 映射逐条对齐', () => {
   assert.equal(CONTRACT_VERSION, 1)
   assert.equal(API_PREFIX, '/des-design/api')
   assert.equal(new Set(ERROR_CODES).size, ERROR_CODES.length)
-  assert.equal(ERROR_CODES.length, 26)
+  assert.equal(ERROR_CODES.length, 21)
   assert.deepEqual(Object.keys(ERROR_STATUS).sort(), [...ERROR_CODES].sort())
   for (const code of ERROR_CODES) {
     const status = ERROR_STATUS[code]
