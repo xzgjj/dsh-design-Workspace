@@ -7,8 +7,8 @@
 
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, rename } from 'node:fs/promises'
-import { join } from 'node:path'
+import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 
 import type { Actor, Aspect, Deck, HistoryEntry, Op, Project, ProjectKind, ProjectMeta, ProjectSource, ProjectSummary, Slide, StationPayload } from '../../shared/contract.js'
 import { applyOps } from '../../shared/ops-apply.js'
@@ -115,9 +115,15 @@ export async function createProject(options: {
   deck?: Deck
   payload?: StationPayload
   now?: number
+  /** 新建工程落点根目录；省略或与 dataDir 相同走默认目录。 */
+  storageRoot?: string
 }): Promise<Project> {
+  const customRoot = options.storageRoot?.trim()
+  const storageRoot = customRoot === undefined || customRoot === '' || resolve(customRoot) === resolve(options.dataDir)
+    ? null
+    : resolve(customRoot)
   let id = newId()
-  while (existsSync(projectPath(options.dataDir, id))) id = newId()
+  while (existsSync(projectPath(options.dataDir, id)) || (storageRoot !== null && existsSync(join(storageRoot, 'projects', id)))) id = newId()
   const now = options.now ?? Date.now()
   const title = options.title.trim() === '' ? '未命名作品' : options.title.trim()
   const meta: ProjectMeta = {
@@ -138,6 +144,12 @@ export async function createProject(options: {
   const deck = { ...(options.deck ?? blankDeck(options.kind, title)), title }
   meta.slideCount = deck.slides.length
   const value: ProjectFile = { schema: SCHEMA, meta, deck: { ...deck, revision: 1 }, assets: [], warnings: [], ...(options.payload === undefined ? {} : { payload: options.payload }) }
+  // 自定义保存根：先在默认数据目录留一个指针，再写到用户选的根；后续读写都从指针解析。
+  if (storageRoot !== null) {
+    const markerDir = join(options.dataDir, 'projects', id)
+    await mkdir(markerDir, { recursive: true })
+    await writeFile(join(markerDir, '.root'), storageRoot, 'utf8')
+  }
   await mkdir(projectPath(options.dataDir, id), { recursive: true })
   await writeFileAtomic(pathOf(options.dataDir, id, 'ops.jsonl'), '')
   await snapshot(options.dataDir, value)
@@ -243,23 +255,34 @@ export async function restoreProject(dataDir: string, id: string, targetRevision
 }
 
 /** 复制工程；只复制结构，revision 从 1 开始。 */
-export async function duplicateProject(dataDir: string, id: string, title?: string): Promise<Project> {
+export async function duplicateProject(dataDir: string, id: string, title?: string, storageRoot?: string): Promise<Project> {
   const current = await readProjectFile(dataDir, id)
   const copyTitle = title?.trim() || `${current.meta.title}（副本）`
   const deck = JSON.parse(JSON.stringify(current.deck)) as Deck
   deck.title = copyTitle
   return createProject({
     dataDir, kind: current.meta.kind, title: copyTitle, source: 'clone', originId: current.meta.id, deck,
+    ...(storageRoot === undefined ? {} : { storageRoot }),
   })
 }
 
 /** 软删：整目录移到 trash，再从索引移除。 */
 export async function deleteProject(dataDir: string, id: string): Promise<void> {
   await LOCKS.run(id, async () => {
-    const target = pathOf(dataDir, id)
+    const target = projectPath(dataDir, id)
+    const local = join(dataDir, 'projects', id)
     await mkdir(join(dataDir, 'trash'), { recursive: true })
     const trash = join(dataDir, 'trash', `${id}-${Date.now()}`)
-    await rename(target, trash)
+    try {
+      await rename(target, trash)
+    } catch (error) {
+      // 自定义保存根与工作台数据目录跨盘时 rename 会 EXDEV；先复制再删源，避免删一半。
+      if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error
+      await cp(target, trash, { recursive: true, force: true })
+      await rm(target, { recursive: true, force: true })
+    }
+    // 自定义根还留下 `<dataDir>/projects/<id>/.root` 指针，必须一并清掉。
+    if (resolve(target) !== resolve(local)) await rm(local, { recursive: true, force: true })
     await removeIndex(dataDir, id)
     // 索引移除已足以让列表消失；目录留在 trash 由 GC 30 天后清理。
   })

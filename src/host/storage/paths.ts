@@ -6,7 +6,7 @@
  * 路由层负责转成信封，底层不吞错。
  */
 
-import { existsSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import { DesDesignError } from '../errors.js'
@@ -79,9 +79,38 @@ export function safeFileName(name: string, fallback = 'untitled'): string {
   return cleaned
 }
 
-/** 把 id 拼成工程目录；id 只允许小写字母、数字与连字符。 */
+/**
+ * 把 id 拼成工程目录；id 只允许小写字母、数字与连字符。
+ *
+ * 若工程在创建时选了自定义保存根，`projects/<id>/.root` 会记下那个根；
+ * 这里同步读回，保证仓储、导出与页面资源路由拿到同一位置。
+ */
 export function projectPath(root: string, id: string): string {
   if (!PROJECT_ID_PATTERN.test(id)) throw new DesDesignError('BAD_REQUEST', `工程 id 不合法：${id}`)
-  return join(root, 'projects', id)
+  const local = join(root, 'projects', id)
+  const marker = join(local, '.root')
+  if (!existsSync(marker)) return local
+  try {
+    const target = readFileSync(marker, 'utf8').trim()
+    if (target !== '' && isAbsolute(target) && resolve(target) !== resolve(root)) {
+      return join(target, 'projects', id)
+    }
+  } catch {
+    // 标记损坏时退回默认目录；工程本身仍按默认路径查找，不静默写到别处。
+  }
+  return local
+}
+
+/** 工程是否配置了自定义保存根（标记文件内容）。 */
+export function projectRootOf(dataDir: string, id: string): string | null {
+  if (!PROJECT_ID_PATTERN.test(id)) throw new DesDesignError('BAD_REQUEST', `工程 id 不合法：${id}`)
+  const marker = join(dataDir, 'projects', id, '.root')
+  if (!existsSync(marker)) return null
+  try {
+    const target = readFileSync(marker, 'utf8').trim()
+    return target !== '' && isAbsolute(target) ? resolve(target) : null
+  } catch {
+    return null
+  }
 }
 

@@ -8,9 +8,12 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { CardSet, Project, StationPayload, TextDoc, WebProject } from '../../shared/contract.js'
+import { normalizeCardPlan, planToCards } from '../../shared/card-plan.js'
+import { renderCardDeck } from '../../shared/card-render.js'
 import { DesDesignError } from '../errors.js'
 import { addLibraryItem } from '../repository/library-repo.js'
 import { projectDirectory, readProject, replaceProjectPayload } from '../repository/project-repo.js'
+import { projectRootOf } from '../storage/paths.js'
 import { prepareExportDir } from '../storage/export-dest.js'
 import type { EngineAdapter } from '../adapters/contract.js'
 import type { TraceRecorder } from '../trace/recorder.js'
@@ -80,9 +83,9 @@ function pageHtml(web: WebProject, pages: Array<{ name: string; path: string }>)
  return `<!doctype html><meta charset="utf-8"><title>${escapeHtml(web.brief.title)}</title><ul>${body}</ul>`
 }
 
-function cardsHtml(cards: CardSet): string {
- const items = cards.cards.map(card => `<figure class="card"><h2>${escapeHtml(card.title)}</h2><p>${escapeHtml(card.body)}</p></figure>`).join('')
- return `<!doctype html><meta charset="utf-8"><title>卡片组</title><style>body{margin:0;font-family:system-ui;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;padding:16px}.card{margin:0;padding:24px;border:1px solid #ddd;aspect-ratio:${cards.aspect.replace(':', '/')}}</style>${items}`
+/** 卡片导出 = 真引擎渲染：与工位内预览、导出目录用的是同一份产物。 */
+function cardsHtml(title: string, cards: CardSet): string {
+ return renderCardDeck(normalizeCardPlan({ title, aspect: cards.aspect, theme: cards.theme, cards: cards.cards }).plan)
 }
 
 function markdownOf(text: TextDoc): string {
@@ -99,7 +102,13 @@ export class StationService {
  /** 最近一次生成留下的降级原因；预览要如实展示，不能只回一份"干净"的 HTML。 */
  private readonly degradedById = new Map<string, string[]>()
 
- constructor(private readonly dataDir: string, private readonly pageEngine?: EngineAdapter, private readonly trace?: TraceRecorder) {}
+ constructor(
+  private readonly dataDir: string,
+  private readonly pageEngine?: EngineAdapter,
+  private readonly trace?: TraceRecorder,
+  /** 默认导出目录设置；空串表示各工程自己的 exports。 */
+  private readonly exportDefaults: () => Promise<string> = async () => '',
+ ) {}
 
  private async load(id: string): Promise<Project> {
   let project: Project
@@ -117,6 +126,22 @@ export class StationService {
  }
 
  /**
+  * 读工程并断言工位类型；四类读写入口共用，避免每个方法重写三行前置。
+  *
+  * @param id - 工程 id。
+  * @param kind - 期望的载荷类型。
+  * @throws DesDesignError OP_UNSUPPORTED 类型不符。
+  */
+ private async loadOf<K extends 'page' | 'card'>(id: string, kind: K): Promise<{ project: Project; payload: Extract<StationPayload, { kind: K }> }> {
+  const project = await this.load(id)
+  const payload = project.payload as StationPayload
+  if (payload.kind !== kind) {
+   throw new DesDesignError('OP_UNSUPPORTED', kind === 'page' ? '该操作只支持网页工位' : '该操作只支持卡片工位')
+  }
+  return { project, payload: payload as Extract<StationPayload, { kind: K }> }
+ }
+
+ /**
   * 网页真渲染（S1）：把 brief 交给网页引擎落成单页 HTML，回写首屏并升版本。
   *
   * 引擎缺失时不抛 500：返回 `degraded` 让界面显示"未接通"，载荷保持原样。
@@ -125,9 +150,7 @@ export class StationService {
   * @param brief - 可选的本次 brief 覆盖（标题/目标/受众/分节）。
   */
  async generatePage(id: string, brief?: { title?: string; goal?: string; audience?: string; sections?: string[]; styleId?: string }): Promise<unknown> {
-  const project = await this.load(id)
-  const payload = project.payload as StationPayload
-  if (payload.kind !== 'page') throw new DesDesignError('OP_UNSUPPORTED', '只有网页工位支持真渲染')
+  const { project, payload } = await this.loadOf(id, 'page')
   if (this.pageEngine === undefined) {
    return { ok: false, revision: project.meta.revision, degraded: ['page-engine-missing'], reason: '网页引擎未注入' }
   }
@@ -176,6 +199,7 @@ export class StationService {
   const preview = await this.pageEngine.preview({ projectId: id, outputDir: join(projectDirectory(this.dataDir, id), 'exports') })
   return { ...preview, degraded: this.degradedById.get(id) ?? preview.degraded ?? [] }
  }
+
  /**
   * 读当前网页 HTML 与版本；智能体改页前必须先读，避免凭记忆覆盖。
   *
@@ -204,9 +228,7 @@ export class StationService {
  async writePage(id: string, html: string): Promise<{ ok: true; revision: number; files: string[] }> {
   if (html.trim() === '') throw new DesDesignError('BAD_REQUEST', '网页 HTML 不能为空')
   if (html.length > 2_000_000) throw new DesDesignError('BAD_REQUEST', '网页 HTML 超过 2MB')
-  const project = await this.load(id)
-  const payload = project.payload as StationPayload
-  if (payload.kind !== 'page') throw new DesDesignError('OP_UNSUPPORTED', '只有网页工位支持写页面')
+  const { project, payload } = await this.loadOf(id, 'page')
   const outputDir = join(projectDirectory(this.dataDir, id), 'exports')
   const htmlPath = join(outputDir, 'page.html')
   const current = await readFile(htmlPath, 'utf8').catch(() => null)
@@ -220,6 +242,51 @@ export class StationService {
    : { ...payload, web: { ...payload.web, pages: [{ ...first, html, status: 'ready' as const }, ...payload.web.pages.slice(1)] } }
   const saved = await replaceProjectPayload(this.dataDir, id, project.meta.revision, next, 'chat')
   return { ok: true, revision: saved.revision, files: ['page.html'] }
+ }
+
+ /**
+  * 读卡片组（模型改卡前必须先读，避免凭记忆整组覆盖）。
+  *
+  * @param id - 工程 id。
+  */
+ async readCards(id: string): Promise<{ revision: number; set: CardSet }> {
+  const { project, payload } = await this.loadOf(id, 'card')
+  return { revision: project.meta.revision, set: payload.cards }
+ }
+
+ /**
+  * 整组写卡片（卡片工位真引擎入口）：归一化 → 落载荷 → 真渲染 `exports/cards.html`。
+  *
+  * 降级不抛：字段越界会被截断并在 `warnings` 里说明；只有载荷整体非法才报错。
+  *
+  * @param id - 工程 id。
+  * @param raw - `{title?, aspect?, theme?, cards}`；卡片字段见 `card-plan.ts`。
+  * @throws DesDesignError PROJECT_NOT_FOUND / OP_UNSUPPORTED / BAD_REQUEST（空组）
+  */
+ async writeCards(id: string, raw: unknown): Promise<{ ok: true; revision: number; files: string[]; warnings: string[] }> {
+  const { project, payload } = await this.loadOf(id, 'card')
+  const { plan, warnings } = normalizeCardPlan(raw)
+  const next: StationPayload = { kind: 'card', cards: planToCards(plan, payload.cards.groupId) }
+  const saved = await replaceProjectPayload(this.dataDir, id, project.meta.revision, next, 'chat')
+  const dir = join(projectDirectory(this.dataDir, id), 'exports')
+  await mkdir(dir, { recursive: true })
+  await writeArtifact(dir, 'cards.html', renderCardDeck(plan))
+  return { ok: true, revision: saved.revision, files: ['cards.html'], warnings }
+ }
+
+ /**
+  * 卡片预览：读真引擎产物；没写过就 `available:false`。
+  *
+  * @param id - 工程 id。
+  */
+ async cardsPreview(id: string): Promise<{ available: boolean; html: string | null; revision: number }> {
+  const project = await this.load(id)
+  try {
+   const html = await readFile(join(projectDirectory(this.dataDir, id), 'exports', 'cards.html'), 'utf8')
+   return { available: true, html, revision: project.meta.revision }
+  } catch {
+   return { available: false, html: null, revision: project.meta.revision }
+  }
  }
 
  /** 只读检查；不写盘。 */
@@ -249,7 +316,8 @@ export class StationService {
   const report = checkPayload(project.payload as StationPayload)
   if (!report.ok) throw new DesDesignError('BAD_REQUEST', `导出前检查未通过：${report.issues.filter(item => item.level === 'error').map(item => item.message).join('；')}`)
   const custom = await prepareExportDir(dest)
-  const dir = custom ?? join(projectDirectory(this.dataDir, id), 'exports')
+  const configured = custom ?? await prepareExportDir(await this.exportDefaults())
+  const dir = configured ?? join(projectDirectory(this.dataDir, id), 'exports')
   await mkdir(dir, { recursive: true })
   const payload = project.payload as StationPayload
   const files: ExportFileInfo[] = []
@@ -260,12 +328,12 @@ export class StationService {
    }
    files.push(await writeArtifact(dir, 'index.html', pageHtml(payload.web, files.map(file => ({ name: file.name, path: file.name })))))
   } else if (payload.kind === 'card') {
-   files.push(await writeArtifact(dir, 'cards.html', cardsHtml(payload.cards)))
+   files.push(await writeArtifact(dir, 'cards.html', cardsHtml(project.meta.title, payload.cards)))
   } else {
    files.push(await writeArtifact(dir, 'document.md', markdownOf(payload.text)))
   }
   const entry = payload.kind === 'page' ? 'index.html' : payload.kind === 'card' ? 'cards.html' : 'document.md'
-  const work = custom === null
+  const work = configured === null && projectRootOf(this.dataDir, id) === null
    ? await addLibraryItem(this.dataDir, {
     root,
     entry: join('exports', entry),

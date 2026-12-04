@@ -85,7 +85,13 @@ export class PptService {
  /** 预览 HTML 缓存：键 `id:revision`，版本一变自然失效（旧键保留一轮，容量有上限）。 */
  private readonly previewCache = new Map<string, string>()
 
- constructor(private readonly dataDir: string, private readonly engine: EngineAdapter, private readonly trace?: TraceRecorder) {}
+ constructor(
+  private readonly dataDir: string,
+  private readonly engine: EngineAdapter,
+  private readonly trace?: TraceRecorder,
+  /** 默认导出目录设置；空串表示各工程自己的 exports。 */
+  private readonly exportDefaults: () => Promise<string> = async () => '',
+ ) {}
 
  /** 引擎探测结果；UI 用它决定导出按钮是否可用。 */
  async engineStatus(): Promise<unknown> {
@@ -152,7 +158,9 @@ export class PptService {
   const project = (await readProject(this.dataDir, id, 'full')) as Project
   if (project.meta.kind !== 'ppt') throw new DesDesignError('BAD_REQUEST', '只有演示文稿工程可以导出')
   const defaultDir = join(projectDirectory(this.dataDir, id), 'exports')
-  const outputDir = (await prepareExportDir(dest)) ?? defaultDir
+  const outputDir = (await prepareExportDir(dest))
+   ?? (await prepareExportDir(await this.exportDefaults()))
+   ?? defaultDir
   await mkdir(outputDir, { recursive: true })
   try {
    const result = await this.engine.build({ outputDir, deck: project.deck as Deck, signal })

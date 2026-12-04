@@ -6,11 +6,14 @@
  */
 
 import type { Aspect, Deck, Op, ProjectKind, ProjectSource, Slide } from '../../shared/contract.js'
+import { access, stat } from 'node:fs/promises'
+import { constants } from 'node:fs'
 import { validateOps } from '../../shared/ops-validate.js'
 import { emptyPayload, validateStationPayload } from '../../shared/station-payload.js'
 import { isRecord } from '../../shared/guards.js'
 import { DesDesignError } from '../errors.js'
 import { listIndex } from '../repository/index-repo.js'
+import { assertExportDir } from '../storage/export-dest.js'
 import {
   applyProjectOps, createProject, deleteProject, duplicateProject, listHistory,
   patchProject, projectDirectory, readProject, replaceProjectPayload, restoreProject, undoProject,
@@ -89,7 +92,26 @@ function requireKind(value: unknown): ProjectKind {
 
 /** 工程服务；`dataDir` 在构造时固定，测试可指向临时目录。 */
 export class ProjectService {
-  constructor(private readonly dataDir: string) {}
+  constructor(
+    private readonly dataDir: string,
+    /** 读取"新建工程保存根"；省略时沿用 dataDir。 */
+    private readonly saveRoot: () => Promise<string> = async () => '',
+  ) {}
+
+  /** 校验保存根：空串走默认；非空必须是绝对目录且可写。 */
+  private async rootForCreate(): Promise<string | undefined> {
+    const root = (await this.saveRoot()).trim()
+    if (root === '') return undefined
+    const dir = assertExportDir(root)
+    const info = await stat(dir).catch(() => null)
+    if (info === null || !info.isDirectory()) throw new DesDesignError('BAD_REQUEST', `项目保存位置不是可用目录：${dir}`)
+    try {
+      await access(dir, constants.W_OK)
+    } catch {
+      throw new DesDesignError('BAD_REQUEST', `项目保存位置不可写：${dir}`)
+    }
+    return dir
+  }
 
   /** 列表：类型/关键词/游标。 */
   async list(query: { kind?: string; q?: string; cursor?: string; limit?: string }): Promise<unknown> {
@@ -113,8 +135,14 @@ export class ProjectService {
       : validateStationPayload(kind, body.payload)
     if (payloadResult !== null && !payloadResult.ok) throw new DesDesignError(payloadResult.issue.code, payloadResult.issue.message)
     const payload = payloadResult === null ? undefined : payloadResult.payload
+    const storageRoot = await this.rootForCreate()
     try {
-      return await createProject({ dataDir: this.dataDir, kind, title, source, ...(deck === undefined ? {} : { deck }), ...(payload === undefined ? {} : { payload }) })
+      return await createProject({
+        dataDir: this.dataDir, kind, title, source,
+        ...(storageRoot === undefined ? {} : { storageRoot }),
+        ...(deck === undefined ? {} : { deck }),
+        ...(payload === undefined ? {} : { payload }),
+      })
     } catch (error) {
       fail(error)
     }
@@ -169,7 +197,8 @@ export class ProjectService {
   async duplicate(id: string, body: unknown): Promise<unknown> {
     const title = isRecord(body) && typeof body.title === 'string' ? requireString(body.title, '标题') : undefined
     try {
-      return await duplicateProject(this.dataDir, id, title)
+      const storageRoot = await this.rootForCreate()
+      return await duplicateProject(this.dataDir, id, title, storageRoot)
     } catch (error) {
       fail(error)
     }

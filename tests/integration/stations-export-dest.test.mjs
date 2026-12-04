@@ -97,3 +97,24 @@ test('缺省 dest：行为不变，仍写工程 exports', async () => {
   assert.match(await readFile(entry, 'utf8'), /你好/)
  })
 })
+
+test('设置默认导出目录：未给 dest 时优先落设置目录', async () => {
+ await withApp(async ({ dataDir, json }) => {
+  const project = await createPage(json)
+  const out = await mkdtemp(join(tmpdir(), 'dsd-default-out-'))
+  try {
+   const patched = await json('/des-design/api/settings', {
+    method: 'PATCH', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ exporting: { outputDir: out } }),
+   })
+   assert.equal(patched.status, 200)
+   const exported = await json(`/des-design/api/projects/${project.meta.id}/station/export`, post())
+   assert.equal(exported.status, 201)
+   assert.equal(exported.body.data.dest, out)
+   assert.match(await readFile(join(out, 'page-p1.html'), 'utf8'), /你好/)
+   await assert.rejects(stat(join(dataDir, 'projects', project.meta.id, 'exports', 'page-p1.html')))
+  } finally {
+   await rm(out, { recursive: true, force: true })
+  }
+ })
+})
