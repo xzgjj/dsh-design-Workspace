@@ -6,7 +6,7 @@
  */
 
 import type { Translate, ReactApi } from '../types.js'
-import type { InlineSessionView } from '../conversation/inline.js'
+import type { InlineSessionView } from '../conversation/inline-types.js'
 import { workspaceElement } from '../conversation/workspace.js'
 import type { SessionHistory, SessionsClient } from '../conversation/sessions.js'
 import { rememberConversation } from '../conversation/registry.js'

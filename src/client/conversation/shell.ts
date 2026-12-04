@@ -3,7 +3,7 @@
  *
  * 分层：
  * 1. `useDialogue` 管协议与状态；
- * 2. `shell-hooks` 管副作用（技能目录、子代理轮询、贴底滚动、拖放）；
+ * 2. `chat-hooks` 管副作用（技能目录、子代理轮询、贴底滚动、拖放）；
  * 3. `shell-views` 管版式；
  * 4. 本文件只做依赖装配与三处短回调，不再持有 DOM 结构。
  *
@@ -36,7 +36,7 @@ import {
   useStickToBottom,
   useSubagentView,
   useWindowDropZone,
-} from './shell-hooks.js'
+} from './chat-hooks.js'
 import { chatElement, chatHeadElement, tabBodyElement, threadElement, welcomeElement, type ShellTab } from './shell-views.js'
 
 /** 对话页依赖。 */

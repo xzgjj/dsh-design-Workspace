@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T12:39:51.900Z",
+  "generatedAt": "2026-12-04T12:48:12.558Z",
   "files": {
     "src/bridge.ts": {
       "fileLines": 22,
@@ -109,6 +109,12 @@
       "cyclomatic": 9,
       "depth": 2
     },
+    "src/client/conversation/chat-hooks.ts": {
+      "fileLines": 236,
+      "functionLines": 18,
+      "cyclomatic": 6,
+      "depth": 3
+    },
     "src/client/conversation/composer-token.ts": {
       "fileLines": 113,
       "functionLines": 10,
@@ -157,11 +163,29 @@
       "cyclomatic": 1,
       "depth": 0
     },
+    "src/client/conversation/inline-hooks.ts": {
+      "fileLines": 127,
+      "functionLines": 4,
+      "cyclomatic": 1,
+      "depth": 0
+    },
     "src/client/conversation/inline-host.ts": {
       "fileLines": 95,
       "functionLines": 32,
       "cyclomatic": 7,
       "depth": 2
+    },
+    "src/client/conversation/inline-session.ts": {
+      "fileLines": 244,
+      "functionLines": 102,
+      "cyclomatic": 16,
+      "depth": 3
+    },
+    "src/client/conversation/inline-types.ts": {
+      "fileLines": 61,
+      "functionLines": 0,
+      "cyclomatic": 0,
+      "depth": 0
     },
     "src/client/conversation/inline-view.ts": {
       "fileLines": 41,
@@ -170,10 +194,10 @@
       "depth": 0
     },
     "src/client/conversation/inline.ts": {
-      "fileLines": 492,
-      "functionLines": 227,
-      "cyclomatic": 56,
-      "depth": 4
+      "fileLines": 182,
+      "functionLines": 68,
+      "cyclomatic": 15,
+      "depth": 2
     },
     "src/client/conversation/live.ts": {
       "fileLines": 165,
@@ -251,12 +275,6 @@
       "fileLines": 208,
       "functionLines": 15,
       "cyclomatic": 12,
-      "depth": 3
-    },
-    "src/client/conversation/shell-hooks.ts": {
-      "fileLines": 236,
-      "functionLines": 18,
-      "cyclomatic": 6,
       "depth": 3
     },
     "src/client/conversation/shell-views.ts": {

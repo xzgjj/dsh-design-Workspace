@@ -7,7 +7,7 @@
 
 import type { FetchLike, ReactApi, Translate } from '../types.js'
 import type { ChatClient } from '../conversation/chat-client.js'
-import type { InlineApi } from '../conversation/inline.js'
+import type { InlineApi } from '../conversation/inline-types.js'
 import type { OpenPreview } from '../deps.js'
 import { clampWidth, defaultWidth, parseZoom, WORKSPACE_MIN_PX, WORKSPACE_WIDTH_PX, type BrowserRequest } from '../browser/model.js'
 import { addTab, blankTab, closeTab, openTab, setManual, type BrowserTab } from '../browser/tabs.js'
