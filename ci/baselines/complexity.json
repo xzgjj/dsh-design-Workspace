@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T13:17:27.203Z",
+  "generatedAt": "2026-12-04T13:20:01.675Z",
   "files": {
     "src/bridge.ts": {
       "fileLines": 22,
@@ -116,7 +116,7 @@
       "depth": 2
     },
     "src/client/conversation/chat-hooks.ts": {
-      "fileLines": 237,
+      "fileLines": 257,
       "functionLines": 18,
       "cyclomatic": 6,
       "depth": 3
@@ -584,7 +584,7 @@
       "depth": 2
     },
     "src/client/stage.ts": {
-      "fileLines": 530,
+      "fileLines": 518,
       "functionLines": 25,
       "cyclomatic": 9,
       "depth": 4
@@ -602,7 +602,7 @@
       "depth": 2
     },
     "src/client/station/browser-dock.ts": {
-      "fileLines": 304,
+      "fileLines": 334,
       "functionLines": 79,
       "cyclomatic": 10,
       "depth": 5
@@ -638,7 +638,7 @@
       "depth": 2
     },
     "src/client/station/page-sync.ts": {
-      "fileLines": 81,
+      "fileLines": 74,
       "functionLines": 9,
       "cyclomatic": 1,
       "depth": 1
@@ -668,7 +668,7 @@
       "depth": 1
     },
     "src/client/station/view.ts": {
-      "fileLines": 157,
+      "fileLines": 151,
       "functionLines": 27,
       "cyclomatic": 10,
       "depth": 2

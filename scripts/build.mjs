@@ -252,6 +252,8 @@ for (const [entry, outfile] of [
   ['src/shared/canvas-save.ts', 'lib/canvas-save.js'],
   // 画布保存状态机（P31-C4 从 save-bridge 拆出）：单独成包，单测直接 import。
   ['src/canvas-drawai/save-state.ts', 'lib/canvas-save-state.js'],
+  // 对话共用钩子与桥接（P31-D）：就绪交接与停靠入参拼装是纯函数，可脱离浏览器验证。
+  ['src/client/conversation/chat-hooks.ts', 'lib/chat-hooks.js'],
   // 工位保存与动作（P31-C7 从 station/view 拆出）：状态提示与检查汇总可在 Node 里直测。
   ['src/client/station/save.ts', 'lib/station-save.js'],
   ['src/client/station/actions.ts', 'lib/station-actions.js'],

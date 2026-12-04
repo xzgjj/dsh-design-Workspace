@@ -37,6 +37,36 @@ export interface StationBrowserDeps {
  showWorkspace?: boolean
 }
 
+/**
+ * 由工位依赖拼出停靠层入参。
+ *
+ * 开始页与三工位共用一份"可选依赖按有无附加"的写法，避免每处各写一遍展开。
+ */
+export function browserDockArgs(
+ base: { React: ReactApi; t: Translate; fetchImpl: FetchLike; chat?: ChatClient; sessions?: StationBrowserDeps['sessions']; openPreview?: OpenPreview },
+ args: {
+  kind: StationBrowserDeps['kind']
+  inlineApiRef: StationBrowserDeps['inlineApiRef']
+  pendingRef: StationBrowserDeps['pendingRef']
+  openChat: () => void
+  showWorkspace?: boolean
+ },
+): StationBrowserDeps {
+ return {
+  React: base.React,
+  t: base.t,
+  fetchImpl: base.fetchImpl,
+  ...(base.chat === undefined ? {} : { chat: base.chat }),
+  ...(base.sessions === undefined ? {} : { sessions: base.sessions }),
+  ...(base.openPreview === undefined ? {} : { openPreview: base.openPreview }),
+  kind: args.kind,
+  inlineApiRef: args.inlineApiRef,
+  pendingRef: args.pendingRef,
+  openChat: args.openChat,
+  ...(args.showWorkspace === undefined ? {} : { showWorkspace: args.showWorkspace }),
+ }
+}
+
 /** 停靠层交给工作台的渲染结果与动作。 */
 export interface StationBrowser {
  dock: DockState

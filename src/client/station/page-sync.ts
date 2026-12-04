@@ -2,6 +2,7 @@
 
 import { pageRequestOf } from '../browser/model.js'
 import type { InlineApi } from '../conversation/inline-types.js'
+import { makeReadyBridge } from '../conversation/chat-hooks.js'
 import type { StationSnapshot } from './client.js'
 import type { StationDeps } from './deps.js'
 import type { StationState } from './project-state.js'
@@ -67,14 +68,6 @@ export function useStationChat(deps: StationDeps, args: {
  return deps.React.createElement('div', { className: 'dsd-station-chat' }, deps.React.createElement(args.Inline as never, {
   session: args.workspace.session,
   onBusy: args.workspace.setChatBusy,
-  onReady: (api: InlineApi) => {
-   args.inlineApiRef.current = api
-   const pending = args.pendingRef.current
-   // 会话 id 还没回来时先等下一次 onReady，避免把批注发成一个新会话。
-   if (pending !== '' && api.conversationId !== '') {
-    args.pendingRef.current = ''
-    api.send(pending)
-   }
-  },
+  onReady: makeReadyBridge(args.inlineApiRef, args.pendingRef),
  }))
 }

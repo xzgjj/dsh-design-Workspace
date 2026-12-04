@@ -128,6 +128,7 @@
 | `src/client/station` | unit | node | `tests/unit/station-dock.test.mjs` | fast, isolated |
 | `src/client/station` | unit | node | `tests/unit/station-dock-layout.test.mjs` | fast, isolated |
 | `src/client/station` | unit | node | `tests/unit/station-save-actions.test.mjs` | fast, isolated |
+| `src/client/conversation` | unit | node | `tests/unit/conversation-chat-bridge.test.mjs` | fast, isolated |
 | `src/shared` | unit | node | `tests/unit/ppt-plan.test.mjs` | fast, isolated |
 | `src/shared` | unit | node | `tests/unit/ppt-frame.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/new-project-panel.test.mjs` | fast, isolated |

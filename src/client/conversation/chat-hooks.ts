@@ -10,8 +10,28 @@
 import type { ReactApi } from '../types.js'
 import type { SubagentList } from './subagents.js'
 import type { SkillCatalogView, SkillRow } from './skills.js'
+import type { InlineApi } from './inline-types.js'
 import { readFileAsBase64 } from './files.js'
 import { bottomOf, isNearBottom } from './scroll.js'
+
+/**
+ * 内联对话就绪时交接发送面。
+ *
+ * 开始页与三工位都靠这条桥接批注：会话 id 还没回来时先别发，
+ * 否则批注会落成一条新会话；下一次 `onReady` 再补。
+ */
+export function makeReadyBridge(
+  inlineApiRef: { current: InlineApi | null },
+  pendingRef: { current: string },
+): (api: InlineApi) => void {
+  return (api: InlineApi): void => {
+    inlineApiRef.current = api
+    const pending = pendingRef.current
+    if (pending === '' || api.conversationId === '') return
+    pendingRef.current = ''
+    api.send(pending)
+  }
+}
 
 /** 贴底滚动句柄：`toBottom(true)` 强制落底，`false` 只在用户仍贴底时跟随。 */
 export interface StickBottom {

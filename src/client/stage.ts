@@ -18,8 +18,9 @@ import { createWorksDrawer } from './works-drawer.js'
 import { ensureInlineComponent } from './conversation/inline-host.js'
 import { writeStationDraft } from './conversation/draft-store.js'
 import { useStationWorkspace } from './station/workspace.js'
+import { makeReadyBridge } from './conversation/chat-hooks.js'
 import type { StationWorkspace } from './station/workspace.js'
-import { useStationBrowser } from './station/browser-dock.js'
+import { browserDockArgs, useStationBrowser } from './station/browser-dock.js'
 import type { InlineApi } from './conversation/inline-types.js'
 import { stationProfile } from './station/profile.js'
 import type { ChatClient } from './conversation/chat-client.js'
@@ -288,29 +289,16 @@ function useStartDock(deps: StageDeps, kind: WorkKind): {
  })
  const inlineApiRef = React.useRef<InlineApi | null>(null)
  const pendingRef = React.useRef<string>('')
- const browser = useStationBrowser({
-  React,
-  t: deps.t,
+ const browser = useStationBrowser(browserDockArgs(deps, {
   kind: kind === 'page' ? 'page' : 'text',
-  fetchImpl: deps.fetchImpl,
-  ...(deps.chat === undefined ? {} : { chat: deps.chat }),
-  ...(deps.sessions === undefined ? {} : { sessions: deps.sessions }),
-  ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }),
   inlineApiRef,
   pendingRef,
   // 开始页的对话常驻，不存在“先打开对话”这一步。
   openChat: () => {},
   // 首页网页保留工作区入口；默认收起，用户点右缘再展开。
   showWorkspace: true,
- }, workspace.panel)
- const onReady = (api: InlineApi): void => {
-  inlineApiRef.current = api
-  const pending = pendingRef.current
-  if (pending !== '' && api.conversationId !== '') {
-   pendingRef.current = ''
-   api.send(pending)
-  }
- }
+ }), workspace.panel)
+ const onReady = makeReadyBridge(inlineApiRef, pendingRef)
  return { Inline, workspace, browser, onReady }
 }
 

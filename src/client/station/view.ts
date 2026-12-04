@@ -10,7 +10,7 @@ import type { InlineApi } from '../conversation/inline-types.js'
 import { useStationWorkspace } from './workspace.js'
 import { createExportDialog } from '../conversation/export-dialog.js'
 import { renderCardView, renderTextView } from './content.js'
-import { useStationBrowser } from './browser-dock.js'
+import { browserDockArgs, useStationBrowser } from './browser-dock.js'
 import { renderStation, renderStationBar } from './shell.js'
 import type { StationDeps } from './deps.js'
 import { useStationProject, type StationState } from './project-state.js'
@@ -47,19 +47,13 @@ function useStationDock(deps: StationDeps, projectId: string, state: StationStat
   ...(deps.kind === 'page' ? { onProject: (id: string | null) => deps.store.setSelectedProject(id) } : {}),
   ...(pageWorkspace === undefined || pageWorkspace === '' ? {} : { projectWorkspace: pageWorkspace }),
  })
- const browser = useStationBrowser({
-  React: deps.React,
-  t: deps.t,
+ const browser = useStationBrowser(browserDockArgs(deps, {
   kind: deps.kind,
-  fetchImpl: deps.fetchImpl,
-  ...(deps.chat === undefined ? {} : { chat: deps.chat }),
-  ...(deps.sessions === undefined ? {} : { sessions: deps.sessions }),
-  ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }),
   inlineApiRef: refs.inlineApiRef,
   pendingRef: refs.pendingRef,
   openChat: refs.openChat,
   showWorkspace: true,
- }, workspace.panel)
+ }), workspace.panel)
  const autoPage = deps.React.useRef<string>('')
  const pageRevision = deps.React.useRef<number>(0)
  useStationPageSync(deps, projectId, state, browser, { autoPage, pageRevision })
