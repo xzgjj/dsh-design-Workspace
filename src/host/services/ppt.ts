@@ -10,6 +10,7 @@ import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Deck, Project, ProjectMeta, Slide } from '../../shared/contract.js'
 import { FRAME_ID_PATTERN } from '../../shared/frame-id.js'
+import { normalizeDeckPlan } from '../../shared/ppt-plan.js'
 import { DesDesignError } from '../errors.js'
 import { projectRepo, type ProjectRepo } from '../repository/project-repo.js'
 import type { EngineAdapter } from '../adapters/engine.js'
@@ -20,6 +21,22 @@ import type { TraceRecorder } from '../trace/recorder.js'
 
 const FRAME_TTL_MS = 24 * 60 * 60 * 1000
 const FRAME_LIMIT = 4
+
+/** 文档导入接受的扩展名；与引擎 `deck-office` 对齐。 */
+const OFFICE_EXTS = new Set(['xlsx', 'csv', 'tsv', 'docx', 'pdf'])
+
+/** 单文件上限：与 dsh-ppt 的 24 MiB 口径一致。 */
+const UPLOAD_MAX_BYTES = 24 * 1024 * 1024
+
+/** 只留文件名本身：去掉目录、控制字符与超长尾巴。 */
+function safeFileName(raw: string): string {
+ const base = raw.split(/[\\/]/u).pop() ?? ''
+ const clean = base.replace(/[\u0000-\u001f<>:"|?*]/gu, '').trim()
+ if (clean === '') return 'upload.bin'
+ if (clean.length <= 120) return clean
+ const dot = clean.lastIndexOf('.')
+ return dot <= 0 ? clean.slice(0, 120) : `${clean.slice(0, 100)}${clean.slice(dot)}`
+}
 
 interface FrameRecord {
   id: string
@@ -134,7 +151,83 @@ export class PptService {
   })
  }
 
- /** 排队导出；返回任务视图（queued 或 running）。`dest` 为空走工程默认目录。 */
+ /**
+  * 文档导入：xlsx / csv / tsv / docx / pdf 交给引擎剖析成页面草稿，再归一本仓稿件。
+  *
+  * 只认 `.xlsx .csv .tsv .docx .pdf`；其它扩展名直接拒，不把二进制丢给引擎试错。
+  *
+  * @param input - 文档绝对路径与可选标题。
+  */
+ async importOffice(input: { path: string; title?: string; lang?: string }): Promise<Project> {
+  const path = input.path.trim()
+  if (path === '') throw new DesDesignError('BAD_REQUEST', '必须给出文档路径')
+  const ext = /\.([a-z0-9]+)$/iu.exec(path)?.[1]?.toLowerCase() ?? ''
+  if (!OFFICE_EXTS.has(ext)) throw new DesDesignError('BAD_REQUEST', `不支持的文档类型：.${ext || '无扩展名'}`)
+  const cwd = join(this.dataDir, 'imports', `doc-${Date.now()}`)
+  await mkdir(cwd, { recursive: true })
+  let raw: Record<string, unknown>
+  try {
+   raw = await this.engine.absorbOffice({ filePath: path, cwd, ...(input.lang === undefined ? {} : { lang: input.lang }) })
+  } catch (error) {
+   throw new DesDesignError('OP_UNSUPPORTED', '文档无法解析或已损坏', { cause: error })
+  }
+  if (raw.ok === false) throw new DesDesignError('OP_UNSUPPORTED', '引擎未能从文档里抽出页面')
+  const normalized = normalizeDeckPlan({
+   title: input.title ?? (typeof raw.title === 'string' ? raw.title : '导入的演示文稿'),
+   slides: raw.slides,
+  })
+  if (normalized.deck.slides.length === 0) throw new DesDesignError('OP_UNSUPPORTED', '文档里没有可用的页面结构')
+  return this.repo.create({
+   dataDir: this.dataDir,
+   kind: 'ppt',
+   title: normalized.deck.title,
+   source: 'import',
+   deck: normalized.deck,
+  })
+ }
+
+ /**
+  * 对话建稿：把模型给的松计划归一成稿件后直接落一个工程。
+  *
+  * 与"新建面板"走同一套 `normalizeDeckPlan`：坏页被丢弃并记录，好页照常成稿，
+  * 不让一句模型幻觉把整个回合打成 500。
+  *
+  * @param input - 计划、可选标题与主题。
+  */
+ async createFromPlan(input: { plan: unknown; title?: string; theme?: string }): Promise<Project> {
+  const normalized = normalizeDeckPlan(input.plan, { ...(input.theme === undefined ? {} : { theme: input.theme }) })
+  if (normalized.deck.slides.length === 0) throw new DesDesignError('BAD_REQUEST', '计划里没有可用的页面')
+  const given = input.title?.trim() ?? ''
+  const title = given === '' ? normalized.deck.title : given
+  const deck = { ...normalized.deck, title, ...(input.theme === undefined ? {} : { theme: input.theme }) }
+  return this.repo.create({ dataDir: this.dataDir, kind: 'ppt', title, deck })
+ }
+
+ /** 排队导出；返回任务视图（queued 或 running）。`dest` 为空走工程默认目录。 */ /**
+  * 上传导入：把临时落盘的字节交给同一套导入链路。
+  *
+  * UI 的文件选择器拿不到绝对路径，只能给字节；这里落一份临时文件，
+  * 导入完立刻删掉，不把用户文档留在数据目录里。
+  *
+  * @param input - 原始文件名与字节。
+  */
+ async importUpload(input: { name: string; bytes: Uint8Array }): Promise<Project> {
+  const name = safeFileName(input.name)
+  const ext = /\.([a-z0-9]+)$/iu.exec(name)?.[1]?.toLowerCase() ?? ''
+  if (ext !== 'pptx' && !OFFICE_EXTS.has(ext)) throw new DesDesignError('BAD_REQUEST', `不支持的文件类型：.${ext || '无扩展名'}`)
+  if (input.bytes.byteLength === 0) throw new DesDesignError('BAD_REQUEST', '文件是空的')
+  if (input.bytes.byteLength > UPLOAD_MAX_BYTES) throw new DesDesignError('PAYLOAD_TOO_LARGE', '文件超过 24 MiB')
+  const dir = join(this.dataDir, 'imports', `up-${randomUUID().slice(0, 8)}`)
+  await mkdir(dir, { recursive: true })
+  const file = join(dir, name)
+  await writeFile(file, input.bytes)
+  try {
+   return ext === 'pptx' ? await this.importPptx({ path: file }) : await this.importOffice({ path: file })
+  } finally {
+   await rm(dir, { recursive: true, force: true }).catch(() => undefined)
+  }
+ }
+
  enqueueExport(id: string, dest?: string): ExportJobView {
   return this.queue.enqueue(id, dest)
  }

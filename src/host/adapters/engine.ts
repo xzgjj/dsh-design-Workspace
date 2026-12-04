@@ -47,6 +47,8 @@ interface EngineModule {
   listTemplates?(lang?: string): unknown[]
   /** 旧稿导入（pptx → deck 工程）。 */
   importPptxDeck?(options: Record<string, unknown>): Promise<Record<string, unknown>>
+  /** 文档剖析（xlsx / csv / tsv / docx / pdf → 页面草稿）；只解析，不建工程。 */
+  extractOfficeSource?(options: Record<string, unknown>): Promise<Record<string, unknown>>
 }
 
 const ENGINE_FUNCTIONS = ['buildDeckAsync', 'readDeckProject', 'editDeck', 'undoDeck', 'renderDeck', 'checkDeck'] as const
@@ -229,7 +231,20 @@ export function createEngine(options: EngineOptions = {}) {
     return engine.importPptxDeck({ pptxPath: input.pptxPath, outputDir: input.outputDir, cwd: input.outputDir })
   }
 
-  return { probe, build, exportDeck, styles, importDeck, read: async (deckPath: string) => (await requireModule()).readDeckProject({ deckPath }), edit: async (input: Record<string, unknown>) => (await requireModule()).editDeck(input), undo: async (input: Record<string, unknown>) => (await requireModule()).undoDeck(input) }
+  /**
+   * 文档剖析：只取页面草稿，不写工程。
+   *
+   * 为什么不直接调引擎的 `importOfficeDeck`：那会写成 dsh-ppt 自己的工程格式，
+   * 与本仓库的 `Deck` 契约不一致；这里只要 `slides`，由 `normalizeDeckPlan` 归一，
+   * 建工程仍走我们自己的仓储与版本链。
+   */
+  const absorbOffice = async (input: { filePath: string; cwd: string; lang?: string }): Promise<Record<string, unknown>> => {
+    const engine = await requireModule()
+    if (engine.extractOfficeSource === undefined) throw new DesDesignError('ENGINE_UNAVAILABLE', '引擎不支持文档剖析（需要 dsh-ppt ≥ 1.1）')
+    return engine.extractOfficeSource({ filePath: input.filePath, cwd: input.cwd, lang: input.lang ?? 'zh' })
+  }
+
+  return { probe, build, exportDeck, styles, importDeck, absorbOffice, read: async (deckPath: string) => (await requireModule()).readDeckProject({ deckPath }), edit: async (input: Record<string, unknown>) => (await requireModule()).editDeck(input), undo: async (input: Record<string, unknown>) => (await requireModule()).undoDeck(input) }
 }
 
 export type EngineAdapter = ReturnType<typeof createEngine>

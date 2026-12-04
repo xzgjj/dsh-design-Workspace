@@ -210,7 +210,18 @@ function workbenchView(deps: PptDeps, client: PptDeps['client'], ExportDialog: u
   const m = useWorkbenchModel(deps, client, projectId, ExportDialog)
   const el = m.R.createElement
   if (m.state.project === null) {
-    return el('div', { className: 'dsd-wb dsd-wb-empty' }, el('p', null, m.state.notice || '请先从作品库或对话计划选定一份演示文稿'))
+    // 空白页是最差的失败态：加载中、失败、未选工程都给出可读原因与动作。
+    const failed = m.state.notice !== '' && !m.state.loading
+    return el('div', { className: 'dsd-wb-state' },
+      el('div', { className: 'dsd-wb-state-card' },
+        el('p', { className: 'dsd-wb-state-title' }, m.state.loading ? '正在打开演示文稿…' : failed ? '这份演示文稿打不开' : '还没有选中演示文稿'),
+        el('p', { className: 'dsd-wb-state-text' }, m.state.loading ? `工程 ${projectId || '—'} · 正在读取稿件与实时帧` : failed ? (m.state.notice || '读取失败') : '从作品库挑一份，或在对话里说清需求让我直接建稿。'),
+        el('div', { className: 'dsd-wb-state-actions' },
+          m.state.loading ? null : el('button', { type: 'button', className: 'dsd-btn dsd-btn-primary', onClick: () => void m.state.reload() }, '重试'),
+          el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', onClick: () => { deps.store.setSelectedProject(null); deps.store.setPage('works') } }, '去作品库'),
+        ),
+      ),
+    )
   }
   const apply = makeApply({ client, state: m.state, conflict: m.conflict, projectId, selectedId: m.selectedId })
   const derived = assembleDerived(m.state.project.deck, m.data.dataId, m.data.draft, m.data.scenarios)

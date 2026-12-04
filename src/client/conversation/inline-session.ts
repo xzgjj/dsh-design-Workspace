@@ -11,6 +11,7 @@ import { appendTurn } from './sse.js'
 import { useSendRunner } from './send-loop.js'
 import { applyLive, IDLE_LIVE, liveHint, liveTurnOf, pendingTurn, startLive, useLiveClock, type LiveView } from './live.js'
 import type { InlineChatDeps, InlineSessionView } from './inline-types.js'
+import { projectFromTool } from '../../shared/tool-project.js'
 import { recallConversation, rememberConversation } from './registry.js'
 
 /** 流式帧的落点：追加回合、读写实时回合、报错、回读历史。 */
@@ -31,6 +32,14 @@ function finishInline(frame: Extract<StreamFrame, { kind: 'done' }>, deps: Inlin
   else if (frame.reply !== '') sink.append(pendingTurn('assistant', frame.reply))
   const reply = finished?.text ?? frame.reply
   if (reply !== '') deps.onReply?.(reply)
+  // 工具建稿成功才跳工作台：正文里的"已完成"不作数（P33）。
+  for (const item of finished?.activity ?? []) {
+    const created = projectFromTool(item.name, item.output)
+    if (created !== null) {
+      deps.onProject?.(created.id, created.kind)
+      break
+    }
+  }
   sink.refresh()
 }
 

@@ -142,6 +142,8 @@
 | `src/host` | e2e | node | `tests/e2e/ppt-workbench.test.mjs` | slow, tmpdir, needs-browser |
 | `src/shared` | unit | node | `tests/unit/ppt-export.test.mjs` | fast, isolated |
 | `src/shared` | unit | node | `tests/unit/ppt-stage.test.mjs` | fast, isolated |
+| `src/shared` | unit | node | `tests/unit/ppt-layouts.test.mjs` | fast, isolated |
+| `src/host` | integration | node | `tests/integration/ppt-upload.test.mjs` | fast, tmpdir, isolated, needs-host |
 | `src/cli` | unit | node | `tests/unit/ppt01-cli.test.mjs` | fast, tmpdir, isolated, needs-host |
 | `src/host` | e2e | node | `tests/e2e/ppt-flow.test.mjs` | slow, tmpdir, needs-host |
 | `src/client` | unit | node | `tests/unit/canvas-page-layer.test.mjs` | fast, isolated |

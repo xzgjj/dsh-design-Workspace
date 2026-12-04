@@ -82,26 +82,47 @@ test('来源文案缩成三个短词，分段控件不再撑出两行', async ()
   assert.match(zh, /'new\.tab\.pptx': '旧演进'/, '第三段是「旧演进」')
 })
 
-test('三组范式都是折叠组：默认收起，点开铺全部选项', async () => {
+test('导入与旧演进都给真文件选择器：拖拽区 + 原生选择 + 移除', async () => {
+  const css = await readFile(BUNDLE, 'utf8')
+  const src = await readFile(new URL('../../src/client/new-project.ts', import.meta.url), 'utf8')
+  const zh = await readFile(new URL('../../src/client/locale-zh.ts', import.meta.url), 'utf8')
+  assert.match(src, /createFilePick/, '文件选择是独立组件')
+  assert.match(src, /type: 'file'/, '必须有原生 file input')
+  assert.match(src, /onDrop:/, '拖拽放下也要接文件')
+  assert.match(src, /accept: isPptx \? '\.pptx' : '\.xlsx,\.csv,\.tsv,\.docx,\.pdf'/, '两种来源各自限定扩展名')
+  assert.match(src, /props\.t\('new\.file\.pick'\)/, '按钮文案走词条')
+  assert.match(rule(css, '.dsd-new-drop'), /border: 1px dashed/, '拖拽区有虚线边界')
+  assert.match(rule(css, '.dsd-new-pick-input'), /opacity: 0/, '原生 input 隐藏但可点')
+  assert.match(zh, /'new\.file\.pick': '选择文件'/, '按钮就是「选择文件」')
+  assert.match(zh, /'new\.auto': '自动导演匹配'/, '自动导演匹配词条存在')
+})
+
+test('三组范式都是折叠组：默认收起，选中后立刻收起', async () => {
   const css = await readFile(BUNDLE, 'utf8')
   const src = await readFile(new URL('../../src/client/new-project.ts', import.meta.url), 'utf8')
   assert.match(rule(css, '.dsd-new-group'), /border-radius: 12px/, '折叠组与输入同圆角')
   assert.match(rule(css, '.dsd-new-chips'), /flex-wrap: wrap/, '选项多时换行而不是横向溢出')
   assert.match(rule(css, '.dsd-new-chips'), /max-height: 176px/, '组内限高滚动，面板不被撑长')
   assert.match(src, /el\('details'/, '用原生 details 做折叠')
-  const groups = src.match(/groupOf\(el, t\('new\.(blueprint|template|theme)'/g) ?? []
+  const groups = src.match(/group\('(blueprint|template|theme)'/g) ?? []
   assert.equal(groups.length, 3, '蓝图 / 范本 / 主题三组共用同一结构')
+  // 选中后自动收起：点 chip 先 setOpen(false) 再回传值。
+  assert.match(src, /setOpen\(false\); props\.onChange\(option\.id\)/, '选中后立刻收起')
+  assert.match(src, /open,\s*\n\s*onToggle:/, 'details 受控，展开态可被选中动作改写')
 })
 
-test('三组目录接引擎全量：场景 20、范本 8、主题 24，且每组首项是不设限制', async () => {
+test('三组目录接引擎全量：场景 20、范本 8、主题 24，且每组首项是自动导演匹配', async () => {
   const src = await readFile(new URL('../../src/client/new-project.ts', import.meta.url), 'utf8')
   assert.match(src, /styles\?\.templates/, '行业场景蓝图取引擎 templates')
   assert.match(src, /styles\?\.blueprints/, '标杆范本契约取引擎 blueprints')
   assert.match(src, /styles\?\.themes/, '视觉主题取引擎 themes')
-  assert.match(src, /const none = \{ id: 'none'/, '三组共用一个不设限制项')
+  // 与 dsh-ppt 原稿一致：首项是 auto 语义，不是空占位。
+  assert.match(src, /const auto = \(label: string, kind: 'blueprint' \| 'template' \| 'theme'\)/, '三组共用 auto 项')
+  assert.match(src, /\[\{ id: 'none', name: label, note: AUTO_NOTE\[kind\] \}\]/, '首项 id 仍是 none（映射引擎 auto），带一行说明')
   for (const name of ['blueprints', 'templates', 'themes']) {
-    assert.ok(src.includes(`[none, ...(styles?.${name}`), `${name} 的第一项必须是不设限制`)
+    assert.ok(src.includes(`auto(t('new.auto'), '${name === 'blueprints' ? 'blueprint' : name === 'templates' ? 'template' : 'theme'}')`), `${name} 的第一项必须是自动导演匹配`)
   }
+  assert.match(src, /'new\.auto': '自动导演匹配'|t\('new\.auto'\)/, '文案键存在')
 })
 
 test('目录用 getter 注入：异步到位后不必重挂表单，也不会一直显示 0 套', async () => {

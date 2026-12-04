@@ -44,6 +44,16 @@ export function registerPptRoutes(app: Hono, service: PptService): void {
  })
  guardMethod(app, `${BASE}/import`, 'POST')
 
+ // 文件选择器只能给字节：用原始 body 上传，文件名走 query；pptx 与 office 文档共用。
+ app.post(`${BASE}/import/upload`, async context => {
+  const name = context.req.query('name') ?? ''
+  if (name.trim() === '') throw new DesDesignError('BAD_REQUEST', '缺少 name（原始文件名）')
+  const bytes = new Uint8Array(await context.req.arrayBuffer())
+  const project = await service.importUpload({ name, bytes })
+  return jsonOk({ meta: project.meta }, 201)
+ })
+ guardMethod(app, `${BASE}/import/upload`, 'POST')
+
  // S5：异步导出队列。旧同步接口保留（单页快速导出仍走它）。
  app.post(`${BASE}/:id/export/jobs`, async context => {
   const body = await readJsonBody(context.req.raw).catch(() => null)

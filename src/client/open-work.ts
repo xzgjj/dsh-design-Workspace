@@ -32,17 +32,25 @@ export function selectionAfterPage(page: string, selectedId: string | null, work
 export interface OpenWorkStore {
   setSelectedProject(id: string | null): void
   setPage(page: ProjectKind): void
+  /** 新入口：选中与切页同帧完成；老仓实现没有这个方法时退回两步调用。 */
+  openProject?(id: string, page: ProjectKind): void
 }
 
 /**
  * 打开一份作品：选中 → 切到对应工位。
  *
  * 顺序不能反：先选中再切页，store 的跨类保护才能看到"同 kind"而保留选择。
+ * 仓提供 `openProject` 时优先用它 —— 新建刚落地、清单还没刷新时，
+ * 两步调用会被跨类保护清空选择，这正是"新建后进不去"的老问题。
  *
  * @param store - 页面状态仓。
  * @param work - 作品摘要（只要求 id 与 kind）。
  */
 export function openWork(store: OpenWorkStore, work: Pick<ProjectSummary, 'id' | 'kind'>): void {
+  if (store.openProject !== undefined) {
+    store.openProject(work.id, work.kind)
+    return
+  }
   store.setSelectedProject(work.id)
   store.setPage(work.kind)
 }

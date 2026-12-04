@@ -18,6 +18,11 @@ export const PPT_GLASS_CSS = `/* P27-2 新建演示文稿：液态玻璃 + 分�
   box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 18px 40px -24px rgba(28, 25, 23, .28);
   transition: box-shadow 180ms cubic-bezier(.2, .8, .2, 1);
 }
+/* 右栏面板里标题在栏头，卡片自己的关闭键收成右上角一枚，不再单独占一行。 */
+.dsd-new-card[data-variant="panel"] > .dsd-new-head {
+  position: absolute; top: 8px; right: 8px; z-index: 2;
+  padding: 0; border: 0; min-height: 0;
+}
 .dsd-new-seg {
   display: flex; gap: 4px; padding: 4px;
   border: 1px solid var(--dsd-line); border-radius: 12px;
@@ -77,6 +82,9 @@ export const PPT_GLASS_CSS = `/* P27-2 新建演示文稿：液态玻璃 + 分�
   flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   text-align: right; color: var(--dsd-text-2);
 }
+.dsd-new-group-value[data-auto="true"] { color: var(--dsd-text-3); }
+.dsd-new-group-caret { flex: 0 0 auto; color: var(--dsd-text-4); transition: transform 180ms cubic-bezier(.2,.8,.2,1); }
+.dsd-new-group[open] .dsd-new-group-caret { transform: rotate(180deg); }
 .dsd-new-group-count { flex: 0 0 auto; color: var(--dsd-text-4); font-variant-numeric: tabular-nums; }
 .dsd-new-group[open] .dsd-new-group-sum { border-bottom: 1px solid var(--dsd-line); }
 .dsd-new-chips {
@@ -84,16 +92,38 @@ export const PPT_GLASS_CSS = `/* P27-2 新建演示文稿：液态玻璃 + 分�
   max-height: 176px; overflow: auto;
 }
 .dsd-new-chip {
+  display: flex; flex-direction: column; gap: 1px;
   max-width: 100%; padding: 5px 9px; border-radius: 8px;
   border: 1px solid var(--dsd-line); background: rgba(255, 255, 255, .66);
-  color: var(--dsd-text-2); font: inherit; font-size: 12px; cursor: pointer;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--dsd-text-2); font: inherit; font-size: 12px; cursor: pointer; text-align: left;
   transition: background 160ms linear, color 120ms linear;
 }
 .dsd-new-chip:hover { background: #FFFFFF; color: var(--dsd-text-1); }
 .dsd-new-chip[data-active="true"] {
   border-color: var(--dsd-focus); color: var(--dsd-text-1);
   background: rgba(47, 91, 255, .06);
+}
+.dsd-new-chip-name { white-space: nowrap; }
+.dsd-new-chip-note { font-size: 10.5px; color: var(--dsd-text-4); white-space: nowrap; }
+.dsd-new-chip[data-active="true"] .dsd-new-chip-note { color: var(--dsd-text-3); }
+/* 文件选择：拖拽区 + 原生选择器（浏览器沙箱不给绝对路径，只能传字节） */
+.dsd-new-drop {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px; border-radius: 12px;
+  border: 1px dashed var(--dsd-line-strong);
+  background: rgba(255, 255, 255, .48);
+  transition: border-color 160ms linear, background 160ms linear;
+}
+.dsd-new-drop[data-over="true"] { border-color: var(--dsd-focus); background: rgba(47, 91, 255, .05); }
+.dsd-new-drop[data-has="true"] { border-style: solid; }
+.dsd-new-drop-hint { font-size: 12px; color: var(--dsd-text-3); line-height: 1.5; }
+.dsd-new-drop-name { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; color: var(--dsd-text-1); }
+.dsd-new-drop-size { font-size: 11px; color: var(--dsd-text-4); }
+.dsd-new-drop-row { display: flex; align-items: center; gap: 8px; }
+.dsd-new-pick { position: relative; display: inline-flex; align-items: center; }
+.dsd-new-pick-input {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 0; cursor: pointer;
 }
 .dsd-new-cta:hover { transform: translateY(-1px); }
 .dsd-new-cta:active { transform: translateY(0); }

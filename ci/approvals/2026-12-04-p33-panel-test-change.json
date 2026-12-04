@@ -1,0 +1,10 @@
+{
+  "id": "2026-12-04-p33-panel-test-change",
+  "kinds": ["test-change"],
+  "author": "agent",
+  "approvedBy": "user",
+  "approvedAt": "2026-12-04",
+  "expires": "2026-12-31",
+  "paths": ["tests/unit/new-project-panel.test.mjs"],
+  "reason": "P33-1 对齐 dsh-ppt 原稿：三组首项改为「自动导演匹配」，折叠组从 groupOf 换成受控 details + 选中即收起，test-change 批准同步更新该测试的两条断言（结构断言不变，只换实现锚点）。用户本轮明确要求「选项里对应行业场景蓝图和标杆范本一个选项叫自动导演匹配」「选择后收起来」。"
+}

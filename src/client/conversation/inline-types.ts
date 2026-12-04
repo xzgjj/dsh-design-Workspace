@@ -52,6 +52,12 @@ export interface InlineChatDeps {
   onSession?: (id: string) => void
   /** 每回合完成后回调，工位据此判断要不要建工程。 */
   onReply?: (text: string) => void
+  /**
+   * 工具建好工程后回调（P33）：对话侧只报"哪个工程"，切页由工位决定。
+   *
+   * 只有工具真正返回 `projectId` 才会触发；正文里声称建好不会跳页。
+   */
+  onProject?: (id: string, kind: 'ppt' | 'page' | 'card' | 'text') => void
   /** 对话框左下角的次要动作（工位页为「新建」）。 */
   onNew?: () => void
   newLabel?: string

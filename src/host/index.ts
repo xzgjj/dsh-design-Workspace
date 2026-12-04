@@ -30,6 +30,7 @@ import type { LlmLike } from './conversation/model-chat.js'
 import type { AgentFactoryLike } from './host-seam.js'
 import { createReaDeps, disposeRea, mountReaRoutes } from './conversation/rea-mount.js'
 import { DESIGN_PERSONA, designFactory } from './conversation/design-agent.js'
+import { isPptStationWorkspace } from './conversation/ppt-tools.js'
 import { mountDesignSkills } from './conversation/design-skills.js'
 import { readModelProviders, type LlmCatalogLike } from './conversation/model-catalog.js'
 import { AnnotationService } from './services/annotations.js'
@@ -128,6 +129,8 @@ export { STATIONS, isStationKind, stationOf, isPayloadKind } from '../shared/sta
 export { listIndex, upsertIndex, countIndex } from './repository/index-repo.js'
 export { addLibraryItem, listLibrary, relinkLibraryItem } from './repository/library-repo.js'
 export { isSafeRelativePath, resolveInside, ensureInside, safeFileName, projectPath } from './storage/paths.js'
+export { projectFromTool, type ToolProject } from '../shared/tool-project.js'
+export { LAYOUT_GROUPS, LAYOUT_OPTIONS, type LayoutOption } from '../shared/ppt-layouts.js'
 
 /** apply 之前必须就绪的宿主服务。 */
 export const inject = ['webServer']
@@ -194,6 +197,8 @@ export function createDataApp(
   const agentFactory = host.get('agents') as AgentFactoryLike | undefined
   // 网页工具晚于对话装配：用延迟引用拿到同一次 createDataApp 里的 StationService。
   let stations: StationService | undefined
+  // 演示文稿工具同理：对话先装配，服务在下面才创建。
+  let stationPpt: PptService | undefined
   const reaDeps = createReaDeps({
     dataDir,
     llm: model.llm,
@@ -205,6 +210,7 @@ export function createDataApp(
         host.get('agentPresets') as PresetRegistryLike | undefined,
         cwd => stations === undefined ? null : { dataDir, station: stations, projectDir: cwd },
         cwd => stations === undefined ? null : { dataDir, station: stations, projectDir: cwd },
+        cwd => (stationPpt === undefined || !isPptStationWorkspace(dataDir, cwd)) ? null : { ppt: stationPpt, projectDir: cwd },
       ),
     subagents: host.get('subagents'),
     directoryPicker: host.get('directoryPicker') as NativeDirectoryPicker | undefined,
@@ -228,6 +234,7 @@ export function createDataApp(
   })
   const exportDefaultDir = async (): Promise<string> => (await settings.read()).exporting.outputDir
   const ppt = new PptService(dataDir, engine, recorder, exportDefaultDir)
+  stationPpt = ppt
   // 融合工作台要改完就能看见画面：实时稿面按 revision 现场构建；自定义风格只存工作区。
   const liveDeck = new LiveDeckService(dataDir, engine)
   const themeStore = new ThemeStore(dataDir)

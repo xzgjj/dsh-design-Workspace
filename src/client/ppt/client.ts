@@ -86,6 +86,18 @@ export function createPptClient(deps: { fetchImpl: FetchLike }) {
  const importPptx = (path: string, title?: string): Promise<{ meta: { id: string; title: string } }> =>
   callJson<{ meta: { id: string; title: string } }>(deps.fetchImpl, `${API}/projects/import`, postBody({ path, ...(title === undefined ? {} : { title }) }))
 
+ /**
+  * 上传导入：文件选择器只给 `File`，没有绝对路径。
+  *
+  * 同一个入口接 pxxt 与 xlsx/csv/tsv/docx/pdf，由服务端按扩展名分流。
+  */
+ const uploadImport = (file: File): Promise<{ meta: { id: string; title: string } }> =>
+  callJson<{ meta: { id: string; title: string } }>(
+   deps.fetchImpl,
+   `${API}/projects/import/upload?name=${encodeURIComponent(file.name)}`,
+   { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file },
+  )
+
  /** S5：异步导出队列。 */
  const enqueueExport = (id: string, dest = ''): Promise<ExportJobView> =>
   callJson<ExportJobView>(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/export/jobs`, {
@@ -99,7 +111,7 @@ export function createPptClient(deps: { fetchImpl: FetchLike }) {
  const cancelJob = (id: string, jobId: string): Promise<{ canceled: boolean }> =>
   callJson<{ canceled: boolean }>(deps.fetchImpl, `${API}/projects/${encodeURIComponent(id)}/export/jobs/${encodeURIComponent(jobId)}`, { method: 'DELETE' })
 
- return { create, load, saveSlide, applyOps, frames, adopt, undo, exportDeck, engine, styles, preview, importPptx, enqueueExport, exportJob, cancelJob }
+ return { create, load, saveSlide, applyOps, frames, adopt, undo, exportDeck, engine, styles, preview, importPptx, uploadImport, enqueueExport, exportJob, cancelJob }
 }
 
 export type PptClient = ReturnType<typeof createPptClient>

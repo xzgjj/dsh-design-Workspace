@@ -34,8 +34,10 @@ export interface NewProjectFields extends NewProjectDesignFields {
   brief: string
   /** Markdown 大纲或要点。 */
   outline: string
-  /** 参考文件路径（导入 Excel/Word/PDF 或 pptx）。 */
+  /** 参考文件路径（拖拽或手填；文件选择器走 `upload`）。 */
   file: string
+  /** 文件选择器拿到的文件；提交时按原始字节上传，不依赖本地路径。 */
+  upload: File | null
 }
 
 export interface NewProjectRequest extends NewProjectDesignFields {
@@ -45,6 +47,8 @@ export interface NewProjectRequest extends NewProjectDesignFields {
   brief: string
   outline: string[]
   file: string | null
+  /** 需要走上传导入的文件；`null` 表示没有选文件。 */
+  upload: File | null
 }
 
 type StyleList = { themes: Array<{ id: string; name: string }>; blueprints: Array<{ id: string; name: string }>; templates: Array<{ id: string; name: string }>; available: boolean }
@@ -67,6 +71,7 @@ function defaultFields(kind: ProjectKind, prefs: DesignPrefs): NewProjectFields 
     aspect: ASPECTS[kind],
     words: WORDS[kind],
     file: '',
+    upload: null,
   }
 }
 
@@ -93,8 +98,8 @@ function parseOutline(markdown: string): string[] {
 function buildNewProjectRequest(fields: NewProjectFields): { ok: true; value: NewProjectRequest } | { ok: false; error: string } {
   const title = fields.title.trim()
   if (title === '') return { ok: false, error: '先起一个标题，作品库里才好找' }
-  if (fields.kind === 'ppt' && fields.source !== 'blueprint' && fields.file.trim() === '') {
-    return { ok: false, error: '导入来源需要给出文件路径' }
+  if (fields.kind === 'ppt' && fields.source !== 'blueprint' && fields.upload === null && fields.file.trim() === '') {
+    return { ok: false, error: fields.source === 'pptx' ? '先选一个 .pptx 旧稿' : '先选数据表、报告或 PDF（.xlsx/.csv/.tsv/.docx/.pdf）' }
   }
   if ((fields.kind === 'page' || fields.kind === 'card') && fields.brief.trim() === '' && parseOutline(fields.outline).length === 0) {
     return { ok: false, error: '写一句话目标，或至少给一段大纲' }
@@ -117,6 +122,7 @@ function buildNewProjectRequest(fields: NewProjectFields): { ok: true; value: Ne
       aspect: fields.aspect,
       words: fields.words,
       file: fields.file.trim() === '' ? null : fields.file.trim(),
+      upload: fields.upload,
     },
   }
 }
@@ -184,48 +190,171 @@ function titleField(el: El, t: Translate, fields: NewProjectFields, isPpt: boole
 /**
  * 范式折叠组：标题栏显示当前选择与可选数量，点开才铺全部选项。
  *
- * 三组（行业场景蓝图 / 标杆范本契约 / 视觉主题）共用同一套折叠展开结构，
- * 每组第一个固定是「不设限制」，避免默认就替用户做了决定。
+ * 三组（行业场景蓝图 / 标杆范本契约 / 视觉主题）共用同一套折叠展开结构。
+ * 第一项固定是「自动导演匹配」，对应 dsh-ppt 原稿的 `auto` 语义：
+ * 蓝图不限、范本按场景路由、主题在选范本时优先继承范本。
+ *
+ * 选中任意一项后立即收起 —— 选完还铺着 20 个 chip 会挡住下面的字段。
  */
-function groupOf(
-  el: El,
-  label: string,
-  hint: string,
-  value: string,
-  options: Array<{ id: string; name: string }>,
-  onChange: (value: string) => void,
-): unknown {
-  const current = options.find(option => option.id === value)?.name ?? options[0]?.name ?? ''
-  const head = el('summary', { className: 'dsd-new-group-sum' },
-    el('span', { className: 'dsd-new-group-label' }, label),
-    el('span', { className: 'dsd-new-group-value' }, current),
-    el('span', { className: 'dsd-new-group-count' }, hint),
-  )
-  const chips = options.map(option => el('button', {
-    key: option.id,
-    type: 'button',
-    className: 'dsd-new-chip',
-    'data-active': String(option.id === value),
-    'aria-pressed': String(option.id === value),
-    title: option.name,
-    onClick: () => onChange(option.id),
-  }, option.name))
-  return el('details', { className: 'dsd-new-group', key: label }, head, el('div', { className: 'dsd-new-chips' }, ...chips))
+function createGroupChip(React: ReactApi) {
+  return function GroupChip(props: {
+    label: string
+    hint: string
+    value: string
+    options: Array<{ id: string; name: string; note?: string }>
+    onChange: (value: string) => void
+  }): unknown {
+    const el = React.createElement
+    const [open, setOpen] = React.useState(false)
+    const current = props.options.find(option => option.id === props.value) ?? props.options[0]
+    const head = el('summary', { className: 'dsd-new-group-sum' },
+      el('span', { className: 'dsd-new-group-label' }, props.label),
+      el('span', { className: 'dsd-new-group-value', 'data-auto': String(current?.id === 'none') }, current?.name ?? ''),
+      el('span', { className: 'dsd-new-group-count' }, props.hint),
+      el('span', { className: 'dsd-new-group-caret', 'aria-hidden': 'true' }, '⌄'),
+    )
+    const chips = props.options.map(option => el('button', {
+      key: option.id,
+      type: 'button',
+      className: 'dsd-new-chip',
+      'data-active': String(option.id === props.value),
+      'aria-pressed': String(option.id === props.value),
+      title: option.note ?? option.name,
+      onClick: () => { setOpen(false); props.onChange(option.id) },
+    },
+    el('span', { className: 'dsd-new-chip-name' }, option.name),
+    option.note === undefined ? null : el('span', { className: 'dsd-new-chip-note' }, option.note),
+    ))
+    return el('details', {
+      className: 'dsd-new-group',
+      open,
+      onToggle: (event: Record<string, unknown>) => {
+        const next = (event.target as { open?: boolean } | undefined)?.open
+        if (typeof next === 'boolean' && next !== open) setOpen(next)
+      },
+    }, head, el('div', { className: 'dsd-new-chips' }, ...chips))
+  }
 }
 
-/** PPT 三个范式组（场景蓝图 / 范本契约 / 视觉主题）→ 大纲或文件路径，按来源只显示相关的。 */
-function pptFieldsOf(el: El, t: Translate, fields: NewProjectFields, patch: (value: Partial<NewProjectFields>) => void, styles: StyleList | undefined): unknown[] {
-  const none = { id: 'none', name: t('new.theme.auto') }
-  const blueprints = [none, ...(styles?.templates ?? []).map(item => ({ id: item.id, name: item.name }))]
-  const templates = [none, ...(styles?.blueprints ?? []).map(item => ({ id: item.id, name: item.name }))]
-  const themes = [none, ...(styles?.themes ?? []).map(item => ({ id: item.id, name: item.name }))]
+/**
+ * 文件选择区：拖拽 + 原生选择器。
+ *
+ * 只给字节，不给路径 —— 浏览器沙箱里拿不到绝对路径，上传由服务端落临时文件。
+ */
+function createFilePick(React: ReactApi) {
+  return function FilePick(props: {
+    label: string
+    hint: string
+    accept: string
+    file: File | null
+    onPick: (file: File | null) => void
+    t: Translate
+  }): unknown {
+    const el = React.createElement
+    const [over, setOver] = React.useState(false)
+    const take = (list: FileList | null | undefined): void => {
+      const picked = list?.[0]
+      if (picked !== undefined) props.onPick(picked)
+    }
+    return el('div', { className: 'dsd-new-field' },
+      el('span', { className: 'dsd-new-label' }, props.label),
+      el('div', {
+        className: 'dsd-new-drop',
+        'data-over': String(over),
+        'data-has': String(props.file !== null),
+        onDragOver: (event: Record<string, unknown>) => {
+          (event as { preventDefault?: () => void }).preventDefault?.()
+          setOver(true)
+        },
+        onDragLeave: () => setOver(false),
+        onDrop: (event: Record<string, unknown>) => {
+          const dom = event as { preventDefault?: () => void; dataTransfer?: { files?: FileList } }
+          dom.preventDefault?.()
+          setOver(false)
+          take(dom.dataTransfer?.files)
+        },
+      },
+      props.file === null
+        ? el('span', { className: 'dsd-new-drop-hint' }, props.hint)
+        : el('span', { className: 'dsd-new-drop-name' }, props.file.name, el('span', { className: 'dsd-new-drop-size' }, sizeOf(props.file.size))),
+      el('div', { className: 'dsd-new-drop-row' },
+        el('label', { className: 'dsd-btn dsd-btn-quiet dsd-new-pick' },
+          props.t('new.file.pick'),
+          el('input', {
+            type: 'file',
+            accept: props.accept,
+            className: 'dsd-new-pick-input',
+            onChange: (event: Record<string, unknown>) => {
+              const target = event.target as { files?: FileList; value?: string } | undefined
+              take(target?.files)
+              if (target !== undefined) target.value = ''
+            },
+          }),
+        ),
+        props.file === null
+          ? null
+          : el('button', {
+              type: 'button',
+              className: 'dsd-new-link',
+              onClick: () => props.onPick(null),
+            }, props.t('new.file.clear')),
+      ),
+      ),
+    )
+  }
+}
+
+/** 体积文案：只用于让人确认选对了文件。 */
+function sizeOf(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${bytes} B`
+}
+
+/** 三组的「自动导演匹配」说明：对应 dsh-ppt 原稿的 auto 语义，不是空选项。 */
+const AUTO_NOTE: Record<'blueprint' | 'template' | 'theme', string> = {
+  blueprint: '按大纲自动升维版式',
+  template: '按场景路由最佳范本',
+  theme: '优先继承范本主题',
+}
+
+/** PPT 三个范式组（场景蓝图 / 范本契约 / 视觉主题）→ 大纲或文件，按来源只显示相关的。 */
+function pptFieldsOf(
+  el: El,
+  React: ReactApi,
+  t: Translate,
+  fields: NewProjectFields,
+  patch: (value: Partial<NewProjectFields>) => void,
+  styles: StyleList | undefined,
+): unknown[] {
+  const Group = createGroupChip(React)
+  const FilePick = createFilePick(React)
+  const auto = (label: string, kind: 'blueprint' | 'template' | 'theme'): Array<{ id: string; name: string; note?: string }> =>
+    [{ id: 'none', name: label, note: AUTO_NOTE[kind] }]
+  const blueprints = [...auto(t('new.auto'), 'blueprint'), ...(styles?.templates ?? []).map(item => ({ id: item.id, name: item.name }))]
+  const templates = [...auto(t('new.auto'), 'template'), ...(styles?.blueprints ?? []).map(item => ({ id: item.id, name: item.name }))]
+  const themes = [...auto(t('new.auto'), 'theme'), ...(styles?.themes ?? []).map(item => ({ id: item.id, name: item.name }))]
+  const group = (key: string, label: string, count: number, value: string, options: Array<{ id: string; name: string; note?: string }>, onChange: (id: string) => void): unknown =>
+    React.createElement(Group, { key, label, hint: `${String(count)} 套可选`, value, options, onChange })
   const style: unknown[] = [
-    groupOf(el, t('new.blueprint'), `${blueprints.length - 1} 套可选`, fields.blueprintId, blueprints, value => patch({ blueprintId: value })),
-    groupOf(el, t('new.template'), `${templates.length - 1} 套可选`, fields.templateId, templates, value => patch({ templateId: value })),
-    groupOf(el, t('new.theme'), `${themes.length - 1} 套可选`, fields.themeId, themes, value => patch({ themeId: value })),
+    group('blueprint', t('new.blueprint'), blueprints.length - 1, fields.blueprintId, blueprints, value => patch({ blueprintId: value })),
+    group('template', t('new.template'), templates.length - 1, fields.templateId, templates, value => patch({ templateId: value })),
+    group('theme', t('new.theme'), themes.length - 1, fields.themeId, themes, value => patch({ themeId: value })),
   ]
   if (fields.source !== 'blueprint') {
-    return [...style, fieldOf(el, t('new.file'), inputOf(el, fields.file, t('new.file.placeholder'), value => patch({ file: value })))]
+    const isPptx = fields.source === 'pptx'
+    return [
+      React.createElement(FilePick, {
+        key: 'file',
+        label: isPptx ? t('new.file.pptx') : t('new.file'),
+        hint: isPptx ? t('new.file.pptx.hint') : t('new.file.hint'),
+        accept: isPptx ? '.pptx' : '.xlsx,.csv,.tsv,.docx,.pdf',
+        file: fields.upload,
+        t,
+        onPick: (file: File | null) => patch({ upload: file, ...(file === null ? {} : { title: fields.title.trim() === '' ? file.name.replace(/\.[^.]+$/u, '') : fields.title }) }),
+      }),
+      ...style,
+    ]
   }
   return [
     ...style,
@@ -303,9 +432,9 @@ export function createNewProjectDialog(deps: NewProjectDialogDeps) {
     }
 
     const styles = typeof deps.styles === 'function' ? deps.styles() : deps.styles
-    const body = isPpt ? pptFieldsOf(el, t, fields, patch, styles) : stationFieldsOf(el, t, fields, patch)
+    const body = isPpt ? pptFieldsOf(el, React, t, fields, patch, styles) : stationFieldsOf(el, t, fields, patch)
     const panel = deps.variant === 'dialog' ? false : true
-    const card = el('div', { className: 'dsd-new-card', 'data-glass': 'true' },
+    const card = el('div', { className: 'dsd-new-card', 'data-glass': 'true', 'data-variant': panel ? 'panel' : 'dialog' },
       el('header', { className: 'dsd-new-head' },
         panel ? null : el('h2', { id: 'dsd-new-title' }, t(isPpt ? 'new.head.ppt' : 'new.head.station')),
         el('button', {
@@ -315,7 +444,8 @@ export function createNewProjectDialog(deps: NewProjectDialogDeps) {
           'aria-label': t('new.close'),
         }, '×'),
       ),
-      el('p', { className: 'dsd-new-hint' }, t(isPpt ? 'new.hint.ppt' : 'new.hint.station')),
+      // 来源说明只在右栏头部出现一次（那里常显），卡片里不再重复一遍。
+      isPpt ? null : el('p', { className: 'dsd-new-hint' }, t('new.hint.station')),
       isPpt ? sourcesOf(el, t, fields, patch) : null,
       el('div', { className: 'dsd-new-body' }, titleField(el, t, fields, isPpt, patch), ...body),
       error === '' ? null : el('p', { className: 'dsd-error', role: 'alert' }, error),

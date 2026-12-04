@@ -106,6 +106,13 @@ export const PPT_WORKBENCH_CSS = `
 .dsd-wb-field input, .dsd-wb-field textarea { width: 100%; padding: 6px 8px; border: 1px solid var(--dsd-line); border-radius: 8px; font-size: 12px; line-height: 1.5; color: var(--dsd-text-1); background: #FFFFFF; resize: vertical; }
 .dsd-wb-field-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dsd-wb-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.dsd-wb-state { display: flex; align-items: center; justify-content: center; min-height: 420px; padding: 24px; }
+.dsd-wb-state-card { display: flex; flex-direction: column; gap: 10px; max-width: 420px; padding: 22px; border: 1px solid rgba(27,26,23,0.08); border-radius: 16px; background: rgba(255,255,255,0.72); }
+.dsd-wb-state-title { margin: 0; font-size: 15px; font-weight: 600; color: var(--dsd-text-1); }
+.dsd-wb-state-text { margin: 0; font-size: 12.5px; line-height: 1.7; color: var(--dsd-text-3); word-break: break-all; }
+.dsd-wb-state-actions { display: flex; gap: 8px; margin-top: 4px; }
+.dsd-wb-layouts { align-items: center; max-height: 92px; overflow: auto; padding: 2px 0 4px; }
+.dsd-wb-layouts-group { flex: 0 0 28px; font-size: 10px; letter-spacing: 0.08em; color: var(--dsd-text-4); }
 .dsd-wb-nav-row { display: flex; gap: 4px; }
 .dsd-wb-hint { margin: 0; font-size: 11px; line-height: 1.5; color: var(--dsd-text-4); }
 .dsd-wb-scroll { display: flex; flex-direction: column; gap: 12px; width: 100%; overflow: auto; padding-right: 4px; }

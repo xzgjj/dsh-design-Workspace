@@ -15,6 +15,7 @@ import type { StationClient } from './station/client.js'
 import { readPrefs } from './design-prefs.js'
 import { createNewProjectDialog, type NewProjectRequest } from './new-project.js'
 import { createWorksDrawer } from './works-drawer.js'
+import { openWork } from './open-work.js'
 import { ensureInlineComponent } from './conversation/inline-host.js'
 import { writeStationDraft } from './conversation/draft-store.js'
 import { useStationWorkspace } from './station/workspace.js'
@@ -105,11 +106,18 @@ async function applyPicked(deps: StageDeps, projectId: string, request: NewProje
  await deps.ppt.applyOps(projectId, fresh.meta.revision, picked)
 }
 
-/** PPT 建工程：导入 pptx 或建 deck，再补首屏与主题/母版。 */
+/** PPT 建工程：上传导入 / 路径导入 / 从大纲建稿，再补首屏与主题/母版。 */
 async function createPptProject(deps: StageDeps, request: NewProjectRequest): Promise<string> {
- if (request.source !== 'blueprint' && request.file !== null) {
-  const imported = await deps.ppt.importPptx(request.file, request.title)
-  return imported.meta.id
+ if (request.source !== 'blueprint') {
+  // 文件选择器只有字节：先上传导入，服务端落临时文件后按扩展名分流。
+  if (request.upload !== null) {
+   const imported = await deps.ppt.uploadImport(request.upload)
+   return imported.meta.id
+  }
+  if (request.file !== null) {
+   const imported = await deps.ppt.importPptx(request.file, request.title)
+   return imported.meta.id
+  }
  }
  const project = await deps.ppt.create(request.title)
  await writeFirstSlide(deps, project, request)
@@ -127,7 +135,7 @@ async function createFrom(deps: StageDeps, request: NewProjectRequest): Promise<
 
 /** 空白请求：模板/主题之外的字段都给中性默认，避免弹窗里出现上一份工程的残留。 */
 function blankRequest(kind: WorkKind, title: string): NewProjectRequest {
- return { kind, title, source: 'blueprint', brief: '', outline: [], themeId: '', blueprintId: '', templateId: '', styleId: '', aspect: kind === 'card' ? '3:4' : '16:9', words: 0, file: null }
+ return { kind, title, source: 'blueprint', brief: '', outline: [], themeId: '', blueprintId: '', templateId: '', styleId: '', aspect: kind === 'card' ? '3:4' : '16:9', words: 0, file: null, upload: null }
 }
 
 /** 模板视图：主题来自引擎目录；蓝图/范本没落地能力就如实说明，不做假按钮。 */
@@ -176,7 +184,7 @@ function renderWorkCard(deps: StageDeps, work: ReturnType<PanelStore['get']>['wo
   key: work.id,
   type: 'button',
   className: 'dsd-recent-card',
-  onClick: () => { deps.store.setSelectedProject(work.id); deps.store.setPage(work.kind as never) },
+  onClick: () => openWork(deps.store, work),
  },
  el(deps, 'span', { className: 'dsd-recent-kind' }, deps.t(`kind.${work.kind}`)),
  el(deps, 'span', { className: 'dsd-recent-title' }, work.title),
@@ -229,15 +237,14 @@ function failOf(reason: unknown): string {
  return reason instanceof Error ? reason.message : String(reason)
 }
 
-/** 新建：成功后选中新工程、刷新列表并关掉弹窗；失败把原因留在本页。 */
+/** 新建：成功后统一走 `openWork`（选中 + 进工位同帧完成），再刷新列表。 */
 function createRequest(deps: StageDeps, request: NewProjectRequest, sets: StartSets): void {
  sets.setBusy(true)
  sets.setError('')
  void createFrom(deps, request)
   .then(id => {
-   deps.store.setSelectedProject(id)
+   openWork(deps.store, { id, kind: request.kind })
    void deps.store.loadWorks()
-   deps.store.setNewOpen(false)
   })
   .catch((reason: unknown) => sets.setError(failOf(reason)))
   .finally(() => sets.setBusy(false))
@@ -251,7 +258,7 @@ function applyThemeRequest(deps: StageDeps, kind: WorkKind, themeId: string, nam
   .then(async id => {
    const project = await deps.ppt.load(id)
    await deps.ppt.applyOps(id, project.meta.revision, [{ type: 'set-theme', themeId, scope: 'deck' }])
-   deps.store.setSelectedProject(id)
+   openWork(deps.store, { id, kind })
    void deps.store.loadWorks()
   })
   .catch((reason: unknown) => sets.setError(failOf(reason)))
@@ -281,11 +288,16 @@ function useStartDock(deps: StageDeps, kind: WorkKind): {
  const React = deps.React
  // 组件实例只建一次：每帧新建组件类型会让输入框重挂、丢焦点。
  const inlineRef = React.useRef<unknown>(null)
- const Inline = ensureInlineComponent(deps, inlineRef)
+ // 工具建稿成功（ppt_create 等）就切到工作台：正文声称"已建好"不触发跳页。
+ const Inline = ensureInlineComponent({
+  ...deps,
+  onProject: (id: string, kind: 'ppt' | 'page' | 'card' | 'text') => openWork(deps.store, { id, kind }),
+ }, inlineRef)
  const workspace = useStationWorkspace({
   ...deps,
   embedded: true,
-  ...(kind === 'page' ? { onProject: (id: string | null) => deps.store.setSelectedProject(id) } : {}),
+  // 工具建稿（含网页工位）后统一进工作台，而不是停在开始页。
+  onProject: (id: string | null) => { if (id !== null) openWork(deps.store, { id, kind }) },
  })
  const inlineApiRef = React.useRef<InlineApi | null>(null)
  const pendingRef = React.useRef<string>('')

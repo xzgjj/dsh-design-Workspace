@@ -46,6 +46,13 @@ export interface PanelStore {
   setWorksOpen(open: boolean): void
   setNewOpen(open: boolean): void
   setSelectedProject(id: string | null): void
+  /**
+   * 一次跳到某工程：选中 + 切页同帧完成。
+   *
+   * 不能拆成 `setSelectedProject` + `setPage`：`setPage` 会按作品库清单做跨类保护，
+   * 刚建好、清单还没刷新的工程会被判成"不属于这页"而被清空。
+   */
+  openProject?(id: string, page: PageId): void
   refresh(): Promise<void>
   loadStatus(): Promise<void>
   loadWorks(limit?: number): Promise<void>
@@ -146,6 +153,7 @@ export function createPanelStore(deps: { fetchImpl: FetchLike }): PanelStore {
   setWorksOpen: worksOpen => emit({ worksOpen }),
  setNewOpen: open => emit({ newOpen: open }),
   setSelectedProject: id => emit({ selectedProject: id }),
+  openProject: (id, page) => emit({ page, selectedProject: id, newOpen: false }),
   async refresh() {
    await Promise.all([loadStatus(), loadWorks()])
   },

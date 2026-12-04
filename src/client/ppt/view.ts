@@ -49,19 +49,23 @@ function usePptLoad(deps: PptDeps, projectId: string, handlers: {
  setBody: Setter<string>
  setEngine: Setter<EngineStatusView | null>
  setNotice: Setter<string>
+ setLoading: Setter<boolean>
 }): void {
  deps.React.useEffect(() => {
   if (projectId === '') {
+   handlers.setLoading(false)
    handlers.setNotice('请先从作品库或对话计划选定一份演示文稿')
    return
   }
   let alive = true
+  handlers.setLoading(true)
   void deps.client.load(projectId).then(next => {
    if (!alive) return
    handlers.setProject(next)
    fillDrafts(next, next.deck.slides[0], handlers.setSelected, handlers.setTitle, handlers.setBody)
    handlers.setNotice('')
   }).catch((error: unknown) => { if (alive) handlers.setNotice(describeError(error)) })
+   .finally(() => { if (alive) handlers.setLoading(false) })
   void deps.client.engine().then(status => { if (alive) handlers.setEngine(status) }).catch(() => {
    if (alive) handlers.setEngine({ ok: false, root: null, packageVersion: null, capabilities: {}, reason: '引擎状态读取失败' })
   })
@@ -76,6 +80,7 @@ export function usePptProject(deps: PptDeps, projectId: string) {
  const [titleDraft, setTitleDraft] = deps.React.useState<string>('')
  const [bodyDraft, setBodyDraft] = deps.React.useState<string>('')
  const [notice, setNotice] = deps.React.useState<string>('')
+ const [loading, setLoading] = deps.React.useState<boolean>(false)
 
  const fail = (error: unknown): void => setNotice(describeError(error))
 
@@ -85,9 +90,9 @@ export function usePptProject(deps: PptDeps, projectId: string) {
   fillDrafts(next, next.deck.slides.find(item => item.id === (slideId ?? selectedId)) ?? next.deck.slides[0], setSelectedId, setTitleDraft, setBodyDraft)
  }
 
- usePptLoad(deps, projectId, { setProject, setSelected: setSelectedId, setTitle: setTitleDraft, setBody: setBodyDraft, setEngine, setNotice })
+ usePptLoad(deps, projectId, { setProject, setSelected: setSelectedId, setTitle: setTitleDraft, setBody: setBodyDraft, setEngine, setNotice, setLoading })
 
- return { project, setProject, engine, selectedId, setSelectedId, titleDraft, setTitleDraft, bodyDraft, setBodyDraft, notice, setNotice, fail, reload }
+ return { project, setProject, engine, loading, selectedId, setSelectedId, titleDraft, setTitleDraft, bodyDraft, setBodyDraft, notice, setNotice, fail, reload }
 }
 
 function slideFromDraft(current: Slide, body: string): Slide {

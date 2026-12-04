@@ -29,6 +29,8 @@ export interface InlineHostDeps {
   workspace?: string
   /** 测试注入的 fetch；缺省时用宿主全局。 */
   fetchImpl?: FetchLike
+  /** 工具建好工程后回调（P33）：工位据此切到工作台。 */
+  onProject?: (id: string, kind: 'ppt' | 'page' | 'card' | 'text') => void
 }
 
 /** 当前页面即工位标识；首页/作品库不参与工位隔离。 */
@@ -86,6 +88,7 @@ export function ensureInlineComponent(deps: InlineHostDeps, cache: { current: un
       readDraft,
       onDraft: writeDraft,
       subscribeDraft,
+      ...(deps.onProject === undefined ? {} : { onProject: deps.onProject }),
     })
     cache.current = component
     componentKeys.set(component as object, key)

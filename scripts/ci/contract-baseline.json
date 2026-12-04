@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T12:13:48.153Z",
+  "generatedAt": "2026-12-04T15:29:05.909Z",
   "routes": [
     "DELETE /des-design/api/annotations",
     "DELETE /des-design/api/bridge/calls",
@@ -81,7 +81,8 @@
     "POST /des-design/api/projects/:param/station/generate",
     "POST /des-design/api/projects/:param/station/render",
     "POST /des-design/api/projects/:param/undo",
-    "POST /des-design/api/projects/import"
+    "POST /des-design/api/projects/import",
+    "POST /des-design/api/projects/import/upload"
   ],
   "reaRoutes": [
     "/des-design/api/rea/api/catalog",

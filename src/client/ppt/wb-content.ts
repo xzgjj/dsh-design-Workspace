@@ -7,6 +7,7 @@
  */
 
 import type { Slide, WorkbenchProject } from '../../shared/contract.js'
+import { LAYOUT_GROUPS, LAYOUT_OPTIONS } from '../../shared/ppt-layouts.js'
 import type { PickMatch } from '../../shared/ppt-pick.js'
 import type { ReactApi } from '../types.js'
 import { frameSrc } from './live-client.js'
@@ -52,7 +53,7 @@ export interface WbContentContext {
   onLayout: (layout: string) => void
 }
 
-const LAYOUT_CHIPS = ['cover', 'bullets', 'comparison', 'cards', 'chart', 'table', 'timeline', 'quote']
+
 
 function slideIndexOf(project: WorkbenchProject | null, id: string): number {
   const slides = project?.deck.slides ?? []
@@ -173,17 +174,36 @@ function fields(context: WbContentContext): unknown {
       el('span', { className: 'dsd-wb-hint' }, '600ms 自动保存 · Ctrl/⌘+S 立即'),
     ),
     el('p', { className: 'dsd-wb-inspector-title' }, '版式'),
-    el('div', { className: 'dsd-wb-chips' },
-      ...LAYOUT_CHIPS.map(layout => el('button', {
-        key: layout, type: 'button', className: 'dsd-mini-chip',
-        'data-active': String(slide?.layout === layout), onClick: () => context.onLayout(layout),
-      }, layout)),
-    ),
+    ...layoutPicker(context, slide?.layout ?? ''),
     el('div', { className: 'dsd-wb-nav-row' },
       el('button', { type: 'button', className: 'dsd-mini-chip', onClick: () => context.onMove(Math.max(0, slideIndexOf(context.project, context.selectedId) - 1)) }, '上移'),
       el('button', { type: 'button', className: 'dsd-mini-chip', onClick: () => context.onMove(slideIndexOf(context.project, context.selectedId) + 1) }, '下移'),
     ),
   )
+}
+
+/**
+ * 版式选择：按组铺中文名，引擎 id 放 title 提示。
+ *
+ * 清单来自 `shared/ppt-layouts`（与 dsh-ppt 原稿对齐）；
+ * 不在清单里的现有版式额外补一个只读 chip，避免"当前页没有任何高亮"。
+ */
+function layoutPicker(context: WbContentContext, current: string): unknown[] {
+  const el = context.React.createElement
+  const known = LAYOUT_OPTIONS.some(option => option.id === current)
+  const rows: unknown[] = LAYOUT_GROUPS.map(group => el('div', { className: 'dsd-wb-chips dsd-wb-layouts', key: group },
+    el('span', { className: 'dsd-wb-layouts-group' }, group),
+    ...LAYOUT_OPTIONS.filter(option => option.group === group).map(option => el('button', {
+      key: option.id, type: 'button', className: 'dsd-mini-chip', title: option.id,
+      'data-active': String(current === option.id), onClick: () => context.onLayout(option.id),
+    }, option.label)),
+  ))
+  if (current === '' || known) return rows
+  rows.unshift(el('div', { className: 'dsd-wb-chips', key: 'current' },
+    el('span', { className: 'dsd-wb-layouts-group' }, '当前'),
+    el('span', { className: 'dsd-mini-chip', 'data-active': 'true' }, current),
+  ))
+  return rows
 }
 
 function viewSwitch(context: WbContentContext): unknown {
