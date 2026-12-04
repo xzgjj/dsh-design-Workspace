@@ -20,8 +20,12 @@ export const KEEP_ALIVE_MS = 15_000
  * @param intervalMs - 心跳间隔。
  */
 export async function* withHeartbeat(frames: AsyncIterable<string>, signal: AbortSignal, intervalMs = KEEP_ALIVE_MS): AsyncIterable<string> {
+  if (signal.aborted) return
   const iterator = frames[Symbol.asyncIterator]()
   let pending = iterator.next()
+  const aborted = new Promise<'abort'>(resolve => {
+    signal.addEventListener('abort', () => resolve('abort'), { once: true })
+  })
   try {
     while (true) {
       let timer: ReturnType<typeof setTimeout> | undefined
@@ -31,15 +35,15 @@ export async function* withHeartbeat(frames: AsyncIterable<string>, signal: Abor
       const outcome = await Promise.race([
         pending.then(value => ({ kind: 'next' as const, value })),
         beat.then(value => ({ kind: value })),
+        aborted.then(value => ({ kind: value })),
       ])
       if (timer !== undefined) clearTimeout(timer)
+      if (outcome.kind === 'abort') return
       if (outcome.kind === 'beat') {
-        if (signal.aborted) return
         yield ': keep-alive\n\n'
         continue
       }
       if (outcome.value.done === true) return
-      if (signal.aborted) return
       pending = iterator.next()
       yield outcome.value.value
     }
@@ -52,15 +56,15 @@ export async function* withHeartbeat(frames: AsyncIterable<string>, signal: Abor
  * 把文本帧包成 `text/event-stream` 响应。
  *
  * @param frames - 业务帧。
- * @param controller - 请求取消控制器；客户端断开时 abort。
+ * @param transport - 传输取消控制器；只停 SSE，不取消服务端回合。
  */
-export function sseResponse(frames: AsyncIterable<string>, controller: AbortController): Response {
+export function sseResponse(frames: AsyncIterable<string>, transport: AbortController): Response {
   const encoder = new TextEncoder()
   const stream = new ReadableStream<Uint8Array>({
     async start(inner) {
       try {
-        for await (const frame of withHeartbeat(frames, controller.signal)) {
-          if (controller.signal.aborted) break
+        for await (const frame of withHeartbeat(frames, transport.signal)) {
+          if (transport.signal.aborted) break
           inner.enqueue(encoder.encode(frame))
         }
       } catch {
@@ -74,7 +78,7 @@ export function sseResponse(frames: AsyncIterable<string>, controller: AbortCont
       }
     },
     cancel() {
-      controller.abort()
+      transport.abort()
     },
   })
   return new Response(stream, {

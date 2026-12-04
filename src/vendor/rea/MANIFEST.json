@@ -14,7 +14,7 @@
     "client/subagents.ts": "913d05a55266f6d886cce1f50aeeb43e911e8209f7a5248d13c3119e483bd11c",
     "client/tool-locale.ts": "c6009e3d369ee3ddf3db1b572a08c58d92b976f666e25e42a26e232ef406b619",
     "client/trajectory.ts": "0dc1dbad07da65feee88f7059caa0544bac70836dccff4ea90798f9ef5d079c0",
-    "host/agent.ts": "e63c97b51c1c42e6c2613048a44493a497a09ca707f1624506bc383be0545450",
+    "host/agent.ts": "1d130406bb22fd4763758ecf6e61d3add4e554f652701e419888ac6904dda248",
     "host/analysis.ts": "218f0bdae11069c8b3aaea0ed0cc30b29405a05a6ec50a0f4699f2cf5ba21f2f",
     "host/capabilities.ts": "dfb76ff638d17c0c3b1030c5066b9dc34a668759743ecaa24756efa6319d6ec4",
     "host/chat.ts": "9042655b384d14aa73901681fcd1d988a4b982ea42939df49137565ba770cc92",
@@ -31,7 +31,7 @@
     "host/question-channel.ts": "5ef4d0c6c232795bb67e32d4c14b385ef5eba8ea849dafe36b96aaa7248674aa",
     "host/rea-adapter.ts": "ef80a67ba368cf6c4f6f38ee3fb6c2b418d35b4d8b878f3af513f575f19e3260",
     "host/request-trust.ts": "6c81e01fd7f14394850c827aad585afef02f03f64e4c3d311461822139ccf077",
-    "host/routes.ts": "f9e9b71f34e8b65213af9a1d0d54e01ecd0154b80b3412e9a3246cc9ec345408",
+    "host/routes.ts": "9aff7cf52b536b598065e5a70ba2a022e757217bcf944cdcaea7156c89fe7149",
     "host/runtime.ts": "5e16eddfdcf71f246b5b154c4edf835843199e9f58607f6c0d6b96828b881483",
     "host/subagents.ts": "6a2d30e07662f8a35ba4e540200c3c7e2a9537eef915803102346fbd6ebb1c6e",
     "host/user-questions.ts": "d80ad4eaad0a2943fcf405ee9a052f1d170776038f714dbe5550a8105648f251",
@@ -48,9 +48,9 @@
   },
   "patches": {
     "host/agent.ts": {
-      "ref": "P34-S2",
+      "ref": "P35",
       "upstreamSha": "72bb40f377fe8bd9be0704f09f2a6d3a16b2960ec67c21c75945f17f5f43c243",
-      "reason": "max-tokens 单独报错、空回复一次自愈、输出预算可配置"
+      "reason": "producer-owned source kind + 输出预算缺省交给 Harness"
     },
     "host/question-channel.ts": {
       "ref": "P34-S1",
@@ -58,9 +58,9 @@
       "reason": "execute 返回对象，render 负责序列化"
     },
     "host/routes.ts": {
-      "ref": "P34-S2",
+      "ref": "P35",
       "upstreamSha": "3a24323a3abdaf6a4a3053faa9de15211151b829e45813608ffd38a946698322",
-      "reason": "OUTPUT_TRUNCATED=502，空文本失败回合也落盘"
+      "reason": "SSE 断开不取消回合 + 关闭后停止堆帧"
     },
     "host/user-questions.ts": {
       "ref": "P34-S1",

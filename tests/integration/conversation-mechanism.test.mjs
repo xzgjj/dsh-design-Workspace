@@ -66,10 +66,10 @@ function parseSse(text) {
     })
 }
 
-async function withApp(turns, run) {
+async function withApp(turns, run, options = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), 'dsd-p34-'))
   const harness = createFakeHarness(turns)
-  const app = createDataApp(dataDir, async () => STATUS, hostOf(harness), undefined, undefined, undefined, { maxTokens: 8192 })
+  const app = createDataApp(dataDir, async () => STATUS, hostOf(harness), undefined, undefined, undefined, options)
   const call = (path, init) => app.fetch(new Request(`http://127.0.0.1${path}`, init))
   const json = async (path, init) => {
     const response = await call(path, init)
@@ -156,7 +156,8 @@ test('多轮 + 提问卡 + 网页交付：工具返回值是对象，产物可�
 
     // 提问工具的核心回归：返回值必须是对象，且 schema 校验通过。
     assert.deepEqual(harness.toolErrors, [])
-    assert.equal(harness.createOptions[0].agentOptions.maxTokens, 8192)
+    // 未显式配置预算时必须不传，交给 Harness 用模型自己的上限。
+    assert.equal(harness.createOptions[0].agentOptions.maxTokens, undefined)
     assert.deepEqual(harness.toolResults.map(result => result.name), ['ask_user_question', 'web_page_generate'])
     const askValue = harness.toolResults[0].value
     assert.equal(typeof askValue, 'object')
@@ -191,10 +192,10 @@ test('max-tokens 空回复：自动重试一次并恢复', async () => {
     assert.equal(events.at(-1).reply, '已恢复：这是你要的一页。')
     assert.equal(harness.messages.length, 2, '应当只自动重试一次')
     assert.equal(harness.messages[0].source.kind, 'user')
-    assert.equal(harness.messages[1].source.kind, 'plugin', '重试提示不能伪装成用户发言')
-    // 没有显式 model 时也必须带上预算，否则又会退回 Harness 的 4096。
-    assert.equal(harness.createOptions[0].agentOptions.maxTokens, 8192)
-  })
+    assert.equal(harness.messages[1].source.kind, 'plugin:dsh-rea', '重试提示必须是 producer-owned source kind')
+    // 显式配置才覆盖；这里 2048 必须一路传到 agent，而不是被默认值吞掉。
+    assert.equal(harness.createOptions[0].agentOptions.maxTokens, 2048)
+  }, { maxTokens: 2048 })
 })
 
 test('连续两次截断：OUTPUT_TRUNCATED、失败落盘、下一轮仍可继续', async () => {
@@ -206,7 +207,7 @@ test('连续两次截断：OUTPUT_TRUNCATED、失败落盘、下一轮仍可继�
     const events = parseSse(await (await stream(call, conversationId, '再试一次')).text())
     const failure = events.find(event => event.type === 'error')
     assert.equal(failure.code, 'OUTPUT_TRUNCATED')
-    assert.match(failure.message, /8192 token/u)
+    assert.match(failure.message, /2048 token/u)
 
     const failedView = await (await call(`/des-design/api/rea/chat/history?conversation=${conversationId}`)).json()
     assert.equal(failedView.data.turns.length, 2)
@@ -219,5 +220,89 @@ test('连续两次截断：OUTPUT_TRUNCATED、失败落盘、下一轮仍可继�
     assert.equal(next.at(-1).reply, '这次正常了。')
     const view = await (await call(`/des-design/api/rea/chat/history?conversation=${conversationId}`)).json()
     assert.equal(view.data.turns.length, 4)
+  }, { maxTokens: 2048 })
+})
+
+test('已生成文字后截断：保留部分回答、明确报错、下一轮不卡死', async () => {
+  await withApp([
+    { text: '这是一段已经生成的回答。', reason: 'max-tokens' },
+    { text: '下一轮正常。' },
+  ], async ({ call, harness, conversationId }) => {
+    const events = parseSse(await (await stream(call, conversationId, '直接回答')).text())
+    assert.equal(events.some(event => event.type === 'delta'), true)
+    const failure = events.find(event => event.type === 'error')
+    assert.equal(failure.code, 'OUTPUT_TRUNCATED')
+    assert.match(failure.message, /模型默认上限/u)
+    assert.equal(harness.messages.length, 1, '已有可见文字时不能自动重试，避免重放')
+
+    const view = await (await call(`/des-design/api/rea/chat/history?conversation=${conversationId}`)).json()
+    assert.equal(view.data.turns[1].text, '这是一段已经生成的回答。')
+    assert.equal(view.data.turns[1].state, 'error')
+    assert.equal(view.data.turns[1].reason, 'max-tokens')
+
+    const next = parseSse(await (await stream(call, conversationId, '继续')).text())
+    assert.equal(next.some(event => event.type === 'error'), false)
+    assert.equal(next.at(-1).reply, '下一轮正常。')
+  })
+})
+
+test('不同对话并行：各自独立 agent，互不取消', async () => {
+  await withApp([
+    { pauseMs: 80, text: '并行完成。' },
+  ], async ({ dataDir, call, json, harness, conversationId }) => {
+    // 空草稿会被“新建会话”复用；先命名，确保第二个 workspace 真的开新会话。
+    await json('/des-design/api/rea/chat/conversation', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id: conversationId, title: '对话 A' }),
+    })
+    const second = await json('/des-design/api/rea/chat/history', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ workspace: join(dataDir, 'second-workspace') }),
+    })
+    const secondId = second.body.data.conversationId
+    assert.notEqual(secondId, conversationId)
+
+    const [firstText, secondText] = await Promise.all([
+      stream(call, conversationId, '对话 A').then(response => response.text()),
+      stream(call, secondId, '对话 B').then(response => response.text()),
+    ])
+    const first = parseSse(firstText)
+    const other = parseSse(secondText)
+    assert.equal(first.some(event => event.type === 'error'), false)
+    assert.equal(other.some(event => event.type === 'error'), false)
+    assert.equal(first.at(-1).reply, '并行完成。')
+    assert.equal(other.at(-1).reply, '并行完成。')
+    assert.equal(harness.messages.length, 2, '两个会话都应各自收到一轮')
+    assert.equal(harness.createOptions.length, 2, '两个会话应各自创建 agent')
+  })
+})
+
+test('客户端断开只停 SSE：回合继续落盘，切回后下一轮可续上', async () => {
+  await withApp([
+    { pauseMs: 120, text: '后台完成。' },
+    { text: '续上了。' },
+  ], async ({ call, conversationId }) => {
+    const response = await stream(call, conversationId, '先跑一个长任务')
+    const reader = response.body.getReader()
+    // 让回合真正启动，再模拟切换工作区/关页面导致的传输取消。
+    await new Promise(resolve => setTimeout(resolve, 30))
+    await reader.cancel()
+
+    let view
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      view = await (await call(`/des-design/api/rea/chat/history?conversation=${conversationId}`)).json()
+      if (view.data.turns.length >= 2) break
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+    assert.equal(view.data.turns.length, 2, '断开后回合仍须落盘')
+    assert.equal(view.data.turns[1].role, 'assistant')
+    assert.equal(view.data.turns[1].text, '后台完成。')
+    assert.notEqual(view.data.turns[1].state, 'error')
+
+    const next = parseSse(await (await stream(call, conversationId, '继续')).text())
+    assert.equal(next.some(event => event.type === 'error'), false)
+    assert.equal(next.at(-1).reply, '续上了。')
   })
 })

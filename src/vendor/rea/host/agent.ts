@@ -102,12 +102,18 @@ export interface AgentModelLike {
   select(selection: { provider: string; model: string; reasoningEffort?: string }): void
 }
 
-/** Identified user-role message accepted by the agent inbox. */
+/**
+ * Identified user-role message accepted by the agent inbox.
+ *
+ * Session format v4 requires a producer-owned source kind; the legacy
+ * `{ kind: 'plugin', plugin }` shape is rejected at persistence time. Plugin
+ * messages therefore use the migrated `plugin:<name>` form directly.
+ */
 export interface AgentMessageLike {
   id: string
   role: 'user'
   content: Array<{ type: 'text'; text: string }>
-  source: { kind: 'user' } | { kind: 'plugin'; plugin: string }
+  source: { kind: 'user' } | { kind: `plugin:${string}` }
 }
 
 export interface AgentRunInput {
@@ -137,17 +143,20 @@ export interface AgentRunInput {
   /** Watchdog bound for one turn; tests shorten it, production uses 20 minutes. */
   turnTimeoutMs?: number
   /**
-   * Output budget for one step. Reasoning models spend this budget before they
-   * emit any text, so 4096 (the old value) could end a turn with no visible
-   * output at all. The adapter passes the plugin config; the default is 8192.
+   * Optional per-step output cap.
+   *
+   * Omitted is the default: the Harness applies the selected model's own
+   * `defaultMaxTokens` (256000 for DeepSeek), which is the only value that
+   * cannot be narrower than the provider actually allows. A reasoning model
+   * can spend the whole cap before writing text, so a hard-coded low cap is
+   * what produced empty `max-tokens` turns.
    */
   maxTokens?: number
 }
 
-/** Output budget when the caller has no opinion. */
-const MAX_TOKENS = 8192
 const MAX_TOKENS_FLOOR = 1024
-const MAX_TOKENS_CEILING = 32768
+/** DeepSeek's published per-request output cap; keep explicit config in range. */
+const MAX_TOKENS_CEILING = 256_000
 const TRACE_LIMIT = 50
 const PREVIEW_LIMIT = 1200
 const CONTEXT_WINDOW_FALLBACK = 128_000
@@ -573,9 +582,14 @@ async function executeTurn(factory: AgentFactoryLike, input: AgentRunInput): Pro
   }
 }
 
-/** Clamp a caller-supplied output budget into the vendor-safe range. */
-function resolveAgentMaxTokens(value: number | undefined): number {
-  if (value === undefined || !Number.isFinite(value)) return MAX_TOKENS
+/**
+ * Clamp an explicit output budget; `undefined` means "let the Harness decide".
+ *
+ * Returning undefined is deliberate: the provider adapter owns the model's
+ * real cap, and a plugin-side default would silently override it.
+ */
+function resolveAgentMaxTokens(value: number | undefined): number | undefined {
+  if (value === undefined || !Number.isFinite(value)) return undefined
   return Math.min(MAX_TOKENS_CEILING, Math.max(MAX_TOKENS_FLOOR, Math.trunc(value)))
 }
 
@@ -600,9 +614,10 @@ function canRetryTruncated(
 }
 
 /** Human-readable truncation message; names the budget and whether a retry ran. */
-function truncationText(maxTokens: number, retries: number): string {
+function truncationText(maxTokens: number | undefined, retries: number): string {
   const retried = retries > 0 ? '已自动重试一次仍未恢复。' : ''
-  return `本轮输出达到上限（${maxTokens} token），回答或工具参数被截断。${retried}请缩小单次任务后重试。`
+  const budget = maxTokens === undefined ? '模型默认上限' : `${maxTokens} token`
+  return `本轮输出达到上限（${budget}），回答或工具参数被截断。${retried}请缩小单次任务后重试。`
 }
 
 /** Keep the partial answer of a failed turn so a reload still shows it. */
@@ -751,13 +766,14 @@ async function ensureAgent(
     return { live: cached, fresh: false }
   }
 
+  const maxTokens = resolveAgentMaxTokens(input.maxTokens)
+  const agentOptions = {
+    ...(input.model === undefined ? {} : { provider: input.model.provider, model: input.model.model }),
+    // 只有显式配置才覆盖；缺省交给 Harness 用模型自己的上限（DeepSeek 256k）。
+    ...(maxTokens === undefined ? {} : { maxTokens }),
+  }
   const config = {
-    // 预算每轮都带：没有显式 model 时若不传，会退回 provider 适配器的默认值，
-    // 与插件配置不一致；显式传 8192 才能保证设置页与实际请求一致。
-    agentOptions: {
-      ...(input.model === undefined ? {} : { provider: input.model.provider, model: input.model.model }),
-      maxTokens: resolveAgentMaxTokens(input.maxTokens),
-    },
+    ...(Object.keys(agentOptions).length === 0 ? {} : { agentOptions }),
     setup: (agentCtx: AgentSetupContext) => {
       agentCtx.systemPrompt.section({ name: 'rea-workbench', order: 90, text: REA_PROMPT })
       registerWebTools(agentCtx)
@@ -1182,7 +1198,7 @@ function pluginMessage(text: string): AgentMessageLike {
     id: `m-${randomUUID()}`,
     role: 'user',
     content: [{ type: 'text', text }],
-    source: { kind: 'plugin', plugin: 'dsh-rea' },
+    source: { kind: 'plugin:dsh-rea' },
   }
 }
 

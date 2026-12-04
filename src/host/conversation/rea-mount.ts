@@ -247,12 +247,21 @@ async function readBody(context: Context): Promise<BodyRead> {
 }
 
 /** 转给 rea 的 `handleApi`：SSE 走流式回包，其余按 JSON 回包。 */
-async function forwardRoute(context: Context, target: string, body: unknown, controller: AbortController, routeDeps: RouteDeps): Promise<Response> {
+async function forwardRoute(
+  context: Context,
+  target: string,
+  body: unknown,
+  turnController: AbortController,
+  transportController: AbortController,
+  routeDeps: RouteDeps,
+): Promise<Response> {
+  const signal = target.startsWith('/rea/api/chat/stream') ? turnController.signal : transportController.signal
   const response = await handleApi(
-    { method: context.req.method, url: target, ...(body === undefined ? {} : { body }), signal: controller.signal },
+    { method: context.req.method, url: target, ...(body === undefined ? {} : { body }), signal },
     routeDeps,
   )
-  if (response.sse !== undefined) return sseResponse(response.sse, controller)
+  // 两个控制器刻意分开：SSE 取消只关传输；回合由 /chat/cancel 或超时结束。
+  if (response.sse !== undefined) return sseResponse(response.sse, transportController)
   return context.json(response.body as Record<string, unknown>, response.status as 200)
 }
 
@@ -289,9 +298,13 @@ export function mountReaRoutes(app: Hono, routeDeps: RouteDeps): void {
       return context.json({ ok: false, error: { code: ERROR_CODES.INVALID_REQUEST, message: 'request body is not valid JSON' } }, 400)
     }
 
-    const controller = new AbortController()
-    const abort = (): void => controller.abort()
-    context.req.raw.signal.addEventListener('abort', abort, { once: true })
+    const turnController = new AbortController()
+    const transportController = new AbortController()
+    // 客户端断开只影响传输；回合继续跑完并落盘，切回会话能读到结果。
+    const abortTransport = (): void => transportController.abort()
+    context.req.raw.signal.addEventListener('abort', abortTransport, { once: true })
+    // 断开可能发生在监听器挂上之前；补一次同步检查，避免漏掉已取消的请求。
+    if (context.req.raw.signal.aborted) transportController.abort()
     try {
       // 思考档只对真正跑 agent 的流式回合有意义；在转发前记下，避免 vendor 丢字段。
       if (suffix.startsWith('/chat/stream')) {
@@ -301,12 +314,12 @@ export function mountReaRoutes(app: Hono, routeDeps: RouteDeps): void {
           EFFORT_RELAY.remember(record.conversationId, record.reasoningEffort)
         }
       }
-      return await forwardRoute(context, target, read.body, controller, routeDeps)
+      return await forwardRoute(context, target, read.body, turnController, transportController, routeDeps)
     } catch (error) {
       const { status, payload } = errorPayloadOf(error)
       return context.json({ ok: false, error: payload }, status as 400)
     } finally {
-      context.req.raw.signal.removeEventListener('abort', abort)
+      context.req.raw.signal.removeEventListener('abort', abortTransport)
       // 没走到 agent 分支（裸模型/失败）时不能把档位留到下一轮。
       EFFORT_RELAY.take(typeof (read.body as { conversationId?: string } | undefined)?.conversationId === 'string'
         ? String((read.body as { conversationId?: string }).conversationId)
@@ -382,9 +395,5 @@ async function inspectDrives(): Promise<DriveListView> {
   return { drives, desktop }
 }
 
-async function inspectDirectory(dir: string): Promise<DirView> {
-  return inspectDir(dir)
-}
-
-/** 预留给后续 `/jobs` 真实现的启动器（当前未使用，保持适配层完整）。 */
+const inspectDirectory = (dir: string): Promise<DirView> => inspectDir(dir)
 

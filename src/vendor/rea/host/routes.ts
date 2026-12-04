@@ -589,14 +589,17 @@ async function* streamTurn(
   let head = 0
   let wake: (() => void) | null = null
   let finished = false
+  let closed = false
 
   const emit = (frame: string): void => {
+    if (closed) return
     queue.push(frame)
     const resume = wake
     wake = null
     resume?.()
   }
   const send = (event: string, data: unknown): void => {
+    if (closed) return
     emit(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
   }
 
@@ -614,19 +617,26 @@ async function* streamTurn(
       resume?.()
     })
 
-  while (!finished || head < queue.length) {
-    if (head >= queue.length) {
-      queue.length = 0
-      head = 0
-      await new Promise<void>(resolve => {
-        wake = resolve
-      })
+  try {
+    while (!finished || head < queue.length) {
+      if (head >= queue.length) {
+        queue.length = 0
+        head = 0
+        await new Promise<void>(resolve => {
+          wake = resolve
+        })
+      }
+      while (head < queue.length) yield queue[head++] as string
+      if (head >= queue.length) {
+        queue.length = 0
+        head = 0
+      }
     }
-    while (head < queue.length) yield queue[head++] as string
-    if (head >= queue.length) {
-      queue.length = 0
-      head = 0
-    }
+  } finally {
+    // 客户端断开只结束这条 SSE；回合本身继续跑并落盘，不再往已关闭的队列堆帧。
+    closed = true
+    queue.length = 0
+    head = 0
   }
   await task
 }

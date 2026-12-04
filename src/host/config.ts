@@ -13,22 +13,27 @@ export interface DesDesignConfig {
   dataDir: string
   /** 内部追踪开关；默认开，显式 `trace: false` 才关。 */
   trace: boolean
-  /** 单步输出预算（token）；默认 8192，钳制在 1024–32768。 */
-  maxTokens: number
+  /**
+   * 可选的单步输出预算（token）。
+   *
+   * 缺省不传，交给 Harness 使用所选模型自己的 `defaultMaxTokens`
+   * （DeepSeek 为 256000）；只有显式配置才覆盖。这样不会用插件默认值
+   * 把推理模型的输出空间压到比提供商允许的更小。
+   */
+  maxTokens?: number
 }
 
-/** 推理模型要先花预算思考，4096 会在写出任何内容前耗尽，默认抬到 8192。 */
-export const DEFAULT_MAX_TOKENS = 8192
 const MIN_MAX_TOKENS = 1024
-const MAX_MAX_TOKENS = 32768
+/** DeepSeek 公开的单次输出上限；显式配置钳制在此范围内。 */
+const MAX_MAX_TOKENS = 256_000
 
 /**
- * 把配置里的输出预算钳到可用区间；非法值回默认。
+ * 把配置里的输出预算钳到可用区间；未配置时返回 undefined。
  *
  * @param value - Loader 行里的原始值。
  */
-export function clampMaxTokens(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_MAX_TOKENS
+export function clampMaxTokens(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined
   return Math.min(MAX_MAX_TOKENS, Math.max(MIN_MAX_TOKENS, Math.trunc(value)))
 }
 
@@ -57,5 +62,6 @@ export function resolveConfig(
     typeof raw?.dataDir === 'string' && raw.dataDir.trim() !== ''
       ? raw.dataDir
       : join(resolveDshHome(env), 'des-design')
-  return { dataDir, trace: raw?.trace !== false, maxTokens: clampMaxTokens(raw?.maxTokens) }
+  const maxTokens = clampMaxTokens(raw?.maxTokens)
+  return { dataDir, trace: raw?.trace !== false, ...(maxTokens === undefined ? {} : { maxTokens }) }
 }
