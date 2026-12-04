@@ -10,6 +10,7 @@ import type { NavMode } from './nav.js'
 import { findPage, navMode, PAGES } from './nav.js'
 import { createStage } from './stage.js'
 import { createCanvasHost } from './canvas/view.js'
+import { needsPageLayer } from './canvas-layer.js'
 import type { PptClient } from './ppt/client.js'
 import type { StationClient } from './station/client.js'
 import type { ChatClient } from './conversation/chat-client.js'
@@ -278,7 +279,10 @@ function renderPanelFrame(deps: PanelDeps, snapshot: ReturnType<PanelStore['get'
      { className: 'dsd-scroll', 'data-page': page.id as PageId, 'data-fill': String(fill), 'data-reduced': String(prefersReduced()), 'data-canvas': String(onCanvas) },
      // 画布宿主放在面板层、且不随页面 key 重建：切页只改 display，300ms 防抖窗口不会被打断。
      el(deps, CanvasHost, { visible: onCanvas }),
-     el(deps, 'div', { className: 'dsd-page-enter', key: page.id, 'data-chat': String(page.id === 'home'), 'data-fill': String(fill) }, content),
+     // 画布页整页就是宿主：再叠一层空的页面层会盖住 iframe，把所有点击吃掉（见 canvas-layer.ts）。
+     needsPageLayer(page.id)
+       ? el(deps, 'div', { className: 'dsd-page-enter', key: page.id, 'data-chat': String(page.id === 'home'), 'data-fill': String(fill) }, content)
+       : null,
     ),
    ),
   ),

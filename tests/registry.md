@@ -140,4 +140,4 @@
 | `src/shared` | unit | node | `tests/unit/ppt-stage.test.mjs` | fast, isolated |
 | `src/cli` | unit | node | `tests/unit/ppt01-cli.test.mjs` | fast, tmpdir, isolated, needs-host |
 | `src/host` | e2e | node | `tests/e2e/ppt-flow.test.mjs` | slow, tmpdir, needs-host |
-
+| `src/client` | unit | node | `tests/unit/canvas-page-layer.test.mjs` | fast, isolated |

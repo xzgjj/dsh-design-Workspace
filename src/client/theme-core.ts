@@ -272,6 +272,8 @@ export const CORE_CSS = `.dsd-root {
   background: var(--dsd-surface); }
 /* P29：画布宿主常驻面板层。只在画布页绝对铺满；其它页面整块 display:none，不留任何占位。 */
 .dsd-scroll[data-canvas="true"] { position: relative; overflow: hidden; }
+/* P30：画布页不渲染页面层（见 canvas-layer.ts）；这里再兜一层，避免任何页面层残留在宿主之上吃掉点击。 */
+.dsd-scroll[data-canvas="true"] > .dsd-page-enter { pointer-events: none; }
 .dsd-canvas-stage[data-visible="false"] { display: none; }
 .dsd-scroll[data-canvas="true"] .dsd-canvas-stage { position: absolute; inset: 0; height: auto; min-height: 0;
   padding: 0; background: var(--dsd-bg); }

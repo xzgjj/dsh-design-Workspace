@@ -251,6 +251,8 @@ for (const [entry, outfile] of [
   ['src/shared/canvas-save.ts', 'lib/canvas-save.js'],
   ['src/client/open-work.ts', 'lib/open-work.js'],
   ['src/client/nav.ts', 'lib/nav.js'],
+  // 画布页是否叠页面层的纯决策（P30 命中层修复）：单独成包，单测直接 import。
+  ['src/client/canvas-layer.ts', 'lib/canvas-layer.js'],
   ['src/shared/web-samples.ts', 'lib/web-samples.js'],
   ['src/shared/annotation-brief.ts', 'lib/annotation-brief.js'],
   ['src/client/web/dispatch-chat.ts', 'lib/web-dispatch.js'],
