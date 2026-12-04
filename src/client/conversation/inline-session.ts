@@ -138,6 +138,65 @@ function useRefresh(
   }
 }
 
+/** 用户停止：先本地中止，再把已生成的部分固化成「已停止」回合。 */
+function makeStop(args: {
+ runner: ReturnType<typeof useSendRunner>
+ conversationId: string
+ liveRef: { current: LiveView }
+ writeLive: (next: LiveView) => void
+ setTurns: (next: TurnView[] | ((previous: TurnView[]) => TurnView[])) => void
+}): () => void {
+ return (): void => {
+  args.runner.stop(args.conversationId)
+  const partial = liveTurnOf(args.liveRef.current, 'interrupted')
+  if (partial !== null) args.setTurns(previous => appendTurn(previous, partial))
+  args.writeLive(IDLE_LIVE)
+ }
+}
+
+/**
+ * 发送：默认发草稿；传入文本时发该文本并保留草稿。
+ *
+ * 后者给批注/示例卡这类"外部写入"用，不能把用户正在打的草稿清掉。
+ */
+function makeSend(args: {
+ deps: InlineChatDeps
+ conversationId: string
+ runner: ReturnType<typeof useSendRunner>
+ seqRef: { current: number }
+ liveRef: { current: LiveView }
+ sink: InlineSink
+ writeLive: (next: LiveView) => void
+ setTurns: (next: TurnView[] | ((previous: TurnView[]) => TurnView[])) => void
+ setFailure: (message: string) => void
+ draftState: ReturnType<typeof useInlineDraft>
+}): (text?: string) => void {
+ const { deps } = args
+ return (text?: string): void => {
+  const message = (text === undefined ? args.draftState.draftRef.current : text).trim()
+  if (message === '') return
+  args.seqRef.current += 1
+  const started = args.runner.start({
+   message,
+   conversationId: args.conversationId,
+   onFrame: frame => applyInline(frame, deps, args.sink),
+   onFail: detail => {
+    const partial = liveTurnOf(args.liveRef.current, 'error')
+    if (partial !== null) args.setTurns(previous => appendTurn(previous, partial))
+    args.writeLive(IDLE_LIVE)
+    args.setFailure(detail)
+   },
+   onStart: () => {
+    args.setFailure('')
+    args.writeLive(startLive(Date.now()))
+    args.sink.append(pendingTurn('user', message))
+    if (text === undefined) args.draftState.writeDraft('')
+   },
+  })
+  if (!started) args.setFailure(deps.t('chat.live.busy'))
+ }
+}
+
 /** 内联对话状态机：载入历史、接流式帧、发送与取消。 */
 export function useInline(deps: InlineChatDeps, controlled: InlineSessionView | null) {
   const React = deps.React
@@ -190,42 +249,8 @@ export function useInline(deps: InlineChatDeps, controlled: InlineSessionView | 
     refresh,
   }
 
-  /** 用户停止：先本地中止，再把已生成的部分固化成「已停止」回合。 */
-  const stop = (): void => {
-    runner.stop(conversationId)
-    const partial = liveTurnOf(liveRef.current, 'interrupted')
-    if (partial !== null) setTurns(previous => appendTurn(previous, partial))
-    writeLive(IDLE_LIVE)
-  }
-
-  /**
-   * 发送：默认发草稿；传入文本时发该文本并保留草稿。
-   *
-   * 后者给批注/示例卡这类"外部写入"用，不能把用户正在打的草稿清掉。
-   */
-  const send = (text?: string): void => {
-    const message = (text === undefined ? draftState.draftRef.current : text).trim()
-    if (message === '') return
-    seqRef.current += 1
-    const started = runner.start({
-      message,
-      conversationId,
-      onFrame: frame => applyInline(frame, deps, sink),
-      onFail: detail => {
-        const partial = liveTurnOf(liveRef.current, 'error')
-        if (partial !== null) setTurns(previous => appendTurn(previous, partial))
-        writeLive(IDLE_LIVE)
-        setFailure(detail)
-      },
-      onStart: () => {
-        setFailure('')
-        writeLive(startLive(Date.now()))
-        sink.append(pendingTurn('user', message))
-        if (text === undefined) draftState.writeDraft('')
-      },
-    })
-    if (!started) setFailure(deps.t('chat.live.busy'))
-  }
+  const stop = makeStop({ runner, conversationId, liveRef, writeLive, setTurns })
+  const send = makeSend({ deps, conversationId, runner, seqRef, liveRef, sink, writeLive, setTurns, setFailure, draftState })
 
   return {
     conversationId,
