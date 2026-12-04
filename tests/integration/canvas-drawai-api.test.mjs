@@ -106,7 +106,9 @@ test('版本对不上就 409 revision conflict，绝不覆盖', async () => {
     await post({ path, revision: opened.body.revision, doc: EMPTY })
     const stale = await post({ path, revision: 'deadbeef0000', doc: EMPTY })
     assert.equal(stale.status, 409)
-    assert.equal(stale.body.error.message, 'revision conflict')
+    // P29：错误回执改成 vendor 认的字符串 error + 我方 code，画布不会显示 [object Object]。
+    assert.equal(stale.body.error, 'revision conflict')
+    assert.equal(stale.body.code, 'REVISION_CONFLICT')
   })
 })
 
@@ -123,7 +125,8 @@ test('缺 x-drawai-save 头直接 403', async () => {
   await withApp(async ({ post }) => {
     const refused = await post({ action: 'read' }, { 'content-type': 'application/json' })
     assert.equal(refused.status, 403)
-    assert.equal(refused.body.error.code, 'FORBIDDEN')
+    assert.equal(refused.body.error, '缺少画布保存请求头')
+    assert.equal(refused.body.code, 'FORBIDDEN')
   })
 })
 
@@ -132,7 +135,8 @@ test('生成类动作明确 422，不静默成功', async () => {
     for (const action of ['imagegen-generate', 'media-generate', 'drawing-task-create']) {
       const result = await post({ action })
       assert.equal(result.status, 422, action)
-      assert.equal(result.body.error.code, 'OP_UNSUPPORTED')
+      assert.equal(result.body.code, 'OP_UNSUPPORTED')
+      assert.match(result.body.error, /未启用该画布动作/)
     }
   })
 })

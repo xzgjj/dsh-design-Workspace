@@ -270,6 +270,23 @@ export const CORE_CSS = `.dsd-root {
 .dsd-canvas-note { margin: 0; font-size: 12px; color: var(--dsd-text-3); flex: 0 0 auto; }
 .dsd-canvas-frame { flex: 1 1 0; width: 100%; min-height: 0; height: auto; display: block; border: 0; border-radius: 0;
   background: var(--dsd-surface); }
+/* P29：画布宿主常驻面板层。只在画布页绝对铺满；其它页面整块 display:none，不留任何占位。 */
+.dsd-scroll[data-canvas="true"] { position: relative; overflow: hidden; }
+.dsd-canvas-stage[data-visible="false"] { display: none; }
+.dsd-scroll[data-canvas="true"] .dsd-canvas-stage { position: absolute; inset: 0; height: auto; min-height: 0;
+  padding: 0; background: var(--dsd-bg); }
+.dsd-canvas-bar-gap { flex: 1 1 auto; }
+.dsd-canvas-badge { height: 22px; padding: 0 9px; border: 1px solid var(--dsd-line); border-radius: 999px;
+  background: var(--dsd-surface); color: var(--dsd-text-3); font: inherit; font-size: 11.5px; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 42ch; }
+.dsd-canvas-badge[data-tone="ok"] { color: var(--dsd-text-2); border-color: var(--dsd-line); }
+.dsd-canvas-badge[data-tone="busy"] { color: var(--dsd-warn); border-color: var(--dsd-warn); }
+.dsd-canvas-badge[data-tone="bad"] { color: var(--dsd-danger); border-color: var(--dsd-danger-line); background: var(--dsd-danger-bg); }
+.dsd-canvas-inspect { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; font-size: 11.5px; color: var(--dsd-text-3); }
+.dsd-canvas-path { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsd-canvas-meta { flex: 0 0 auto; }
+.dsd-canvas-confirm { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.dsd-canvas-confirm .dsd-canvas-note { color: var(--dsd-danger); }
 .dsd-settings-tab { display: grid; gap: 20px; max-width: 560px; padding: 4px 2px 32px; }
 .dsd-settings-title { margin: 0; font-size: 15px; font-weight: 600; }
 .dsd-settings-group { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--dsd-line); }

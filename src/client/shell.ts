@@ -9,6 +9,7 @@ import type { PageDef, PageId } from './nav.js'
 import type { NavMode } from './nav.js'
 import { findPage, navMode, PAGES } from './nav.js'
 import { createStage } from './stage.js'
+import { createCanvasHost } from './canvas/view.js'
 import type { PptClient } from './ppt/client.js'
 import type { StationClient } from './station/client.js'
 import type { ChatClient } from './conversation/chat-client.js'
@@ -252,10 +253,11 @@ function usePanelEffects(deps: PanelDeps, chrome: { pillsReady: boolean; mounted
 }
 
 /** 外壳骨架：导航 + 顶栏 + 滚动区；离线提示与设置浮层按状态挂载。 */
-function renderPanelFrame(deps: PanelDeps, snapshot: ReturnType<PanelStore['get']>, page: ReturnType<typeof findPage>, content: unknown, Settings: unknown): unknown {
+function renderPanelFrame(deps: PanelDeps, snapshot: ReturnType<PanelStore['get']>, page: ReturnType<typeof findPage>, content: unknown, Settings: unknown, CanvasHost: unknown): unknown {
  // 工位组满高：开始页四站 + 结构/卡片/文字编辑页；PPT 编辑页保持自己的栅格。
  // 首页、作品库与画布不加这层，避免改变已验收的版式。
  const fill = page.group === 'station' && (snapshot.selectedProject === null || page.id === 'page' || page.id === 'card' || page.id === 'text')
+ const onCanvas = page.id === 'canvas'
  return el(
   deps,
   'div',
@@ -273,7 +275,9 @@ function renderPanelFrame(deps: PanelDeps, snapshot: ReturnType<PanelStore['get'
     el(
      deps,
      'div',
-     { className: 'dsd-scroll', 'data-page': page.id as PageId, 'data-fill': String(fill), 'data-reduced': String(prefersReduced()) },
+     { className: 'dsd-scroll', 'data-page': page.id as PageId, 'data-fill': String(fill), 'data-reduced': String(prefersReduced()), 'data-canvas': String(onCanvas) },
+     // 画布宿主放在面板层、且不随页面 key 重建：切页只改 display，300ms 防抖窗口不会被打断。
+     el(deps, CanvasHost, { visible: onCanvas }),
      el(deps, 'div', { className: 'dsd-page-enter', key: page.id, 'data-chat': String(page.id === 'home'), 'data-fill': String(fill) }, content),
     ),
    ),
@@ -287,6 +291,13 @@ export function createPanel(deps: PanelDeps): unknown {
  const Conversation = createConversationPage({ React: deps.React, t: deps.t, fetchImpl: deps.fetchImpl, ...(deps.chat === undefined ? {} : { chat: deps.chat }), ...(deps.sessions === undefined ? {} : { sessions: deps.sessions }) })
  const Works = createWorks(deps)
  const Stage = createStage({ React: deps.React, t: deps.t, store: deps.store, fetchImpl: deps.fetchImpl, ppt: deps.ppt, station: deps.station, ...(deps.chat === undefined ? {} : { chat: deps.chat }), ...(deps.sessions === undefined ? {} : { sessions: deps.sessions }), ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }) })
+ // 画布宿主只建一次：整块面板挂载期内它常驻，切页只切可见性。
+ const CanvasHost = createCanvasHost({
+  React: deps.React,
+  t: deps.t,
+  store: deps.store,
+  ...(deps.fetchImpl === undefined ? {} : { fetchImpl: deps.fetchImpl }),
+ })
  const Settings = createSettingsPage({
   React: deps.React,
   t: deps.t,
@@ -302,7 +313,7 @@ export function createPanel(deps: PanelDeps): unknown {
   const snapshot = deps.store.get()
   const page = findPage(snapshot.page)
   const content = renderPage(deps, page, Conversation, Works, Stage)
-  return renderPanelFrame(deps, snapshot, page, content, Settings)
+  return renderPanelFrame(deps, snapshot, page, content, Settings, CanvasHost)
  }
 }
 

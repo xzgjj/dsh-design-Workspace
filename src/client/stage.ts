@@ -9,7 +9,6 @@
 import { findPage, showsStationStart, type PageId } from './nav.js'
 import { emptyPayload } from '../shared/station-payload.js'
 import { createPptWorkbench } from './ppt/workbench.js'
-import { createCanvasWorkbench } from './canvas/view.js'
 import type { PptClient, StyleCatalogView } from './ppt/client.js'
 import { createStationWorkbench } from './station/view.js'
 import type { StationClient } from './station/client.js'
@@ -473,7 +472,9 @@ export function createStage(deps: StageDeps): unknown {
   page: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, fetchImpl: deps.fetchImpl, kind: 'page', ...chatPart, ...sessionPart, ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }) }),
   card: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, fetchImpl: deps.fetchImpl, kind: 'card', ...chatPart, ...sessionPart }),
   text: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, fetchImpl: deps.fetchImpl, kind: 'text', ...chatPart, ...sessionPart }),
-  canvas: createCanvasWorkbench({ React: deps.React, t: deps.t, store: deps.store }),
+  // 画布不在这里渲染：它的 iframe 常驻在面板层（`shell.ts`），这里只留一个空位，
+  // 否则切页会随 `key` 一起销毁 iframe，把 300ms 防抖窗口里的改动吃掉。
+  canvas: () => null,
  }
  return function Stage(): unknown {
   const snapshot = deps.store.get()

@@ -176,10 +176,17 @@ function composeBody() {
   )
 }
 
-/** 挂载层：只提供 React 与网关地址，不注册任何插槽（W-3）。 */
+/**
+ * 挂载层：只提供 React 与网关地址，不注册任何插槽（W-3）。
+ *
+ * 保存桥（P29）在这里装配：它在 `__setClient` 之前接管 `client.timeout` 与
+ * `window.fetch` 的保存通道，vendor 源码一行不改（哈希守护照旧）。
+ */
 function wrapper(body) {
   return `import React from 'react'
 import { createRoot } from 'react-dom/client'
+import { attachSaveBridgeLifecycle, createSaveBridge } from './src/canvas-drawai/save-bridge.js'
+import { CANVAS_READY, CANVAS_SAVE_ENDPOINT } from './src/shared/canvas-save.js'
 
 const __factory = (require) => {
   const module = { exports: {} }
@@ -201,16 +208,34 @@ __style.setAttribute('data-plugin', 'des-design/canvas-drawai')
 __style.textContent = __canvas.CSS
 document.head.appendChild(__style)
 
+// 目标路径与所属工程由宿主页面注入；空串表示"还没有文档"，画布显示新建/打开的空态。
+const __target = (window && window.__DSD_CANVAS_TARGET__) || ''
+const __project = (window && window.__DSD_CANVAS_PROJECT__) || ''
+
+// 先拿住原始 fetch，再换成"只观察保存端点"的那条通道：其余请求逐字节直通。
+const __rawFetch = window.fetch.bind(window)
+const __bridge = createSaveBridge({
+  endpoint: CANVAS_SAVE_ENDPOINT,
+  post: (message) => {
+    if (window.parent !== window) window.parent.postMessage(message, window.location.origin)
+  },
+  fetchImpl: (input, init) => __rawFetch(input, init),
+  setTimeout: (handler, ms) => setTimeout(handler, ms),
+  clearTimeout: (handle) => clearTimeout(handle),
+})
+__bridge.setTarget({ path: __target, projectId: __project })
+window.fetch = (input, init) => __bridge.fetch(String(input), init)
+attachSaveBridgeLifecycle(__bridge, window)
+if (window.parent !== window) window.parent.postMessage({ type: CANVAS_READY }, window.location.origin)
+
 // 只实现画布真正用到的那几个：防抖定时器与 interval；不注入 ctx，避免把 DSH 概念拖进来。
 __mod.__setClient({
-  timeout(fn, ms) { const id = setTimeout(fn, ms); return () => clearTimeout(id) },
+  timeout(fn, ms) { return __bridge.timeout(fn, ms) },
   interval(fn, ms) { const id = setInterval(fn, ms); return () => clearInterval(id) },
   get() { return undefined },
 })
 
 const __root = document.getElementById('root')
-// 目标路径由宿主页面注入；空串表示"还没有文档"，此时画布显示新建/打开的空态，而不是卡住。
-const __target = (window && window.__DSD_CANVAS_TARGET__) || ''
 const __address = __target === '' ? '' : 'dsh-resource://file/' + encodeURI(__target)
 if (__root !== null) {
   createRoot(__root).render(
