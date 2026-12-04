@@ -15,6 +15,7 @@
 
 import { CORE_CSS } from './theme-core.js'
 import { PANEL_CSS } from './theme-panels.js'
+import { PPT_GLASS_CSS } from './ppt-glass.js'
 
 /**
  * P18 开始页收口样式，放在最后确保覆盖旧规则：
@@ -33,4 +34,5 @@ const START_CSS = `
 /** 拼成一份完整样式表，由 entry 注入一次。 */
 export const CSS = `${CORE_CSS}
 ${PANEL_CSS}
+${PPT_GLASS_CSS}
 ${START_CSS}`

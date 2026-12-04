@@ -181,22 +181,27 @@ function titleField(el: El, t: Translate, fields: NewProjectFields, isPpt: boole
   )
 }
 
-/** PPT 四个字段：蓝图/范本、主题、大纲（带示例）、参考 pptx。 */
+/** PPT 三个字段区：风格三连（蓝图/范本/主题）→ 大纲或文件路径，按来源只显示相关的。 */
 function pptFieldsOf(el: El, t: Translate, fields: NewProjectFields, patch: (value: Partial<NewProjectFields>) => void, styles: StyleList | undefined): unknown[] {
   const blueprints = [{ id: 'auto', name: t('new.blueprint.auto') }, ...(styles?.blueprints ?? []).map(item => ({ id: item.id, name: item.name }))]
   const themes = [{ id: 'default', name: t('new.theme.auto') }, ...(styles?.themes ?? []).map(item => ({ id: item.id, name: item.name }))]
-  return [
+  const style: unknown[] = [
     el('div', { className: 'dsd-new-row', key: 'blueprint' },
       fieldOf(el, t('new.blueprint'), select(el, fields.blueprintId, blueprints, value => patch({ blueprintId: value }))),
       fieldOf(el, t('new.template'), select(el, fields.templateId, Object.entries(DENSITY_LABELS).map(([id, name]) => ({ id, name })), value => patch({ templateId: value }))),
     ),
     fieldOf(el, t('new.theme'), select(el, fields.themeId, themes, value => patch({ themeId: value }))),
+  ]
+  if (fields.source !== 'blueprint') {
+    return [...style, fieldOf(el, t('new.file'), inputOf(el, fields.file, t('new.file.placeholder'), value => patch({ file: value })))]
+  }
+  return [
+    ...style,
     el('label', { className: 'dsd-new-field', key: 'outline' },
       el('span', { className: 'dsd-new-label' }, t('new.outline')),
       areaOf(el, fields.outline, '## 分页标题\n- 要点', 6, value => patch({ outline: value })),
       el('button', { type: 'button', className: 'dsd-new-link', onClick: () => patch({ outline: SAMPLE_OUTLINE }) }, t('new.outline.sample')),
     ),
-    fieldOf(el, t('new.file'), inputOf(el, fields.file, t('new.file.placeholder'), value => patch({ file: value }))),
   ]
 }
 
@@ -221,18 +226,24 @@ function stationFieldsOf(el: El, t: Translate, fields: NewProjectFields, patch: 
   ]
 }
 
-function tabsOf(el: El, t: Translate, fields: NewProjectFields, patch: (value: Partial<NewProjectFields>) => void): unknown {
-  const tab = (id: NewSource, label: string): unknown => el('button', {
+/**
+ * 来源分段控件：三选一常显，切换只改 `source`，不重排页面高度。
+ *
+ * 用既有 `new.tab.*` 文案，不新增 key；`role=group` + `aria-pressed` 让读屏能听到当前选中。
+ */
+function sourcesOf(el: El, t: Translate, fields: NewProjectFields, patch: (value: Partial<NewProjectFields>) => void): unknown {
+  const item = (id: NewSource, label: string): unknown => el('button', {
     key: id,
     type: 'button',
-    className: 'dsd-new-tab',
+    className: 'dsd-new-seg-btn',
     'data-active': String(fields.source === id),
+    'aria-pressed': String(fields.source === id),
     onClick: () => patch({ source: id }),
   }, label)
-  return el('div', { className: 'dsd-new-tabs', role: 'tablist' },
-    tab('blueprint', t('new.tab.blueprint')),
-    tab('import', t('new.tab.import')),
-    tab('pptx', t('new.tab.pptx')),
+  return el('div', { className: 'dsd-new-seg', role: 'group' },
+    item('blueprint', t('new.tab.blueprint')),
+    item('import', t('new.tab.import')),
+    item('pptx', t('new.tab.pptx')),
   )
 }
 
@@ -261,7 +272,7 @@ export function createNewProjectDialog(deps: NewProjectDialogDeps) {
 
     const body = isPpt ? pptFieldsOf(el, t, fields, patch, deps.styles) : stationFieldsOf(el, t, fields, patch)
     const panel = deps.variant === 'dialog' ? false : true
-    const card = el('div', { className: 'dsd-new-card' },
+    const card = el('div', { className: 'dsd-new-card', 'data-glass': 'true' },
       el('header', { className: 'dsd-new-head' },
         panel ? null : el('h2', { id: 'dsd-new-title' }, t(isPpt ? 'new.head.ppt' : 'new.head.station')),
         el('button', {
@@ -271,12 +282,12 @@ export function createNewProjectDialog(deps: NewProjectDialogDeps) {
           'aria-label': t('new.close'),
         }, '×'),
       ),
-      isPpt ? tabsOf(el, t, fields, patch) : null,
       el('p', { className: 'dsd-new-hint' }, t(isPpt ? 'new.hint.ppt' : 'new.hint.station')),
+      isPpt ? sourcesOf(el, t, fields, patch) : null,
       el('div', { className: 'dsd-new-body' }, titleField(el, t, fields, isPpt, patch), ...body),
       error === '' ? null : el('p', { className: 'dsd-error', role: 'alert' }, error),
       el('footer', { className: 'dsd-new-foot' },
-        el('button', { type: 'button', className: 'dsd-btn dsd-btn-primary', onClick: submit }, t(isPpt ? 'new.submit.ppt' : 'new.submit')),
+        el('button', { type: 'button', className: 'dsd-btn dsd-btn-primary dsd-new-cta', onClick: submit }, t(isPpt ? 'new.submit.ppt' : 'new.submit')),
         el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', onClick: deps.onClose }, t('new.cancel')),
       ),
     )
