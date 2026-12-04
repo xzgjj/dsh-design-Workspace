@@ -55,3 +55,10 @@ test('双击改字与安全区在同一条链路里注册', async () => {
   assert.match(text, /pick/)
   assert.match(text, /dsd-wb-safe/)
 })
+
+test('应用方式可切换，默认预览确认', async () => {
+  const code = decode(await bundle())
+  assert.ok(code.includes('预览确认'))
+  assert.ok(code.includes('直接应用'))
+  assert.ok(code.includes('dsd.ppt.applyMode'))
+})

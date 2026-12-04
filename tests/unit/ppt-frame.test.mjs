@@ -8,6 +8,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import { injectFrameBridge, frameUrl, frameHash, FRAME_BRIDGE_SRC } from '../../lib/host/index.js'
+import { BRIDGE_JS } from '../../lib/host/index.js'
 
 const PAGE = '<html><body><main id="deck"></main></body></html>'
 
@@ -46,4 +47,11 @@ test('帧地址按 1 起深链，非法页号不拼 hash', () => {
 
 test('桥地址是可核对常量', () => {
   assert.equal(FRAME_BRIDGE_SRC, '/des-design/api/ppt01/bridge.js')
+})
+
+test('内联桥：blob 文档里不带 src，脚本正文就在标签里', () => {
+  const out = injectFrameBridge(PAGE, { deckId: 'd1', js: BRIDGE_JS })
+  assert.match(out, /<script data-dsd-ppt-bridge data-readonly="false" data-deck-id="d1">/)
+  assert.ok(!out.includes('src="/des-design/api/ppt01/bridge.js"'))
+  assert.ok(out.includes('window.__dsdGoto = goto'))
 })

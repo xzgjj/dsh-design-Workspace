@@ -7,8 +7,9 @@
  */
 
 export const PPT_WORKBENCH_CSS = `
-.dsd-wb-host { position: relative; display: block; min-height: 640px; }
-.dsd-wb { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: stretch; min-height: 620px; height: 100%; }
+.dsd-wb-host { position: relative; display: block; min-height: 640px; overflow: auto; }
+/* 最小可排版尺寸：320 对话轨 + 五页签 + 一页画面；再窄就让外层滚动，不把布局压塌。 */
+.dsd-wb { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: stretch; min-width: 1080px; min-height: 640px; height: 100%; }
 .dsd-wb-empty { display: block; padding: 48px 0; color: var(--dsd-text-3); font-size: 14px; }
 .dsd-wb-rail { position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 12px; border: 1px solid rgba(27,26,23,0.08); border-radius: 16px; background: rgba(255,255,255,0.72); backdrop-filter: blur(20px) saturate(120%); -webkit-backdrop-filter: blur(20px) saturate(120%); box-shadow: 0 1px 2px rgba(27,26,23,0.04); overflow: hidden; }
 .dsd-wb-thread { display: flex; flex-direction: column; flex: 1; min-height: 0; }
@@ -33,16 +34,16 @@ export const PPT_WORKBENCH_CSS = `
 .dsd-wb-film { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 10px; border: 1px solid rgba(27,26,23,0.07); border-radius: 14px; background: rgba(255,255,255,0.6); }
 .dsd-wb-film-head { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--dsd-text-3); }
 .dsd-wb-film-head .dsd-mini-chip { margin-left: auto; }
-.dsd-wb-film-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
-.dsd-wb-card { position: relative; flex: 0 0 auto; width: 200px; padding: 6px; border: 1px solid rgba(27,26,23,0.08); border-radius: 12px; background: #FFFFFF; transition: transform 180ms ease, border-color 180ms ease; }
+.dsd-wb-film-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; padding-bottom: 4px; }
+.dsd-wb-card { position: relative; width: auto; min-width: 0; padding: 6px; border: 1px solid rgba(27,26,23,0.08); border-radius: 12px; background: #FFFFFF; transition: transform 180ms ease, border-color 180ms ease; }
 .dsd-wb-card:hover { transform: translateY(-1px); border-color: rgba(27,26,23,0.16); }
 .dsd-wb-card[data-active="true"] { border-color: var(--dsd-line-strong); box-shadow: 0 0 0 1px var(--dsd-line-strong); }
 .dsd-wb-card-hit { display: block; width: 100%; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
 .dsd-wb-card-num { display: block; font-size: 10px; color: var(--dsd-text-4); font-variant-numeric: tabular-nums; margin-bottom: 4px; }
-.dsd-wb-card-viewport { position: relative; display: block; width: 186px; height: 104.625px; overflow: hidden; border-radius: 8px; border: 1px solid var(--dsd-line); background: #FFFFFF; }
+.dsd-wb-card-viewport { position: relative; display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px; border: 1px solid var(--dsd-line); background: #FFFFFF; }
 .dsd-wb-card-fallback { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 12px; color: var(--dsd-text-4); }
 .dsd-wb-frame { border: 0; background: #FFFFFF; }
-.dsd-wb-thumb-frame { width: 960px; height: 540px; transform: scale(0.19375); transform-origin: top left; pointer-events: none; }
+.dsd-wb-thumb-frame { position: absolute; top: 0; left: 50%; width: 960px; height: 540px; transform: translateX(-50%) scale(0.195); transform-origin: top center; pointer-events: none; }
 .dsd-wb-card-meta { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; }
 .dsd-wb-card-title { flex: 1; font-size: 12px; color: var(--dsd-text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsd-wb-card-layout { font-size: 10px; color: var(--dsd-text-4); }
@@ -55,7 +56,7 @@ export const PPT_WORKBENCH_CSS = `
 .dsd-wb-dir { display: flex; flex-direction: column; gap: 2px; max-height: 100%; overflow: auto; padding: 4px; border: 1px solid rgba(27,26,23,0.07); border-radius: 12px; background: rgba(255,255,255,0.6); }
 .dsd-wb-dir-item { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 6px; padding: 6px; border: 0; border-radius: 8px; background: transparent; text-align: left; font-size: 11px; color: var(--dsd-text-3); cursor: pointer; }
 .dsd-wb-dir-item[data-active="true"] { background: #FFFFFF; color: var(--dsd-text-1); }
-.dsd-wb-stage { position: relative; width: 100%; max-width: 960px; margin: 0 auto; border: 1px solid var(--dsd-line); border-radius: 12px; background: #FFFFFF; overflow: hidden; }
+.dsd-wb-stage { position: relative; width: 100%; max-width: 960px; max-height: 62vh; margin: 0 auto; border: 1px solid var(--dsd-line); border-radius: 12px; background: #FFFFFF; overflow: hidden; }
 .dsd-wb-stage iframe { width: 100%; height: 100%; display: block; }
 .dsd-wb-stage-main { flex: 1; }
 .dsd-wb-stage-empty { display: flex; align-items: center; justify-content: center; min-height: 220px; border: 1px dashed var(--dsd-line); border-radius: 12px; color: var(--dsd-text-4); font-size: 12px; }
@@ -121,6 +122,10 @@ export const PPT_WORKBENCH_CSS = `
 .dsd-wb-bar { position: relative; display: flex; align-items: center; gap: 8px; height: 22px; }
 .dsd-wb-bar-fill { display: block; height: 10px; border-radius: 999px; background: #1B1A17; opacity: 0.82; }
 .dsd-wb-bar-label { font-size: 11px; color: var(--dsd-text-3); white-space: nowrap; }
+@media (max-width: 1220px) {
+  .dsd-wb { grid-template-columns: 300px minmax(0, 1fr); gap: 12px; }
+  .dsd-wb-stage-row { grid-template-columns: minmax(0, 1fr) 260px; }
+}
 @media (max-width: 1080px) {
   .dsd-wb { grid-template-columns: 280px minmax(0, 1fr); }
   .dsd-wb-stage-row { grid-template-columns: minmax(0, 1fr); }

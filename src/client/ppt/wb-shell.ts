@@ -30,6 +30,9 @@ export interface WbShellContext {
   onUndo: () => void
   onExport: () => void
   onRefresh: () => void
+  /** 应用方式：直接应用 / 预览确认。 */
+  applyMode: 'preview' | 'direct'
+  onToggleMode: () => void
   /** 左轨内容（对话或空态提示）。 */
   rail: unknown
   body: unknown
@@ -75,6 +78,7 @@ export function wbShell(context: WbShellContext): unknown {
         el('div', { className: 'dsd-wb-actions' },
           el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', disabled: context.busy, onClick: context.onRefresh }, '刷新画面'),
           el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', disabled: context.busy, onClick: context.onUndo }, '撤销'),
+          el('button', { type: 'button', className: 'dsd-btn dsd-btn-quiet', 'aria-label': '切换应用方式', onClick: context.onToggleMode }, context.applyMode === 'direct' ? '直接应用' : '预览确认'),
           el('button', { type: 'button', className: 'dsd-btn dsd-btn-primary', disabled: context.busy, onClick: context.onExport }, '导出'),
         ),
       ),

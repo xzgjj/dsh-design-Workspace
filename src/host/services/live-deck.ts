@@ -11,6 +11,7 @@ import { join } from 'node:path'
 
 import type { Deck, Project } from '../../shared/contract.js'
 import { injectFrameBridge } from '../../shared/ppt-frame.js'
+import { BRIDGE_JS } from './ppt-bridge-script.js'
 import { DesDesignError } from '../errors.js'
 import { projectDirectory, readProject } from '../repository/project-repo.js'
 import type { EngineAdapter } from '../adapters/engine.js'
@@ -74,7 +75,7 @@ export class LiveDeckService {
       const result = await this.engine.build({ outputDir, deck })
       if (!result.ok || result.files.html === '') throw new DesDesignError('RENDER_FAILED', '引擎未生成可嵌入的画面')
       const raw = await readFile(result.files.html, 'utf8')
-      const entry: CachedFrame = { revision, html: injectFrameBridge(raw, { deckId: id }) }
+      const entry: CachedFrame = { revision, html: injectFrameBridge(raw, { deckId: id, js: BRIDGE_JS }) }
       this.cache.set(`${id}:${revision}`, entry)
       if (this.cache.size > CACHE_LIMIT) this.cache.delete(this.cache.keys().next().value as string)
       return entry

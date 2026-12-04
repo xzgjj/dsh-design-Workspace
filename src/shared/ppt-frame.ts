@@ -22,6 +22,8 @@ export interface FrameBridgeOptions {
   readOnly?: boolean
   /** 覆盖桥脚本地址（测试与离线包用）。 */
   src?: string
+  /** 直接内联脚本全文：blob: 文档里拿不到同源模块，内联最稳。 */
+  js?: string
 }
 
 function escapeAttr(value: string): string {
@@ -39,9 +41,11 @@ export function injectFrameBridge(html: string, options: FrameBridgeOptions = {}
   if (html.includes(MARKER)) return html
   const src = options.src ?? FRAME_BRIDGE_SRC
   const deckId = (options.deckId ?? '').replace(DECK_ID_SAFE, '').slice(0, 64)
-  const attrs = [`${MARKER}`, `src="${escapeAttr(src)}"`, 'defer', `data-readonly="${options.readOnly === true ? 'true' : 'false'}"`]
+  const inline = options.js !== undefined && options.js !== ''
+  const attrs = inline ? [`${MARKER}`, `data-readonly="${options.readOnly === true ? 'true' : 'false'}"`] : [`${MARKER}`, `src="${escapeAttr(src)}"`, 'defer', `data-readonly="${options.readOnly === true ? 'true' : 'false'}"`]
   if (deckId !== '') attrs.push(`data-deck-id="${escapeAttr(deckId)}"`)
-  const tag = `<script ${attrs.join(' ')}></script>`
+  const body = inline ? options.js!.replaceAll('</script', '<\/script') : ''
+  const tag = `<script ${attrs.join(' ')}>${body}</script>`
   const at = html.toLowerCase().lastIndexOf('</body>')
   if (at === -1) return `${html}${tag}`
   return `${html.slice(0, at)}${tag}${html.slice(at)}`

@@ -7,7 +7,7 @@
 
 import type { Slide, WorkbenchProject } from '../../shared/contract.js'
 import type { SimScenario } from '../../shared/ppt-data.js'
-import { matchPick } from '../../shared/ppt-pick.js'
+import { matchPick, pickOp } from '../../shared/ppt-pick.js'
 import type { ReactApi } from '../types.js'
 import { describeError } from '../http.js'
 import { runBusy } from '../task.js'
@@ -175,3 +175,43 @@ export function useWbThemes(React: ReactApi, fetchImpl: Parameters<typeof create
     }),
   }
 }
+
+/** 应用方式：直接应用（可撤销）或预览后确认；只存本机 UI 偏好，不进稿。 */
+export type WbApplyMode = 'preview' | 'direct'
+
+/** 读取应用方式；无 localStorage 时默认预览确认。 */
+export function readApplyMode(): WbApplyMode {
+  try {
+    return globalThis.localStorage?.getItem('dsd.ppt.applyMode') === 'direct' ? 'direct' : 'preview'
+  } catch {
+    return 'preview'
+  }
+}
+
+/** 写入应用方式；存储不可用时静默忽略（不影响改稿）。 */
+export function writeApplyMode(mode: WbApplyMode): void {
+  try { globalThis.localStorage?.setItem('dsd.ppt.applyMode', mode) } catch { /* 偏好写不进去不影响改稿 */ }
+}
+
+/**
+ * 直接应用模式：双击命中后立刻发 op 并保留撤销链。
+ *
+ * @param React - 宿主 React。
+ * @param pick - 双击命中状态。
+ * @param mode - 当前应用方式。
+ * @param apply - op 事务出口。
+ */
+export function useWbDirectApply(React: ReactApi, pick: { pick: WbPickView | null; pickDraft: string; setPick: (next: WbPickView | null) => void }, mode: WbApplyMode, apply: (ops: Array<Record<string, unknown>>, message: string, slideId?: string) => Promise<void>): void {
+  const text = pick.pick?.text ?? ''
+  const draft = pick.pickDraft
+  React.useEffect(() => {
+    if (mode !== 'direct' || pick.pick === null) return
+    const match = pick.pick.match
+    if (match !== null) {
+      const op = pickOp(match, draft)
+      void apply([(op as unknown as Record<string, unknown>)], '已直接应用（可撤销）', match.slide.id)
+    }
+    pick.setPick(null)
+  }, [mode, text, draft])
+}
+

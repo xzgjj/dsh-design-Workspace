@@ -12,7 +12,7 @@ import { usePptExport, usePptProject, usePptSave, usePptStyles, usePptUndo } fro
 import { createExportDialog } from '../conversation/export-dialog.js'
 import { ensureInlineComponent } from '../conversation/inline-host.js'
 import { useStationWorkspace } from '../station/workspace.js'
-import { useWbData, useWbLive, useWbPick, useWbRehearse, useWbThemes } from './wb-hooks.js'
+import { readApplyMode, useWbData, useWbDirectApply, useWbLive, useWbPick, useWbRehearse, useWbThemes, writeApplyMode, type WbApplyMode } from './wb-hooks.js'
 import { contentCallbacks, styleCallbacks } from './wb-actions.js'
 import { assembleCheck, assembleContent, assembleData, assembleDerived, assembleRehearse, assembleShell, assembleStyle } from './wb-assemble.js'
 import { contentPanel } from './wb-content.js'
@@ -47,6 +47,7 @@ export function createPptWorkbench(deps: PptDeps): unknown {
     const [refine, setRefine] = R.useState<boolean>(false)
     const [view, setView] = R.useState<'render' | 'structure' | 'side' | 'safe'>('render')
     const [notes, setNotes] = R.useState<string>('')
+    const [applyMode, setApplyMode] = R.useState<WbApplyMode>(readApplyMode())
     const revision = state.project?.meta.revision ?? 0
     const slides = state.project?.deck.slides ?? []
     const selected = slides.find(item => item.id === state.selectedId) ?? slides[0]
@@ -130,6 +131,8 @@ export function createPptWorkbench(deps: PptDeps): unknown {
       },
     }))
 
+    useWbDirectApply(R, pick, applyMode, apply)
+    const toggleMode = (): void => { const next: WbApplyMode = applyMode === 'direct' ? 'preview' : 'direct'; setApplyMode(next); writeApplyMode(next) }
     const panels: PanelMap = { content, style, check, rehearse: rehearseNode, data: dataNode }
     const rail = Inline === null
       ? el('div', { className: 'dsd-wb-rail-empty' }, el('p', null, '这里常驻对话：先说改哪页、改什么，再在右侧确认。'), el('p', { className: 'dsd-wb-hint' }, '当前宿主没有对话客户端，右侧编辑照常可用。'))
@@ -142,10 +145,11 @@ export function createPptWorkbench(deps: PptDeps): unknown {
         notice: state.notice, busy: editor.busy || actions.busy || themes.busy,
         tab, setTab,
         onBack: () => { deps.store.setSelectedProject(null); deps.store.setPage('works') },
-        onUndo: () => void undo.undoNow(), onExport: () => actions.exportNow(), onRefresh: live.reload,
+        onUndo: () => void undo.undoNow(), onExport: () => actions.exportNow(), onRefresh: live.reload, applyMode, onToggleMode: toggleMode,
         rail, body: panels[tab],
       })),
       actions.dialog, workspace.panel,
     )
   }
 }
+
