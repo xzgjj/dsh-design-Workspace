@@ -9,6 +9,7 @@ import type { PendingQuestionView } from '../../shared/chat-view.js'
 import type { QuestionsClient, QuestionAnswer } from './questions.js'
 import type { InlineChatDeps } from './inline-types.js'
 import { bottomOf, isNearBottom, scrollNodeOf } from './scroll.js'
+import { useStickEffects } from './chat-hooks.js'
 
 /** 主动提问：拉取而不是第二条 SSE，轮询成本低且可重连。 */
 export function useQuestionsPoll(
@@ -86,15 +87,7 @@ export function useInlineStick(
     requestAnimationFrame(() => requestAnimationFrame(settle))
   }
 
-  React.useEffect(() => {
-    stickRef.current = true
-    toBottom(true)
-  }, [options.resetKey])
-
-  React.useEffect(() => {
-    if (!stickRef.current) return
-    toBottom(false)
-  }, [options.followKey])
+  useStickEffects(deps.React, { stickRef, toBottom }, options)
 
   // 滚动条可能在祖先上（工位页面整体滚动），不能只听 .dsdc-thread。
   React.useEffect(() => {

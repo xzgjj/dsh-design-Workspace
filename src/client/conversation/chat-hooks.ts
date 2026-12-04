@@ -13,6 +13,9 @@ import type { SkillCatalogView, SkillRow } from './skills.js'
 import type { InlineApi } from './inline-types.js'
 import { readFileAsBase64 } from './files.js'
 import { bottomOf, isNearBottom } from './scroll.js'
+import { usePicker } from './picker.js'
+import { replaceToken, type TokenHit } from './composer-token.js'
+import { restoreCaret } from './composer.js'
 
 /**
  * 内联对话就绪时交接发送面。
@@ -43,6 +46,23 @@ export interface StickBottom {
   onScroll: (event: unknown) => void
 }
 
+/** 两处贴底共用的时序：切会话强制落底，来新内容时按贴底状态跟随。 */
+export function useStickEffects(
+  React: ReactApi,
+  stick: { stickRef: { current: boolean }; toBottom: (force: boolean) => void },
+  keys: { resetKey: string; followKey: string },
+): void {
+  React.useEffect(() => {
+    stick.stickRef.current = true
+    stick.toBottom(true)
+  }, [keys.resetKey])
+
+  React.useEffect(() => {
+    if (!stick.stickRef.current) return
+    stick.toBottom(false)
+  }, [keys.followKey])
+}
+
 /**
  * 贴底滚动：首帧滚到底，之后只在用户还贴着底部时跟随新内容。
  *
@@ -68,15 +88,7 @@ export function useStickToBottom(
     requestAnimationFrame(() => requestAnimationFrame(settle))
   }
 
-  React.useEffect(() => {
-    stickRef.current = true
-    toBottom(true)
-  }, [options.resetKey])
-
-  React.useEffect(() => {
-    if (!stickRef.current) return
-    toBottom(false)
-  }, [options.followKey])
+  useStickEffects(React, { stickRef, toBottom }, options)
 
   // Markdown/字体晚一帧撑高时 scrollHeight 还会变；贴底状态下用尺寸观察补滚。
   React.useEffect(() => {
@@ -218,6 +230,49 @@ export function useCaretRestore(
     options.caretRef.current = null
     options.restore(options.inputRef, caret)
   }, [options.draft])
+}
+
+/** 输入器公共骨架：`/` 候选、光标回填与技能目录。两套壳只保留各自的落盘与拖放差异。 */
+export interface ComposerCore {
+  skillRows: SkillRow[]
+  boxRef: { current: unknown }
+  inputRef: { current: unknown }
+  picker: ReturnType<typeof usePicker>
+}
+
+/**
+ * 装配输入器骨架。
+ *
+ * @param deps - 文件导入通道与技能目录加载器（都可缺省）。
+ * @param args - 当前草稿、草稿写回与所处会话；插入候选后由此回填光标。
+ */
+export function useComposerCore(
+  React: ReactApi,
+  deps: { files?: Parameters<typeof usePicker>[1]['files']; skills?: (conversationId?: string) => Promise<SkillCatalogView> },
+  args: { draft: string; writeDraft: (text: string) => void; conversationId: string },
+): ComposerCore {
+  const [skillRows, setSkillRows] = React.useState<SkillRow[]>([])
+  const boxRef = React.useRef<unknown>(null)
+  const inputRef = React.useRef<unknown>(null)
+  const caretRef = React.useRef<number | null>(null)
+  const picker = usePicker(React, {
+    ...(deps.files === undefined ? {} : { files: deps.files }),
+    skills: skillRows,
+    boxRef,
+    onInsert: (insert: string, token: TokenHit) => {
+      const next = replaceToken(args.draft, token, insert)
+      caretRef.current = next.caret
+      args.writeDraft(next.text)
+    },
+  })
+  useCaretRestore(React, { inputRef, caretRef, draft: args.draft, restore: restoreCaret })
+  useSkillCatalog(React, {
+    open: picker.view?.kind === 'slash',
+    ...(deps.skills === undefined ? {} : { load: deps.skills }),
+    conversationId: args.conversationId,
+    setRows: setSkillRows,
+  })
+  return { skillRows, boxRef, inputRef, picker }
 }
 
 /** 附件导入的成功/失败回调；文案与错误码由调用方决定，这里不猜。 */

@@ -43,7 +43,7 @@ function failInline(code: string, message: string, sink: InlineSink): void {
 }
 
 /** 一个流式帧进来：增量并入实时回合，结束帧落成历史，错误帧先固化再报错。 */
-export function applyInline(frame: StreamFrame, deps: InlineChatDeps, sink: InlineSink): void {
+function applyInline(frame: StreamFrame, deps: InlineChatDeps, sink: InlineSink): void {
   if (frame.kind === 'delta' || frame.kind === 'run') {
     sink.writeLive(previous => applyLive(previous, frame))
     return

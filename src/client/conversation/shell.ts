@@ -33,6 +33,7 @@ import {
   makeAttachmentImporter,
   useCaretRestore,
   useSkillCatalog,
+  useComposerCore,
   useStickToBottom,
   useSubagentView,
   useWindowDropZone,
@@ -85,33 +86,17 @@ function useShellChrome(deps: ConversationShellDeps) {
 /** 输入器一侧的接线：候选菜单、光标回填、技能目录、拖放导入。 */
 function useComposerWiring(deps: ConversationShellDeps, state: ReturnType<typeof useDialogue>) {
   const React = deps.React
-  const [skillRows, setSkillRows] = React.useState<SkillRow[]>([])
-  const boxRef = React.useRef<unknown>(null)
-  const inputRef = React.useRef<unknown>(null)
-  const caretRef = React.useRef<number | null>(null)
-  const picker = usePicker(React, {
-    ...(deps.files === undefined ? {} : { files: deps.files }),
-    skills: skillRows,
-    boxRef,
-    onInsert: (insert: string, token: TokenHit) => {
-      const next = replaceToken(state.draft, token, insert)
-      caretRef.current = next.caret
-      state.setDraft(next.text)
-    },
-  })
-  useCaretRestore(React, { inputRef, caretRef, draft: state.draft, restore: restoreCaret })
-  useSkillCatalog(React, {
-    open: picker.view?.kind === 'slash',
-    ...(deps.skills === undefined ? {} : { load: deps.skills }),
+  const core = useComposerCore(deps.React, deps, {
+    draft: state.draft,
+    writeDraft: state.setDraft,
     conversationId: state.dialogue.conversationId,
-    setRows: setSkillRows,
   })
   const importFiles = attachmentImporter(deps, state)
   const dragActive = useWindowDropZone(React, {
     enabled: deps.files !== undefined,
     onFiles: files => void importFiles(files),
   })
-  return { skillRows, boxRef, inputRef, picker, importFiles, dragActive }
+  return { ...core, importFiles, dragActive }
 }
 
 /** 壳的一份渲染输入：钩子已经跑完，下面只剩摆位置。 */

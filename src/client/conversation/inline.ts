@@ -16,7 +16,7 @@ import type { QuestionAnswer } from './questions.js'
 import type { SkillRow } from './skills.js'
 import { useInline } from './inline-session.js'
 import { useQuestionsPoll, useInlineStick } from './inline-hooks.js'
-import { useSkillCatalog, useCaretRestore, makeAttachmentImporter } from './chat-hooks.js'
+import { useComposerCore, makeAttachmentImporter } from './chat-hooks.js'
 import { usePicker } from './picker.js'
 import { restoreCaret } from './composer.js'
 import { replaceToken, quoteMention, type TokenHit } from './composer-token.js'
@@ -31,27 +31,11 @@ import type { InlineApi, InlineChatDeps, InlineSessionView } from './inline-type
 /** `/` 候选、技能目录、光标与拖入文件：输入器一侧的接线。 */
 function useInlineComposer(deps: InlineChatDeps, state: ReturnType<typeof useInline>) {
   const React = deps.React
-  const [skillRows, setSkillRows] = React.useState<SkillRow[]>([])
   const [dragActive, setDragActive] = React.useState(false)
-  const boxRef = React.useRef<unknown>(null)
-  const inputRef = React.useRef<unknown>(null)
-  const caretRef = React.useRef<number | null>(null)
-  const picker = usePicker(React, {
-    ...(deps.files === undefined ? {} : { files: deps.files }),
-    skills: skillRows,
-    boxRef,
-    onInsert: (insert: string, token: TokenHit) => {
-      const next = replaceToken(state.draft, token, insert)
-      caretRef.current = next.caret
-      state.writeDraft(next.text)
-    },
-  })
-  useCaretRestore(React, { inputRef, caretRef, draft: state.draft, restore: restoreCaret })
-  useSkillCatalog(React, {
-    open: picker.view?.kind === 'slash',
-    ...(deps.skills === undefined ? {} : { load: deps.skills }),
+  const core = useComposerCore(deps.React, deps, {
+    draft: state.draft,
+    writeDraft: state.writeDraft,
     conversationId: state.conversationId,
-    setRows: setSkillRows,
   })
   /** 拖入只追加 `@path`：工位消息流不该被附件卡片打断。 */
   const importFiles = makeAttachmentImporter({
@@ -70,7 +54,7 @@ function useInlineComposer(deps: InlineChatDeps, state: ReturnType<typeof useInl
     const files = event.dataTransfer?.files
     if (files !== undefined && files !== null) void importFiles(files)
   }
-  return { skillRows, dragActive, setDragActive, boxRef, inputRef, picker, onDrop }
+  return { ...core, dragActive, setDragActive, onDrop }
 }
 
 /** 把忙碌态与发送面交给外层：切会话/卸载都要通知，否则工作区会被永久锁住。 */
