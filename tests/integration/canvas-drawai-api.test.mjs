@@ -68,6 +68,17 @@ test('带工程 id 的页面直出该工程画布路径', async () => {
   })
 })
 
+test('页面带菜单输入框兼容层：深色菜单里的默认文件名要看得见', async () => {
+  await withApp(async ({ get }) => {
+    const html = await (await get(`${BASE}/page`)).text()
+    // vendor 把 .drawai-edit 的 color:#000 复用到了深色菜单面板，黑字压黑底 → 必须补前景色。
+    assert.match(html, /\.drawai-docmenu \.doc-menu-input\s*\{[^}]*color:\s*#E8ECF4/)
+    assert.match(html, /\.drawai-docmenu \.doc-menu-input::placeholder\s*\{[^}]*color:/)
+    // 只能改菜单输入框，不能把画布里的内联编辑一起改掉。
+    assert.doesNotMatch(html, /\.drawai-edit\s*\{[^}]*color:/)
+  })
+})
+
 test('新建落在保存位置；重名不覆盖；随后能按路径写回并读回', async () => {
   await withApp(async ({ dataDir, post }) => {
     const created = await post({ action: 'create', sessionId: 'des-design-canvas', name: '画布A' })

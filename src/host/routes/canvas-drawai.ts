@@ -45,7 +45,14 @@ function pageHtml(target: string, projectId: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>画布</title>
-<style>html,body,#root{height:100%;margin:0;background:#fff}</style>
+<style>
+html,body,#root{height:100%;margin:0;background:#fff}
+/* P30-3 兼容层：vendor 把节点内联编辑的输入框外观（.drawai-edit，写死 color:#000、透明底）
+   复用到深色的「文件」菜单面板上，导致「新建画布」里的默认文件名黑字压黑底、看不见。
+   这里只补菜单输入框的前景色与光标色，不动 vendor 字节，也不影响画布里的内联编辑。 */
+.drawai-docmenu .doc-menu-input{color:#E8ECF4;caret-color:#E8ECF4}
+.drawai-docmenu .doc-menu-input::placeholder{color:#8C97AB}
+</style>
 </head>
 <body>
 <div id="root"></div>
