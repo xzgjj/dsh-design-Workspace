@@ -107,18 +107,19 @@ export const PANEL_CSS = `/* S3 设计台：分组面板，不再平铺表单 */
 .dsdc-inline .dsdc-turn-head { font-size: 11px; color: var(--dsd-text-4); }
 .dsdc-inline .dsdc-turn-body { line-height: 1.55; white-space: pre-wrap; }
 .dsdc-inline .dsdc-composer { position: relative; height: 132px; display: block; padding: 0; }
-.dsdc-inline .dsdc-box { position: relative; box-sizing: border-box; height: 100%; padding: 12px 14px 44px;
+.dsdc-inline .dsdc-box { position: relative; box-sizing: border-box; height: 100%; padding: 12px 14px 46px;
   border-radius: 16px; border: 1px solid rgba(27,26,23,.08); background: rgba(255,255,255,.82);
   backdrop-filter: blur(20px) saturate(150%); box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 12px 30px rgba(27,26,23,.06); }
 .dsdc-inline .dsdc-input { width: 100%; height: 100%; min-height: 0; max-height: none; padding: 0; border: 0; border-radius: 0; resize: none;
   background: transparent; outline: none; font: inherit; font-size: 13px; line-height: 1.5; color: var(--dsd-text-1); }
-.dsdc-inline .dsdc-composer-foot { position: absolute; left: 12px; right: 12px; bottom: 10px;
+.dsdc-inline .dsdc-composer-foot { position: absolute; left: 14px; right: 12px; bottom: 12px;
   display: flex; align-items: center; gap: 10px; }
 
 .dsdc-inline .dsdc-input:focus-visible { outline: 2px solid var(--dsd-focus); outline-offset: 1px; }
 .dsdc-inline .dsdc-input-actions { display: flex; }
-.dsdc-inline .dsdc-btn { padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(27,26,23,.12);
-  background: rgba(255,255,255,.9); color: var(--dsd-text-1); font: inherit; font-size: 12.5px; cursor: pointer;
+.dsdc-inline .dsdc-btn { box-sizing: border-box; flex: none; height: 30px; min-width: 52px; padding: 0 12px;
+  border-radius: 999px; border: 1px solid rgba(27,26,23,.12); background: rgba(255,255,255,.9);
+  color: var(--dsd-text-1); font: inherit; font-size: 12px; line-height: 1; cursor: pointer;
   transition: background .16s ease, transform .16s ease; }
 .dsdc-inline .dsdc-btn[data-primary="true"] { background: #1B1A17; border-color: #1B1A17; color: #fff; }
 .dsdc-inline .dsdc-btn:disabled { opacity: .45; cursor: not-allowed; }
