@@ -676,7 +676,40 @@ export const CONVERSATION_CSS = `
 .dsdc-stat-label { color: var(--dsdc-muted); }
 .dsdc-stat-value { color: var(--dsdc-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* ---------- 工位内联（复用同一批样式） ---------- */
+/* ---------- 对话内提问导航（首页与四个工位共用） ---------- */
+.dsdc-qnav {
+  --dsdc-qnav-dot: #9ba2ae;
+  z-index: 14;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 4px 0; width: 14px;
+}
+.dsdc-qnav--slot { flex: none; align-self: center; position: relative; }
+/* 工位消息流会比视口高很多：导航贴住页面滚动容器，始终停在视口左侧中部。 */
+.dsdc-qnav--inline {
+  position: sticky; top: calc(50vh - 27px); align-self: flex-start;
+  flex: none; height: 54px; margin: 0 0 -54px -20px; padding: 0;
+}
+.dsdc-qnav-dot {
+  position: relative; flex: none; width: 14px; height: 18px; padding: 0; border: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: transparent; cursor: pointer;
+}
+.dsdc-qnav-dot::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--dsdc-qnav-dot);
+  transition: width 140ms ease-out, height 140ms ease-out, background 140ms ease-out, box-shadow 140ms ease-out;
+}
+.dsdc-qnav-dot:hover::before { background: var(--dsdc-ink); }
+.dsdc-qnav-dot[data-active="true"]::before {
+  width: 9px; height: 9px; background: var(--dsdc-ink);
+  box-shadow: 0 0 0 3px rgba(17, 24, 39, .08);
+}
+.dsdc-qnav-dot:disabled { cursor: default; opacity: .38; }
+.dsdc-qnav-dot:disabled::before { background: var(--dsdc-qnav-dot); box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dsdc-qnav-dot::before { transition: none; }
+}
+
 /* 输入卡只占原宽度的 80% 并贴左：右侧 20% 留给浏览器页签；容器变窄时按比例收缩。 */
 .dsdc-inline { width: min(608px, 80%); margin: 0 auto 0 0; display: flex; flex-direction: column; gap: 10px; transition: width 200ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .dsdc-inline { transition: none; } }

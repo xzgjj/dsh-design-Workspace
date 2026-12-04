@@ -14,6 +14,7 @@ import type { ChatClient } from './chat-client.js'
 import { createInlineChat } from './inline.js'
 import { bindFetch } from '../fetch.js'
 import { createFilesClient } from './files.js'
+import { createQuestionsClient } from './questions.js'
 import { readStationDraft, subscribeStationDraft, writeStationDraft } from './draft-store.js'
 import { fetchSkills } from './skills.js'
 
@@ -73,6 +74,7 @@ export function ensureInlineComponent(deps: InlineHostDeps, cache: { current: un
       React: deps.React,
       t: deps.t,
       chat,
+      questions: createQuestionsClient({ fetchImpl: upstream }),
       ...(stationKey === undefined ? {} : { stationKey }),
       files: createFilesClient({ fetchImpl: upstream }),
       skills: conversationId => fetchSkills(upstream, conversationId, skillStation),

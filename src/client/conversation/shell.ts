@@ -22,9 +22,11 @@ import { renderComposer, restoreCaret } from './composer.js'
 import { replaceToken, type TokenHit } from './composer-token.js'
 import { usePicker } from './picker.js'
 import { workspaceElement } from './workspace.js'
+import { questionNavElement } from './question-nav.js'
 import { createActivityGroup, renderLiveTurn, renderTurn } from './render-turn.js'
 import { liveHint, useLiveClock } from './live.js'
 import { createQuestionCard } from './question-card.js'
+import { bottomOf, isNearBottom } from './scroll.js'
 import { renderStats, renderTrace } from './stats-view.js'
 import { readFileAsBase64, MAX_DROP_FILE_BYTES } from './files.js'
 import { readPrefs, writePrefs } from '../design-prefs.js'
@@ -82,6 +84,8 @@ export function createConversationShell(deps: ConversationShellDeps): unknown {
     const clock = useLiveClock(React, state.busy)
     const hint = state.busy ? liveHint(state.live, clock, deps.t) : ''
     const scrollRef = React.useRef<HTMLElement | null>(null)
+    /** 打开会话先落到底部；用户主动上翻后暂停跟随，回到底部再恢复。 */
+    const stickRef = React.useRef(true)
     const boxRef = React.useRef<unknown>(null)
     const inputRef = React.useRef<unknown>(null)
     const caretRef = React.useRef<number | null>(null)
@@ -138,13 +142,40 @@ export function createConversationShell(deps: ConversationShellDeps): unknown {
       }
     }, [tab, deps.subagents, state.dialogue.conversationId])
 
-    // 消息贴底：只在用户已经在底部附近时自动滚动。
-    React.useEffect(() => {
+    /** 落到底部：首帧先滚，下一帧再补一次，避免历史/输入卡撑高后停在半途。 */
+    const stickBottom = (force: boolean): void => {
       const node = scrollRef.current
       if (node === null || node === undefined) return
-      const nearBottom = node.scrollHeight - node.scrollTop - node.clientHeight < 120
-      if (nearBottom) node.scrollTop = node.scrollHeight
+      const settle = (): void => {
+        if (force || stickRef.current) node.scrollTop = bottomOf(node.scrollHeight)
+      }
+      settle()
+      if (typeof requestAnimationFrame !== 'function') return
+      requestAnimationFrame(() => requestAnimationFrame(settle))
+    }
+
+    // 打开/切换会话先落到底部；之后只在用户仍在底部附近时跟随流式输出。
+    React.useEffect(() => {
+      stickRef.current = true
+      stickBottom(true)
+    }, [state.dialogue.conversationId])
+
+    React.useEffect(() => {
+      if (!stickRef.current) return
+      stickBottom(false)
     }, [state.dialogue.turns.length, state.live.text, state.live.rows.length])
+
+    // Markdown/字体晚一帧撑高时 scrollHeight 还会变；贴底状态下用尺寸观察补滚。
+    React.useEffect(() => {
+      const node = scrollRef.current
+      const thread = node?.querySelector('.dsdc-thread') ?? null
+      if (node === null || node === undefined || thread === null || typeof ResizeObserver !== 'function') return undefined
+      const observer = new ResizeObserver(() => {
+        if (stickRef.current) node.scrollTop = bottomOf(node.scrollHeight)
+      })
+      observer.observe(thread)
+      return () => observer.disconnect()
+    }, [state.dialogue.conversationId, tab])
 
     async function importFiles(files: FileList | File[]): Promise<void> {
       if (deps.files === undefined) return
@@ -252,6 +283,13 @@ export function createConversationShell(deps: ConversationShellDeps): unknown {
           onDeleted: afterDelete,
         })
       : null
+    const questionNav = questionNavElement({
+      React,
+      t: deps.t,
+      turns: state.dialogue.turns,
+      scrollRef,
+      layout: 'slot',
+    })
 
     return React.createElement(
       'div',
@@ -317,9 +355,17 @@ export function createConversationShell(deps: ConversationShellDeps): unknown {
             React.createElement(
               'div',
               { className: 'dsdc-body' },
+              questionNav,
               React.createElement(
                 'div',
-                { className: 'dsdc-scroll', ref: scrollRef },
+                {
+                  className: 'dsdc-scroll',
+                  ref: scrollRef,
+                  onScroll: (event: unknown) => {
+                    const node = (event as { currentTarget: { scrollTop: number; scrollHeight: number; clientHeight: number } }).currentTarget
+                    stickRef.current = isNearBottom(node.scrollTop, node.scrollHeight, node.clientHeight)
+                  },
+                },
                 tab !== 'chat' ? null : React.createElement(
                   'div',
                   { className: 'dsdc-thread' },

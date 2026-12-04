@@ -100,3 +100,5 @@
 | `src/client` | unit | node | `tests/unit/conversation-live.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/conversation-dialogue.test.mjs` | fast, isolated |
 | `src/host/conversation` | unit | node | `tests/unit/sse-response.test.mjs` | fast, isolated |
+| `src/client/conversation` | unit | node | `tests/unit/conversation-inline-question.test.mjs` | fast, isolated |
+| `src/client/conversation` | unit | node | `tests/unit/conversation-question-nav.test.mjs` | fast, isolated |

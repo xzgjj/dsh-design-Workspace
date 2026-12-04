@@ -139,6 +139,8 @@ for (const [entry, outfile] of [
   ['src/client/conversation/activity.ts', 'lib/conversation-activity.js'],
   ['src/client/conversation/live.ts', 'lib/conversation-live.js'],
   ['src/client/conversation/inline-view.ts', 'lib/conversation-inline-view.js'],
+  ['src/client/conversation/scroll.ts', 'lib/conversation-scroll.js'],
+  ['src/client/conversation/question-nav.ts', 'lib/conversation-question-nav.js'],
   ['src/client/conversation/questions.ts', 'lib/conversation-questions.js'],
   ['src/client/conversation/files.ts', 'lib/conversation-files.js'],
   ['src/client/conversation/works.ts', 'lib/conversation-works.js'],

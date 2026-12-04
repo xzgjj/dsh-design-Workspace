@@ -10,8 +10,9 @@
  * 工位消息流在用户仍停在底部时自动跟随流式输出；往上翻历史时暂停。
  */
 
-import type { StreamFrame, TurnView } from '../../shared/chat-view.js'
+import type { StreamFrame, TurnView, PendingQuestionView } from '../../shared/chat-view.js'
 import type { ChatClient } from './chat-client.js'
+import type { QuestionsClient, QuestionAnswer } from './questions.js'
 import type { FilesClient } from './files.js'
 import type { SkillCatalogView, SkillRow } from './skills.js'
 import { appendTurn } from './sse.js'
@@ -20,17 +21,15 @@ import { applyLive, IDLE_LIVE, liveHint, liveTurnOf, pendingTurn, startLive, use
 import { renderInlineRows } from './inline-view.js'
 import { renderInlineComposer } from './inline-composer.js'
 import { createActivityGroup } from './render-turn.js'
+import { createQuestionCard } from './question-card.js'
+import { questionNavElement } from './question-nav.js'
 import { replaceToken, quoteMention, type TokenHit } from './composer-token.js'
 import { usePicker } from './picker.js'
 import { restoreCaret } from './composer.js'
 import { readFileAsBase64, MAX_DROP_FILE_BYTES } from './files.js'
+import { bottomOf, isNearBottom, scrollNodeOf } from './scroll.js'
 import type { ReactApi, Translate } from '../types.js'
 import { recallConversation, rememberConversation } from './registry.js'
-
-/** 距底部 24px 内视为仍跟随；用户往上翻后不抢滚动。 */
-function isNearBottom(scrollTop: number, scrollHeight: number, clientHeight: number): boolean {
-  return scrollHeight - scrollTop - clientHeight <= 24
-}
 
 /** 工位要打开的一条会话：由工作区面板切过来时作为受控输入。 */
 export interface InlineSessionView {
@@ -43,6 +42,8 @@ export interface InlineChatDeps {
   React: ReactApi
   t: Translate
   chat: ChatClient
+  /** 主动提问卡片；缺省时工位只显示工具行，不弹选择卡。 */
+  questions?: QuestionsClient
   /** 非空时该入口拥有独立会话，不与首页/其他工位复用。 */
   stationKey?: string
   /** 文件引用、拖入与技能清单；缺省时 `@` 只有空列表。 */
@@ -247,9 +248,12 @@ function useInline(deps: InlineChatDeps, controlled: InlineSessionView | null) {
  */
 export function createInlineChat(deps: InlineChatDeps): unknown {
   const ActivityGroup = createActivityGroup(deps)
+  const QuestionCard = deps.questions === undefined ? null : createQuestionCard(deps)
   return function InlineChat(props: { session?: InlineSessionView | null; onBusy?: (busy: boolean) => void } = {}): unknown {
     const React = deps.React
     const state = useInline(deps, props.session ?? null)
+    const [questions, setQuestions] = React.useState<PendingQuestionView[]>([])
+    const [questionError, setQuestionError] = React.useState('')
     // 外层工位据此在生成中锁住工作区切换，避免旧流写进新会话。
     React.useEffect(() => {
       props.onBusy?.(state.busy)
@@ -263,19 +267,93 @@ export function createInlineChat(deps: InlineChatDeps): unknown {
     const boxRef = React.useRef<unknown>(null)
     const inputRef = React.useRef<unknown>(null)
     const threadRef = React.useRef<unknown>(null)
-    /** 是否仍跟随底部：用户主动往上翻历史时置 false，回到底部恢复。 */
+    /** 是否仍跟随底部：初始为 true，打开历史会话时先落到底部。 */
     const stickRef = React.useRef(true)
     const caretRef = React.useRef<number | null>(null)
 
+    // 主动提问用拉取而不是第二条 SSE：会话 id 在历史加载后就已确定，轮询成本低且可重连。
+    React.useEffect(() => {
+      setQuestions([])
+      setQuestionError('')
+      const client = deps.questions
+      if (client === undefined || state.conversationId === '') return undefined
+      let alive = true
+      const read = (): void => {
+        void client.pending(state.conversationId).then(list => {
+          if (!alive) return
+          setQuestions(list)
+          if (list.length > 0) setQuestionError('')
+        }).catch(() => {
+          // 提问通道暂时不可用不打断对话；下一次轮询继续尝试。
+        })
+      }
+      read()
+      const timer = setInterval(read, 1_200)
+      return () => {
+        alive = false
+        clearInterval(timer)
+      }
+    }, [deps.questions, state.conversationId])
+
+    const answerQuestion = (batch: PendingQuestionView, answers: QuestionAnswer[], cancelled?: boolean): void => {
+      if (deps.questions === undefined) return
+      void deps.questions.respond(batch.conversationId, batch.rpcId, answers, cancelled).then(accepted => {
+        if (!accepted) {
+          setQuestionError(deps.t('chat.question.rejected'))
+          return
+        }
+        setQuestions(previous => previous.filter(item => item.rpcId !== batch.rpcId))
+      }).catch(reason => {
+        setQuestionError(reason instanceof Error ? reason.message : String(reason))
+      })
+    }
+
+    /** 工位的真实滚动条在消息流祖先上；连补两帧，避免历史撑高时停在半途。 */
+    const stickBottom = (force: boolean): void => {
+      const settle = (): void => {
+        const node = scrollNodeOf(threadRef.current)
+        if (node !== null && (force || stickRef.current)) node.scrollTop = bottomOf(node.scrollHeight)
+      }
+      settle()
+      if (typeof requestAnimationFrame !== 'function') return
+      requestAnimationFrame(() => requestAnimationFrame(settle))
+    }
+
     React.useEffect(() => {
       stickRef.current = true
+      stickBottom(true)
     }, [state.conversationId])
 
     React.useEffect(() => {
       if (!stickRef.current) return
-      const node = threadRef.current as { scrollTop: number; scrollHeight: number } | null
-      if (node !== null) node.scrollTop = node.scrollHeight
+      stickBottom(false)
     }, [state.turns.length, state.live.text, state.live.rows.length])
+
+    // 真正的滚动条可能在消息流的祖先上（工位页面整体滚动），不能只听 .dsdc-thread。
+    React.useEffect(() => {
+      const node = scrollNodeOf(threadRef.current)
+      if (node?.addEventListener === undefined) return undefined
+      const onScroll = (): void => {
+        stickRef.current = isNearBottom(node.scrollTop, node.scrollHeight, node.clientHeight)
+      }
+      node.addEventListener('scroll', onScroll)
+      return () => {
+        node.removeEventListener?.('scroll', onScroll)
+      }
+    }, [state.conversationId, state.turns.length])
+
+    // Markdown/图片晚一帧撑高消息流时，scrollHeight 还会变；贴底状态下补滚。
+    React.useEffect(() => {
+      const thread = threadRef.current as Element | null
+      if (thread === null || typeof ResizeObserver !== 'function') return undefined
+      const observer = new ResizeObserver(() => {
+        if (!stickRef.current) return
+        const node = scrollNodeOf(threadRef.current)
+        if (node !== null) node.scrollTop = bottomOf(node.scrollHeight)
+      })
+      observer.observe(thread)
+      return () => observer.disconnect()
+    }, [state.conversationId, state.turns.length])
     const picker = usePicker(React, {
       ...(deps.files === undefined ? {} : { files: deps.files }),
       skills: skillRows,
@@ -336,6 +414,19 @@ export function createInlineChat(deps: InlineChatDeps): unknown {
     const leading = deps.onNew === undefined
       ? null
       : React.createElement('button', { type: 'button', className: 'dsdc-ghost', onClick: deps.onNew }, deps.newLabel ?? '')
+    const questionCard = QuestionCard === null || questions.length === 0
+      ? null
+      : React.createElement(QuestionCard, {
+        batch: questions[0],
+        onAnswer: (batch: PendingQuestionView, answers: QuestionAnswer[], cancelled?: boolean) => answerQuestion(batch, answers, cancelled),
+      })
+    const questionNav = questionNavElement({
+      React,
+      t: deps.t,
+      turns: state.turns,
+      scrollRef: threadRef,
+      layout: 'inline',
+    })
 
     return React.createElement(
       'div',
@@ -349,17 +440,16 @@ export function createInlineChat(deps: InlineChatDeps): unknown {
         onDragLeave: () => setDragActive(false),
         onDrop,
       },
+      questionNav,
       state.turns.length === 0 && state.live.startedAt === 0 && state.live.text === ''
         ? null
         : React.createElement('div', {
           className: 'dsdc-thread',
           ref: threadRef,
-          onScroll: (event: unknown) => {
-            const node = (event as { currentTarget: { scrollTop: number; scrollHeight: number; clientHeight: number } }).currentTarget
-            stickRef.current = isNearBottom(node.scrollTop, node.scrollHeight, node.clientHeight)
-          },
         }, ...renderInlineRows(deps, ActivityGroup, state.turns, state.live, state.hint)),
       state.failure === '' ? null : React.createElement('p', { className: 'dsdc-error' }, state.failure),
+      questionError === '' ? null : React.createElement('p', { className: 'dsdc-error' }, questionError),
+      questionCard,
       renderInlineComposer(deps, {
         draft: state.draft,
         busy: state.busy,
