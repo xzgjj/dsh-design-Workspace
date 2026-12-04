@@ -113,3 +113,9 @@
 | `src/shared` | unit | node | `tests/unit/ppt-frame.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/new-project-panel.test.mjs` | fast, isolated |
 | `src/host/services` | unit | node | `tests/unit/deck-job.test.mjs` | fast, tmpdir |
+| `src/shared` | unit | node | `tests/unit/ppt-pick.test.mjs` | fast, isolated |
+| `src/shared` | unit | node | `tests/unit/ppt-review.test.mjs` | fast, isolated |
+| `src/shared` | unit | node | `tests/unit/ppt-data.test.mjs` | fast, isolated |
+| `src/host/services` | unit | node | `tests/unit/theme-store.test.mjs` | fast, tmpdir |
+| `src/client` | unit | node | `tests/unit/ppt-workbench.test.mjs` | fast, isolated |
+| `src/host` | integration | node | `tests/integration/ppt01.test.mjs` | fast, tmpdir |

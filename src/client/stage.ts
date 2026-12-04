@@ -9,7 +9,7 @@
 import { findPage, type PageId } from './nav.js'
 import { openWork } from './open-work.js'
 import { emptyPayload } from '../shared/station-payload.js'
-import { createPptWorkbench } from './ppt/view.js'
+import { createPptWorkbench } from './ppt/workbench.js'
 import { createCanvasWorkbench } from './canvas/view.js'
 import type { PptClient, StyleCatalogView } from './ppt/client.js'
 import { createStationWorkbench } from './station/view.js'
@@ -447,7 +447,7 @@ export function createStage(deps: StageDeps): unknown {
  const chatPart = deps.chat === undefined ? {} : { chat: deps.chat }
  const sessionPart = deps.sessions === undefined ? {} : { sessions: deps.sessions }
  const components: Record<WorkbenchKey, unknown> = {
-  ppt: createPptWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.ppt, ...chatPart, ...sessionPart }),
+  ppt: createPptWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.ppt, fetchImpl: deps.fetchImpl, ...chatPart, ...sessionPart }),
   page: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, fetchImpl: deps.fetchImpl, kind: 'page', ...chatPart, ...sessionPart, ...(deps.openPreview === undefined ? {} : { openPreview: deps.openPreview }) }),
   card: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, fetchImpl: deps.fetchImpl, kind: 'card', ...chatPart, ...sessionPart }),
   text: createStationWorkbench({ React: deps.React, t: deps.t, store: deps.store, client: deps.station, fetchImpl: deps.fetchImpl, kind: 'text', ...chatPart, ...sessionPart }),

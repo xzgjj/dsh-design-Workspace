@@ -52,6 +52,9 @@ import { createEngineRegistry } from './adapters/registry.js'
 import { registerEngineRoutes } from './routes/engine.js'
 import { PptService } from './services/ppt.js'
 import { registerPptRoutes } from './routes/ppt.js'
+import { registerPpt01Routes } from './routes/ppt01.js'
+import { LiveDeckService } from './services/live-deck.js'
+import { ThemeStore } from './services/theme-store.js'
 import { StationService } from './services/stations.js'
 import { registerStationRoutes } from './routes/stations.js'
 import { createMetrics, type Metrics } from './metrics.js'
@@ -96,6 +99,9 @@ export { createEngineRegistry } from './adapters/registry.js'
 export { createExportQueue } from './jobs/export-queue.js'
 export { PAGE_STYLES, buildPageHtml, auditPage, resolvePageStyle } from '../shared/web-page.js'
 export { PptService, buildFrames } from './services/ppt.js'
+export { LiveDeckService } from './services/live-deck.js'
+export { ThemeStore, normalizeTheme, type WorkspaceTheme, type ThemeInput } from './services/theme-store.js'
+export { BRIDGE_JS } from './services/ppt-bridge-script.js'
 export { StationService, checkPayload } from './services/stations.js'
 export { validateStationPayload, emptyPayload } from '../shared/station-payload.js'
 export { diffParagraphs, chooseSegment } from '../shared/station-diff.js'
@@ -113,6 +119,9 @@ export { importFile, IMPORT_LIMIT_BYTES } from './services/imports.js'
 export { encodeEvent, errorEvent } from './routes/sse.js'
 export { normalizeDeckPlan, PLAN_MAX_SLIDES } from '../shared/ppt-plan.js'
 export { injectFrameBridge, frameUrl, frameHash, FRAME_BRIDGE_SRC } from '../shared/ppt-frame.js'
+export { matchPick, pickOp, type FramePick, type PickMatch } from '../shared/ppt-pick.js'
+export { reviewDeck, type ReviewIssue, type ReviewResult } from '../shared/ppt-review.js'
+export { readChart, simulate, chartOp, dataSlides, type SimScenario } from '../shared/ppt-data.js'
 export { runDeckJob, type DeckJobInput, type DeckJobResult } from './services/deck-job.js'
 export { createProject, readProject, applyProjectOps, undoProject, restoreProject, recoverProject, listHistory } from './repository/project-repo.js'
 export { listIndex, upsertIndex, countIndex } from './repository/index-repo.js'
@@ -206,6 +215,9 @@ export function createDataApp(
     },
   })
   const ppt = new PptService(dataDir, engine, recorder)
+  // 融合工作台要改完就能看见画面：实时稿面按 revision 现场构建；自定义风格只存工作区。
+  const liveDeck = new LiveDeckService(dataDir, engine)
+  const themeStore = new ThemeStore(dataDir)
   const pageEngine = createWebEngine()
   // 注册表是"按家族取适配器"的唯一入口；PPT 只有真引擎（带 styles）才进表。
   const engines = createEngineRegistry(typeof (engine as { styles?: unknown }).styles === 'function' ? [createPptAdapter(engine as unknown as Parameters<typeof createPptAdapter>[0]), pageEngine] : [pageEngine])
@@ -224,6 +236,7 @@ export function createDataApp(
       registerMiscRoutes(instance, dataDir)
       registerChatRoutes(instance, chat, dataDir)
       registerPptRoutes(instance, ppt)
+      registerPpt01Routes(instance, liveDeck, themeStore)
       registerStationRoutes(instance, stations)
       registerAnnotationRoutes(instance, annotations)
       registerPageAssetRoutes(instance, dataDir)

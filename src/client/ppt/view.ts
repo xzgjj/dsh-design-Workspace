@@ -7,7 +7,7 @@
 
 import type { Deck, EngineStatusView, ExportView, FrameCandidate, Slide, WorkbenchProject } from '../../shared/contract.js'
 import type { PanelStore } from '../store.js'
-import type { ReactApi, Setter, Translate } from '../types.js'
+import type { FetchLike, ReactApi, Setter, Translate } from '../types.js'
 import type { ExportJobView, PptClient, StyleCatalogView } from './client.js'
 import { createInlineChat } from '../conversation/inline.js'
 import { useStationWorkspace } from '../station/workspace.js'
@@ -24,6 +24,8 @@ export interface PptDeps {
  t: Translate
  store: PanelStore
  client: PptClient
+ /** 实时画面与自定义风格要走 fetch（不是 JSON DTO 那一套）。 */
+ fetchImpl: FetchLike
  /** 工位内联对话：缺省时不出「对话」按钮，编辑功能不受影响。 */
  chat?: ChatClient
  /** 导出对话框的"选目录"。 */
@@ -241,7 +243,7 @@ export function usePptUndo(deps: PptDeps, client: PptClient, state: ReturnType<t
 }
 
 /** S3：样式库只读引擎能力；读失败就显示降级，不把空列表当"没有主题"。 */
-function usePptStyles(deps: PptDeps, client: PptClient, projectId: string) {
+export function usePptStyles(deps: PptDeps, client: PptClient, projectId: string) {
  const [catalog, setCatalog] = deps.React.useState<StyleCatalogView | null>(null)
  deps.React.useEffect(() => {
   if (projectId === '') return undefined
