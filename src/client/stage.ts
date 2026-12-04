@@ -7,7 +7,6 @@
  */
 
 import { findPage, type PageId } from './nav.js'
-import { openWork } from './open-work.js'
 import { emptyPayload } from '../shared/station-payload.js'
 import { createPptWorkbench } from './ppt/workbench.js'
 import { createCanvasWorkbench } from './canvas/view.js'
@@ -154,7 +153,7 @@ function renderWorkCard(deps: StageDeps, work: ReturnType<PanelStore['get']>['wo
   key: work.id,
   type: 'button',
   className: 'dsd-recent-card',
-  onClick: () => { openWork(deps.store, work) },
+  onClick: () => { deps.store.setSelectedProject(work.id); deps.store.setPage(work.kind as never) },
  },
  el(deps, 'span', { className: 'dsd-recent-kind' }, deps.t(`kind.${work.kind}`)),
  el(deps, 'span', { className: 'dsd-recent-title' }, work.title),
