@@ -46,7 +46,7 @@ export async function prepareExportDir(dest: unknown): Promise<string | null> {
   try {
     await mkdir(dir, { recursive: true })
   } catch (error) {
-    throw new DesDesignError('BAD_REQUEST', `无法创建导出目录：${error instanceof Error ? error.message : String(error)}`, { cause: error })
+    throw new DesDesignError('BAD_REQUEST', `无法创建导出目录：${dir}，请检查路径与权限`, { cause: error })
   }
   return dir
 }

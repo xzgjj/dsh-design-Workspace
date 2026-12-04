@@ -93,6 +93,6 @@ async function readFrame(path: string): Promise<string> {
   try {
     return await readFile(path, 'utf8')
   } catch {
-    throw new DesDesignError('PROJECT_NOT_FOUND', `读不到画面文件：${path}`)
+    throw new DesDesignError('PROJECT_NOT_FOUND', '读不到画面文件，请重新导出')
   }
 }

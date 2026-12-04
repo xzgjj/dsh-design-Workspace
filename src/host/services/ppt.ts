@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Deck, Project, ProjectMeta, Slide } from '../../shared/contract.js'
+import { FRAME_ID_PATTERN } from '../../shared/frame-id.js'
 import { DesDesignError } from '../errors.js'
 import { applyProjectOps, createProject, projectDirectory, readProject } from '../repository/project-repo.js'
 import type { EngineAdapter } from '../adapters/engine.js'
@@ -116,7 +117,7 @@ export class PptService {
   try {
    raw = await this.engine.importDeck({ pptxPath: input.path, outputDir })
   } catch (error) {
-   throw new DesDesignError('OP_UNSUPPORTED', `旧稿导入失败：${error instanceof Error ? error.message : String(error)}`)
+   throw new DesDesignError('OP_UNSUPPORTED', '旧稿格式无法识别或已损坏', { cause: error })
   }
   const deck = (raw.deck ?? raw) as Partial<Deck>
   if (!Array.isArray(deck.slides) || deck.slides.length === 0) {
@@ -180,7 +181,7 @@ export class PptService {
    return { revision: project.meta.revision, files, quality: result.quality }
   } catch (error) {
    if (error instanceof DesDesignError) throw error
-   throw new DesDesignError('EXPORT_FAILED', error instanceof Error ? error.message : String(error))
+   throw new DesDesignError('EXPORT_FAILED', '演示文稿导出失败，请重试', { cause: error })
   }
  }
 
@@ -215,6 +216,7 @@ export class PptService {
  }
 
  private fileOf(id: string, frameId: string): string {
+  if (!FRAME_ID_PATTERN.test(frameId)) throw new DesDesignError('BAD_REQUEST', '候选 id 非法')
   return join(projectDirectory(this.dataDir, id), 'frames', `${frameId}.json`)
  }
 

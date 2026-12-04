@@ -146,3 +146,7 @@
 | `src/host` | e2e | node | `tests/e2e/ppt-flow.test.mjs` | slow, tmpdir, needs-host |
 | `src/client` | unit | node | `tests/unit/canvas-page-layer.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/canvas-split.test.mjs` | fast, isolated |
+| `src/host` | unit | node | `tests/unit/derived-artifact.test.mjs` | fast, tmpdir, isolated |
+| `src/shared` | unit | node | `tests/unit/frame-id.test.mjs` | fast, isolated |
+| `src/host` | unit | node | `tests/unit/project-repo-errors.test.mjs` | fast, tmpdir, isolated |
+| `src/host` | integration | node | `tests/integration/stations-write-closure.test.mjs` | fast, tmpdir |

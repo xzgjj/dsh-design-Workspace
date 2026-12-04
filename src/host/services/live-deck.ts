@@ -81,7 +81,7 @@ export class LiveDeckService {
       return entry
     } catch (error) {
       if (error instanceof DesDesignError) throw error
-      throw new DesDesignError('RENDER_FAILED', error instanceof Error ? error.message : String(error))
+      throw new DesDesignError('RENDER_FAILED', '实时稿面渲染失败，请重试')
     }
   }
 }

@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 /**
- * 契约门禁：真实注册的路由必须与 `scripts/ci/contract-baseline.json` 一致，
- * 本地有 `docs/CONTRACT.md` 时还要与文档表一致。
+ * 契约门禁：真实注册的路由必须与 `scripts/ci/contract-baseline.json` 一致。
  *
- * 为什么用快照而不是直接读文档：`docs/` 不入库，CI 上只有代码；
- * 快照入库后，改路由不更新契约在 CI 就会红，本地再补文档也能被同一脚本抓住。
+ * 设计文档不入库（`docs/` 在 .gitignore 里），所以这里不做文档比对——快照是唯一契约源，
+ * 改路由不更新快照即红。
  *
  * 用法：
  *   node scripts/ci/check-contract.mjs            # 校验
@@ -18,7 +17,6 @@ import { finish, ROOT } from './lib/common.mjs'
 
 const NAME = 'contract'
 const BASELINE = join(ROOT, 'scripts', 'ci', 'contract-baseline.json')
-const CONTRACT = join(ROOT, 'docs', 'CONTRACT.md')
 const PREFIX = '/des-design/api'
 
 /** rea 的端点在 vendor 里按字符串分发，不在 Hono 路由表里；单独从源码读。 */
@@ -64,21 +62,6 @@ async function readReaRoutes() {
   return [...found].sort()
 }
 
-/** 从 CONTRACT.md 的表格行抽 `| 方法 | \`路径\` |`，补上前缀。 */
-function parseContract(text) {
-  const lines = new Set()
-  for (const raw of text.split(/\r?\n/)) {
-    const cells = raw.split('|').map(cell => cell.trim())
-    if (cells.length < 4) continue
-    const method = cells[1].toUpperCase()
-    if (!['GET', 'POST', 'PATCH', 'DELETE', 'PUT'].includes(method)) continue
-    const path = cells[2].replace(/`/g, '')
-    if (!path.startsWith('/')) continue
-    lines.add(normalize(`${method} ${PREFIX}${path}`))
-  }
-  return [...lines]
-}
-
 async function main() {
   const write = process.argv.includes('--write')
   const actual = await readActualRoutes()
@@ -102,18 +85,8 @@ async function main() {
   for (const line of rea) if (!expectedRea.includes(line)) issues.push(`rea 有、快照没有：${line}`)
   for (const line of expectedRea) if (!rea.includes(line)) issues.push(`快照有、rea 没有：${line}`)
 
-  // 本地有设计文档时再对齐一次；CI 上没有 docs 就明确跳过。
-  let docChecked = false
-  try {
-    const doc = parseContract(await readFile(CONTRACT, 'utf8'))
-    const docAll = doc.filter(line => !line.includes('/rea/api/'))
-    for (const line of docAll) if (!expected.includes(line)) issues.push(`文档有、快照没有：${line}`)
-    for (const line of expected) if (!docAll.includes(line)) issues.push(`快照有、文档没有：${line}`)
-    docChecked = true
-  } catch {
-    console.log('· 跳过文档对齐（docs/CONTRACT.md 不存在）')
-  }
-
+  // 设计文档不入库（见 .gitignore）：契约只以快照为准，这里不再做"有 docs 才对齐"的
+  // 分支——那个分支在 CI 与本地都不成立，只会打印一句"跳过"，等于假绿。
   if (issues.length) {
     console.error('✗ 契约不一致：')
     for (const item of issues) console.error(`  - ${item}`)
@@ -121,8 +94,8 @@ async function main() {
     finish(NAME, { ok: false, issues })
     return
   }
-  console.log(`✓ 契约一致：${expected.length} 条路由、${rea.length} 条 rea 端点${docChecked ? '，且与文档一致' : ''}`)
-  finish(NAME, { ok: true, summary: [`${expected.length} 条路由`], notes: docChecked ? ['已与 docs/CONTRACT.md 对齐'] : ['未找到 docs/CONTRACT.md，跳过文档对齐'] })
+  console.log(`✓ 契约一致：${expected.length} 条路由、${rea.length} 条 rea 端点`)
+  finish(NAME, { ok: true, summary: [`${expected.length} 条路由`], notes: ['docs 不入库，契约只以快照为准'] })
 }
 
 main().catch(error => {

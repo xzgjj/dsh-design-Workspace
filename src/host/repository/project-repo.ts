@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path'
 
 import type { Actor, Aspect, Deck, HistoryEntry, Op, Project, ProjectKind, ProjectMeta, ProjectSource, ProjectSummary, Slide, StationPayload } from '../../shared/contract.js'
 import { applyOps } from '../../shared/ops-apply.js'
+import { DesDesignError } from '../errors.js'
 import { appendJsonLine, readJsonFile, readJsonLines, writeFileAtomic, writeJsonAtomic } from '../storage/atomic.js'
 import { LOCKS } from '../storage/lock.js'
 import { projectPath, resolveInside } from '../storage/paths.js'
@@ -75,8 +76,10 @@ async function readProjectFile(dataDir: string, id: string): Promise<ProjectFile
     const value = JSON.parse(await readFile(path, 'utf8')) as ProjectFile
     if (value.schema !== SCHEMA || typeof value.meta?.revision !== 'number') throw new Error('bad schema')
     return value
-  } catch {
-    throw new Error(`PROJECT_NOT_FOUND:${id}`)
+  } catch (error) {
+    // 只有"文件确实不存在"才是 404；权限、磁盘、坏 JSON 都是服务端问题，不能伪装成找不到。
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new Error(`PROJECT_NOT_FOUND:${id}`)
+    throw new DesDesignError('INTERNAL', '工程文件损坏或无法读取', { cause: error })
   }
 }
 

@@ -1,0 +1,17 @@
+{
+  "id": "2026-12-04-p32-stage1",
+  "kinds": ["rules-change"],
+  "author": "agent",
+  "approvedBy": "user",
+  "approvedAt": "2026-12-04",
+  "expires": "2026-12-18",
+  "paths": [
+    "tests/registry.md",
+    "ci/approvals/2026-12-04-p32-stage1.json"
+  ],
+  "limits": {
+    "maxFiles": 10,
+    "maxLines": 120
+  },
+  "reason": "P32-S1：新增 4 个测试（派生文件回滚、帧 id 白名单、仓储错误分类、工位写盘闭环）并按仓库规则登记到 tests/registry.md。用户已授权本轮非风险改动默认执行，此处仅登记流程批准。"
+}

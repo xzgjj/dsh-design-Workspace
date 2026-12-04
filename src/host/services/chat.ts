@@ -114,8 +114,10 @@ export class ChatService {
     try {
       outcome = await runDesignChat({ ...this.deps.model, trace: this.deps.trace }, request, { signal, onDelta: text => send({ type: 'delta', text }) })
     } catch (error) {
-      const code = error instanceof DesDesignError ? error.code : 'INTERNAL'
-      const message = error instanceof Error ? error.message : String(error)
+      const known = error instanceof DesDesignError
+      const code = known ? error.code : 'INTERNAL'
+      // 自有错误的文案是作者写的静态句子；未知异常可能带绝对路径或引擎原文，只回通用文案。
+      const message = known ? error.message : '对话执行失败，请重试'
       // 取消是中性事件，不是失败：前端按 notice 展示，且**不写**半截轮次。
       emit({ type: 'error', code, message, ...(code === 'CANCELED' ? { canceled: true } : {}) })
       return

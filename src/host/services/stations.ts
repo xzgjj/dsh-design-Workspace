@@ -5,7 +5,7 @@
  * 都以 `available:false` 明确降级，而不是 500。
  */
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { CardSet, Project, StationPayload, TextDoc, WebProject } from '../../shared/contract.js'
 import { normalizeCardPlan, planToCards } from '../../shared/card-plan.js'
@@ -13,6 +13,8 @@ import { renderCardDeck } from '../../shared/card-render.js'
 import { DesDesignError } from '../errors.js'
 import { addLibraryItem } from '../repository/library-repo.js'
 import { projectDirectory, readProject, replaceProjectPayload } from '../repository/project-repo.js'
+import { writeFileAtomic } from '../storage/atomic.js'
+import { readTextIfExists, writeDerived } from '../storage/derived.js'
 import { projectRootOf } from '../storage/paths.js'
 import { prepareExportDir } from '../storage/export-dest.js'
 import type { EngineAdapter } from '../adapters/contract.js'
@@ -74,7 +76,7 @@ interface ExportFileInfo { name: string; path: string; bytes: number }
 
 async function writeArtifact(dir: string, name: string, content: string): Promise<ExportFileInfo> {
  const path = join(dir, name)
- await writeFile(path, content, 'utf8')
+ await writeFileAtomic(path, content)
  return { name, path, bytes: Buffer.byteLength(content, 'utf8') }
 }
 
@@ -231,16 +233,17 @@ export class StationService {
   const { project, payload } = await this.loadOf(id, 'page')
   const outputDir = join(projectDirectory(this.dataDir, id), 'exports')
   const htmlPath = join(outputDir, 'page.html')
-  const current = await readFile(htmlPath, 'utf8').catch(() => null)
+  const current = await readTextIfExists(htmlPath)
   // 模型重试同一份 HTML 时不要白涨 revision：内容相同直接回当前版本。
   if (current === html) return { ok: true, revision: project.meta.revision, files: ['page.html'] }
   await mkdir(outputDir, { recursive: true })
-  await writeFile(htmlPath, html, 'utf8')
   const first = payload.web.pages[0]
   const next: StationPayload = first === undefined
    ? payload
    : { ...payload, web: { ...payload.web, pages: [{ ...first, html, status: 'ready' as const }, ...payload.web.pages.slice(1)] } }
-  const saved = await replaceProjectPayload(this.dataDir, id, project.meta.revision, next, 'chat')
+  // 先把产物写到目标位置，再提交版本；提交失败由 writeDerived 把页面回滚到旧内容。
+  const saved = await writeDerived(htmlPath, html, () =>
+   replaceProjectPayload(this.dataDir, id, project.meta.revision, next, 'chat'))
   return { ok: true, revision: saved.revision, files: ['page.html'] }
  }
 
@@ -266,13 +269,14 @@ export class StationService {
  async writeCards(id: string, raw: unknown): Promise<{ ok: true; revision: number; files: string[]; warnings: string[] }> {
   const { project, payload } = await this.loadOf(id, 'card')
   const { plan, warnings } = normalizeCardPlan(raw)
-  // 先渲染再落盘：渲染是不可失败路径，但顺序保证"版本涨了就一定有产物"。
+  // 先渲染再落盘：渲染是纯函数，产物与载荷必须同向提交。
   const html = renderCardDeck(plan)
   const next: StationPayload = { kind: 'card', cards: planToCards(plan, payload.cards.groupId) }
-  const saved = await replaceProjectPayload(this.dataDir, id, project.meta.revision, next, 'chat')
   const dir = join(projectDirectory(this.dataDir, id), 'exports')
   await mkdir(dir, { recursive: true })
-  await writeArtifact(dir, 'cards.html', html)
+  // 产物先落地，再升版本；提交失败时由 writeDerived 回滚 cards.html。
+  const saved = await writeDerived(join(dir, 'cards.html'), html, () =>
+   replaceProjectPayload(this.dataDir, id, project.meta.revision, next, 'chat'))
   return { ok: true, revision: saved.revision, files: ['cards.html'], warnings }
  }
 

@@ -122,6 +122,8 @@ export { artifactLine, EXPORT_FORMATS, formatLabel, formatOf, missingFormats, si
 export { MIN_LAYOUT, ratioOf, stageBox, stageMaxWidthExpr, STAGE_HEIGHT_CAP_VH, type StageBox } from '../shared/ppt-stage.js'
 export { runDeckJob, type DeckJobInput, type DeckJobResult } from './services/deck-job.js'
 export { createProject, readProject, applyProjectOps, undoProject, restoreProject, recoverProject, listHistory } from './repository/project-repo.js'
+export { writeDerived, readTextIfExists } from './storage/derived.js'
+export { FRAME_ID_PATTERN } from '../shared/frame-id.js'
 export { listIndex, upsertIndex, countIndex } from './repository/index-repo.js'
 export { addLibraryItem, listLibrary, relinkLibraryItem } from './repository/library-repo.js'
 export { isSafeRelativePath, resolveInside, ensureInside, safeFileName, projectPath } from './storage/paths.js'
