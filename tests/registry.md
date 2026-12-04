@@ -163,3 +163,4 @@
 | `src/client` | unit | node | `tests/unit/conversation-skills-parse.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/bridge-sections.test.mjs` | fast, isolated |
 | `src/host` | unit | node | `tests/unit/error-codes-assert.test.mjs` | fast, tmpdir, isolated |
+| `src/client/conversation` | unit | node | `tests/unit/question-flow.test.mjs` | fast, isolated |

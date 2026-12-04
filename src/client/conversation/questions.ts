@@ -64,6 +64,89 @@ export function isComplete(
 }
 
 /**
+ * 一道题的本地草稿：选了哪些、自由输入、是否整题跳过。
+ *
+ * 对齐 DeepSeek Harness `QuestionComposer` 的 `DraftAnswer`：题目一次只显示一道，
+ * 但草稿按题号一一保留，翻页/回看都不丢已答内容。
+ */
+export interface QuestionDraft {
+  selected: string[]
+  custom: string
+  skipped: boolean
+}
+
+/** 空草稿：未选、未输入、未跳过。 */
+export function emptyDraft(): QuestionDraft {
+  return { selected: [], custom: '', skipped: false }
+}
+
+/** 按题目数量建一组空草稿；顺序与题号一一对应。 */
+export function draftsOf(questions: QuestionItemView[]): QuestionDraft[] {
+  return questions.map(() => emptyDraft())
+}
+
+/** 这道题是否已给出答案（选项或自由输入，跳过不算答）。 */
+export function draftAnswered(draft: QuestionDraft): boolean {
+  return draft.selected.length > 0 || draft.custom.trim() !== ''
+}
+
+/** 这道题是否已处理完（答过或明确跳过）；只有它为真才允许往后走。 */
+export function draftCompleted(draft: QuestionDraft): boolean {
+  return draft.skipped || draftAnswered(draft)
+}
+
+/** 第一处没处理完的题号；全部处理完返回 -1（提交失败时用它回跳）。 */
+export function firstIncomplete(drafts: QuestionDraft[]): number {
+  return drafts.findIndex(draft => !draftCompleted(draft))
+}
+
+/** 点一个选项后的草稿：单选覆盖并清掉自由输入，多选在原有选中上切换。 */
+export function draftAfterPick(question: QuestionItemView, draft: QuestionDraft, label: string): QuestionDraft {
+  if (question.multiSelect !== true) return { selected: [label], custom: '', skipped: false }
+  const selected = draft.selected.includes(label)
+    ? draft.selected.filter(item => item !== label)
+    : [...draft.selected, label]
+  return { selected, custom: draft.custom, skipped: false }
+}
+
+/** 在自由输入框打字后的草稿：单选下自由输入顶掉选项，多选下两者并存。 */
+export function draftAfterTyping(question: QuestionItemView, draft: QuestionDraft, value: string): QuestionDraft {
+  return {
+    selected: question.multiSelect === true ? draft.selected : [],
+    custom: value,
+    skipped: false,
+  }
+}
+
+/** 把一道题的草稿折成答案：跳过发空选中，单选只留一个标签。 */
+export function answerOf(question: QuestionItemView, draft: QuestionDraft): QuestionAnswer {
+  if (draft.skipped) return { id: question.id, selected: [] }
+  const custom = draft.custom.trim()
+  const picked = question.multiSelect === true ? draft.selected : draft.selected.slice(0, 1)
+  if (custom === '') return { id: question.id, selected: picked }
+  return { id: question.id, selected: question.multiSelect === true ? picked : [], custom }
+}
+
+/** 整批答案：题号顺序与题目顺序一致，宿主按 id 回填。 */
+export function answersOf(questions: QuestionItemView[], drafts: QuestionDraft[]): QuestionAnswer[] {
+  return questions.map((question, index) => answerOf(question, drafts[index] ?? emptyDraft()))
+}
+
+/** 推荐项后缀：`(推荐)` / `（推荐）` / `(Recommended)`，只影响展示，不改答案值。 */
+const RECOMMENDED = /\s*(?:\((?:recommended|推荐)\)|（(?:recommended|推荐)）)\s*$/iu
+
+/**
+ * 拆出推荐标记。
+ *
+ * @param label - 选项原文；命中后缀时去掉尾注。
+ */
+export function parseRecommended(label: string): { label: string; recommended: boolean } {
+  return RECOMMENDED.test(label)
+    ? { label: label.replace(RECOMMENDED, ''), recommended: true }
+    : { label, recommended: false }
+}
+
+/**
  * 创建问题客户端。
  *
  * @param deps.fetchImpl - 宿主或测试注入的 fetch。

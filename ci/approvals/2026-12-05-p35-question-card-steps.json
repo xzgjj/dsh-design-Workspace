@@ -1,0 +1,12 @@
+{
+  "id": "2026-12-05-p35-question-card-steps",
+  "kinds": ["rules-change"],
+  "author": "agent",
+  "approvedBy": "user",
+  "approvedAt": "2026-12-05",
+  "expires": "2026-12-31",
+  "paths": [
+    "tests/registry.md"
+  ],
+  "reason": "P35 把 ask_user_question 提问卡改为逐题流程（对齐 DeepSeek Harness QuestionComposer）：一次一题、1/N 进度、单选自动进下一题、跳过本题、末题提交、未答校验回跳。新增 tests/unit/question-flow.test.mjs 锁住该语义，按仓库约定在 tests/registry.md 登记一行；registry 改动属规则文件变更，用户本轮明确要求“统一都改成同一标准”，按默认批准处理。"
+}
