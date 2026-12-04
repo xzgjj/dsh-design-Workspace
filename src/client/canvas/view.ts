@@ -20,13 +20,12 @@ import {
   CANVAS_STATE,
   CANVAS_STATUS_ENDPOINT,
   blocksSwitch,
-  canvasBadge,
   emptyCanvasStatus,
   readCanvasMessage,
-  shortRevision,
   type CanvasFlushResult,
   type CanvasSaveStatus,
 } from '../../shared/canvas-save.js'
+import { badgeRow, confirmRow, detailRow, stalledRow, whereRow } from './rows.js'
 import type { PanelStore } from '../store.js'
 import type { FetchLike, ReactApi, Translate } from '../types.js'
 
@@ -119,12 +118,7 @@ async function pushRoot(fetchImpl: FetchLike | undefined, dir: string): Promise<
   }
 }
 
-/** 保存徽标的人话时间：只到秒，顶栏放不下日期。 */
-function clockOf(at: number): string {
-  if (!Number.isFinite(at) || at <= 0) return ''
-  const date = new Date(at)
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}:${String(date.getSeconds()).padStart(2, '0')}`
-}
+/** 保存徽标、详情、保存位置、切换拦截与超时提示都在 `rows.ts`（只渲染，不持状态）。 */
 
 /**
  * 构建画布宿主组件（面板层，常驻）。
@@ -335,84 +329,35 @@ export function createCanvasHost(deps: CanvasDeps): (props?: { visible?: boolean
       }
     }
 
-    const badge = canvasBadge(status)
-    const badgeText = deps.t(badge.key, { revision: shortRevision(status.revision), time: clockOf(status.at) })
+    const badge = badgeRow(React, deps.t, status, () => {
+      const next = details === null
+      setDetails(next ? { exists: false, revision: status.revision, bytes: 0, mtime: 0, updatedAt: '', page: 0, canRevert: false, absolute: status.path } : null)
+      if (next) void inspect()
+    })
 
-    const statusRow = React.createElement('button', {
-      type: 'button',
-      className: 'dsd-canvas-badge',
-      'data-tone': badge.tone,
-      'data-testid': 'canvas-save-badge',
-      title: status.path.length > 0 ? status.path : deps.t('canvas.save.unboundHint'),
-      onClick: () => {
-        const next = details === null
-        setDetails(next ? { exists: false, revision: status.revision, bytes: 0, mtime: 0, updatedAt: '', page: 0, canRevert: false, absolute: status.path } : null)
-        if (next) void inspect()
-      },
-    }, badgeText)
+    const detail = details === null ? null : detailRow(React, deps.t, details, () => void revert())
 
-    const detailRow = details === null ? null : React.createElement('div', { className: 'dsd-canvas-inspect' },
-      React.createElement('span', { className: 'dsd-canvas-path' }, details.absolute.length > 0 ? details.absolute : deps.t('canvas.save.unboundHint')),
-      React.createElement('span', { className: 'dsd-canvas-meta' },
-        `${deps.t('canvas.inspect.revision')} ${details.revision.length > 0 ? details.revision : '—'} · ${deps.t('canvas.inspect.bytes')} ${String(details.bytes)}`),
-      React.createElement('button', {
-        type: 'button',
-        className: 'dsd-btn dsd-btn-quiet',
-        disabled: !details.canRevert,
-        onClick: () => void revert(),
-      }, deps.t('canvas.revert')),
-    )
-
-    const whereRow = whereOpen
-      ? React.createElement('div', { className: 'dsd-canvas-where' },
-        React.createElement('input', {
-          className: 'dsd-canvas-input',
-          value: where,
-          placeholder: deps.t('canvas.wherePlaceholder'),
-          onChange: (event: { target: { value: string } }) => setWhere(event.target.value),
-          onKeyDown: (event: { key?: string }) => {
-            if (event.key === 'Enter') void applyWhere()
-            if (event.key === 'Escape') {
-              setWhereOpen(false)
-              setNote('')
-            }
-          },
-        }),
-        React.createElement('button', { type: 'button', className: 'dsd-btn dsd-btn-primary', onClick: () => void applyWhere() },
-          deps.t('canvas.whereApply')),
-        React.createElement('button', {
-          type: 'button',
-          className: 'dsd-btn dsd-btn-quiet',
-          onClick: () => {
-            setWhereOpen(false)
-            setNote('')
-          },
-        }, deps.t('canvas.whereCancel')),
-      )
+    const wherePanel = whereOpen
+      ? whereRow(React, deps.t, where, setWhere, {
+        apply: () => void applyWhere(),
+        close: () => {
+          setWhereOpen(false)
+          setNote('')
+        },
+      })
       : null
 
-    const confirmRow = confirm === null ? null : React.createElement('div', { className: 'dsd-canvas-confirm' },
-      React.createElement('span', { className: 'dsd-canvas-note' },
-        `${deps.t('canvas.switchBlocked')}${confirm.error}`),
-      React.createElement('button', {
-        type: 'button',
-        className: 'dsd-btn dsd-btn-primary',
-        onClick: () => {
-          const next = confirm.next
-          setConfirm(null)
-          void switchTo(next)
-        },
-      }, deps.t('canvas.switchRetry')),
-      React.createElement('button', {
-        type: 'button',
-        className: 'dsd-btn dsd-btn-quiet',
-        onClick: () => {
-          const next = confirm.next
-          rebind({ projectId: next, path: null }, false)
-          setConfirm(null)
-        },
-      }, deps.t('canvas.switchDiscard')),
-    )
+    const switchPrompt = confirm === null ? null : confirmRow(React, deps.t, confirm, {
+      retry: () => {
+        const next = confirm.next
+        setConfirm(null)
+        void switchTo(next)
+      },
+      discard: () => {
+        rebind({ projectId: confirm.next, path: null }, false)
+        setConfirm(null)
+      },
+    })
 
     return React.createElement('div', {
       className: 'dsd-canvas-stage',
@@ -420,7 +365,7 @@ export function createCanvasHost(deps: CanvasDeps): (props?: { visible?: boolean
       'data-blocked': String(blocksSwitch(status)),
     },
       React.createElement('div', { className: 'dsd-canvas-bar' },
-        statusRow,
+        badge,
         React.createElement('span', { className: 'dsd-canvas-bar-gap' }),
         React.createElement('button', {
           type: 'button',
@@ -434,20 +379,11 @@ export function createCanvasHost(deps: CanvasDeps): (props?: { visible?: boolean
           onClick: () => void reload(),
         }, deps.t('canvas.reload')),
       ),
-      detailRow,
-      whereRow,
-      confirmRow,
+      detail,
+      wherePanel,
+      switchPrompt,
       note.length === 0 ? null : React.createElement('p', { className: 'dsd-canvas-note' }, note),
-      stalled
-        ? React.createElement('div', { className: 'dsd-canvas-confirm', 'data-testid': 'canvas-stalled' },
-          React.createElement('span', { className: 'dsd-canvas-note' }, deps.t('canvas.stalled')),
-          React.createElement('button', {
-            type: 'button',
-            className: 'dsd-btn dsd-btn-primary',
-            onClick: () => void reload(),
-          }, deps.t('canvas.reload')),
-        )
-        : null,
+      stalled ? stalledRow(React, deps.t, () => void reload()) : null,
       React.createElement('iframe', {
         key: `${target.projectId ?? 'new'}|${target.path ?? ''}|${String(target.generation)}`,
         ref: frameRef,

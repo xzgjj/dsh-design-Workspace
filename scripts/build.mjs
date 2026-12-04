@@ -253,6 +253,9 @@ for (const [entry, outfile] of [
   ['src/client/nav.ts', 'lib/nav.js'],
   // 画布页是否叠页面层的纯决策（P30 命中层修复）：单独成包，单测直接 import。
   ['src/client/canvas-layer.ts', 'lib/canvas-layer.js'],
+  // 画布样式与文案（P30-4 从 theme-core / locale-* 拆出）：单独成包，单测直接 import 校验搬迁无损。
+  ['src/client/canvas/style.ts', 'lib/canvas-style.js'],
+  ['src/client/canvas/locale.ts', 'lib/canvas-locale.js'],
   ['src/shared/web-samples.ts', 'lib/web-samples.js'],
   ['src/shared/annotation-brief.ts', 'lib/annotation-brief.js'],
   ['src/client/web/dispatch-chat.ts', 'lib/web-dispatch.js'],

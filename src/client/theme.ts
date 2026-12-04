@@ -14,6 +14,7 @@
  */
 
 import { CORE_CSS } from './theme-core.js'
+import { CANVAS_CSS } from './canvas/style.js'
 import { PANEL_CSS } from './theme-panels.js'
 import { PPT_GLASS_CSS } from './ppt-glass.js'
 import { PPT_WORKBENCH_CSS } from './ppt-workbench-css.js'
@@ -34,6 +35,7 @@ const START_CSS = `
 
 /** 拼成一份完整样式表，由 entry 注入一次。 */
 export const CSS = `${CORE_CSS}
+${CANVAS_CSS}
 ${PANEL_CSS}
 ${PPT_GLASS_CSS}
 ${PPT_WORKBENCH_CSS}

@@ -2,7 +2,9 @@
  * 英文文案（扁平键，键集合必须与 locale-zh.ts 一致）。
  */
 
-export const EN: Record<string, string> = {
+import { CANVAS_EN } from './canvas/locale.js'
+
+const BASE_EN: Record<string, string> = {
  'tab.label': 'Design Studio',
  'nav.group.work': 'Workspace',
  'nav.group.station': 'Stations',
@@ -13,38 +15,6 @@ export const EN: Record<string, string> = {
  'nav.card': 'Social card',
  'nav.text': 'Copy studio',
  'nav.canvas': 'Canvas',
- 'canvas.title': 'Canvas',
- 'canvas.reload': 'Reload',
- 'canvas.pick': 'No project is fine; with a project, new canvases land in its folder.',
- 'canvas.where': 'Save location',
- 'canvas.whereHint': 'Folder that holds canvas files; use an absolute path.',
- 'canvas.wherePlaceholder': 'e.g. D:\\drawings\\canvas',
- 'canvas.whereApply': 'Apply',
- 'canvas.whereCancel': 'Cancel',
- 'canvas.whereNeedPath': 'Enter an absolute path, e.g. D:\\drawings\\canvas.',
- 'canvas.whereFail': 'Save location not set: the folder must exist and be writable.',
- 'canvas.whereDone': 'Save location changed; new canvases land here, open ones stay put.',
- 'canvas.drawai': 'Opens straight onto the canvas: you can create one without a project, and change the save location anytime.',
- 'canvas.stalled': 'The canvas is not responding (it may be stuck): click "Reload" above to reopen this page. Saved work is not lost.',
- 'canvas.save.saving': 'Saving…',
- 'canvas.save.failed': 'Save failed',
- 'canvas.save.conflict': 'Save conflict',
- 'canvas.save.saved': 'Saved {time}',
- 'canvas.save.idle': 'Unsaved changes',
- 'canvas.save.unbound': 'No file yet',
- 'canvas.save.unboundHint': 'No file bound yet: use File → New / Save As inside the canvas to start saving.',
- 'canvas.save.timeout': 'Save timed out (no ack in 4s)',
- 'canvas.inspect.revision': 'Rev',
- 'canvas.inspect.bytes': 'bytes',
- 'canvas.revert': 'Revert last save',
- 'canvas.revertBlocked': 'Changes are not on disk yet; save first, then revert.',
- 'canvas.revertFailed': 'Revert failed: ',
- 'canvas.reverted': 'Reverted to the previous save; canvas reloaded.',
- 'canvas.reloadBlocked': 'Not saved before reload: ',
- 'canvas.switchBlocked': 'This canvas is not saved yet: ',
- 'canvas.switchBlockedNote': 'Save incomplete',
- 'canvas.switchRetry': 'Retry save',
- 'canvas.switchDiscard': 'Discard changes and switch',
  'settings.tab.label': 'Design workbench',
  'settings.title': 'Design workbench settings',
  'settings.group.save': 'Save location',
@@ -553,3 +523,6 @@ export const EN: Record<string, string> = {
  'start.files.lede': 'Projects you have already created; open one to keep editing.',
  'start.composer.offline': 'Chat is unavailable (no model attached); you can still create or open a project.',
 }
+
+/** 画布那片单独成模块（守住 400 行门限）；合并时画布在后，键不重叠故无覆盖风险。 */
+export const EN: Record<string, string> = { ...BASE_EN, ...CANVAS_EN }

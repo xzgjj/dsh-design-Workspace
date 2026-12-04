@@ -2,7 +2,9 @@
  * 中文文案（扁平键，宿主只认点号）。
  */
 
-export const ZH: Record<string, string> = {
+import { CANVAS_ZH } from './canvas/locale.js'
+
+const BASE_ZH: Record<string, string> = {
  'tab.label': '设计工作台',
  'nav.group.work': '工作区',
  'nav.group.station': '工位',
@@ -13,38 +15,6 @@ export const ZH: Record<string, string> = {
  'nav.card': '图文卡片',
  'nav.text': '文字工坊',
  'nav.canvas': '画布',
- 'canvas.title': '画布',
- 'canvas.reload': '重新载入',
- 'canvas.pick': '没选工程也能画；选了工程，新建的画布会落进工程目录。',
- 'canvas.where': '保存位置',
- 'canvas.whereHint': '画布文件存放目录，填绝对路径。',
- 'canvas.wherePlaceholder': '例：D:\\图稿\\画布',
- 'canvas.whereApply': '确定',
- 'canvas.whereCancel': '取消',
- 'canvas.whereNeedPath': '请填绝对路径（例如 D:\\图稿\\画布）。',
- 'canvas.whereFail': '保存位置没设成：目录要已存在且可写。',
- 'canvas.whereDone': '保存位置已换；新建的画布落在这里，已打开的文件不搬。',
- 'canvas.drawai': '点开就是画布：没选工程也能新建，保存位置可以随时换。',
- 'canvas.stalled': '画布没有回应（可能卡住了）：点上方「重新载入」重开这一页，已保存的内容不会丢。',
- 'canvas.save.saving': '保存中…',
- 'canvas.save.failed': '保存失败',
- 'canvas.save.conflict': '保存冲突',
- 'canvas.save.saved': '已保存 {time}',
- 'canvas.save.idle': '有改动待保存',
- 'canvas.save.unbound': '未绑定文件',
- 'canvas.save.unboundHint': '还没绑定文件：在画布内「文件 → 新建 / 另存为」之后才开始落盘。',
- 'canvas.save.timeout': '保存超时（4 秒无回执）',
- 'canvas.inspect.revision': '版本',
- 'canvas.inspect.bytes': '字节',
- 'canvas.revert': '回退上一版',
- 'canvas.revertBlocked': '还有改动没落盘，先保存再回退。',
- 'canvas.revertFailed': '回退失败：',
- 'canvas.reverted': '已回退上一版，画布已重新载入。',
- 'canvas.reloadBlocked': '重新载入前没保存成功：',
- 'canvas.switchBlocked': '这块画布还没保存成功：',
- 'canvas.switchBlockedNote': '保存没完成',
- 'canvas.switchRetry': '重试保存',
- 'canvas.switchDiscard': '放弃改动并切换',
  'settings.tab.label': '设计工作台',
  'settings.title': '设计工作台设置',
  'settings.group.save': '保存位置',
@@ -553,3 +523,6 @@ export const ZH: Record<string, string> = {
  'start.composer.offline': '对话暂不可用（未接入模型）；仍可新建或打开工程。',
 }
 
+
+/** 画布那片单独成模块（守住 400 行门限）；合并时画布在后，键不重叠故无覆盖风险。 */
+export const ZH: Record<string, string> = { ...BASE_ZH, ...CANVAS_ZH }
