@@ -26,8 +26,35 @@ export interface PickMatch {
   value: string
 }
 
+/** 可直接按文字命中的整字段（不含要点项）。 */
+type TextField = Exclude<SlideField, { item: number }>
+
+interface FieldReader {
+  field: TextField
+  read: (slide: Slide) => string | undefined
+}
+
 function same(a: string | undefined, b: string): boolean {
   return (a ?? '').replace(/\s+/g, ' ').trim() === b
+}
+
+/** 命中优先级：标题 → 引导词 → 结论 →（要点）→ 副标题 → 来源 → 备注。 */
+const HEAD_FIELDS: readonly FieldReader[] = [
+  { field: 'title', read: slide => slide.title },
+  { field: 'kicker', read: slide => slide.kicker },
+  { field: 'takeaway', read: slide => slide.takeaway },
+]
+
+const TAIL_FIELDS: readonly FieldReader[] = [
+  // `subtitle` 尚未进入共享契约，按扩展字段读，避免为它单开一次版本。
+  { field: 'subtitle', read: slide => (slide as Slide & { subtitle?: string }).subtitle },
+  { field: 'source', read: slide => slide.source },
+  { field: 'notes', read: slide => slide.notes },
+]
+
+function hitOf(slide: Slide, reader: FieldReader, clean: string): PickMatch | null {
+  const value = reader.read(slide)
+  return same(value, clean) ? { slide, field: reader.field, value: value ?? '' } : null
 }
 
 /**
@@ -35,23 +62,34 @@ function same(a: string | undefined, b: string): boolean {
  *
  * @param slide - 目标页。
  * @param text - 画面上被双击的文字（已由桥脚本去空白）。
- * @returns 命中字段；多处同字时按"标题 → 引导词 → 结论 → 要点 → 副标题 → 来源 → 备注"的顺序取第一个。
+ * @returns 命中字段；多处同字时按 `HEAD_FIELDS` → 要点 → `TAIL_FIELDS` 的顺序取第一个。
  */
 export function matchPick(slide: Slide, text: string): PickMatch | null {
   const clean = text.replace(/\s+/g, ' ').trim()
   if (clean === '') return null
-  if (same(slide.title, clean)) return { slide, field: 'title', value: slide.title }
-  if (same(slide.kicker, clean)) return { slide, field: 'kicker', value: slide.kicker ?? '' }
-  if (same(slide.takeaway, clean)) return { slide, field: 'takeaway', value: slide.takeaway ?? '' }
+  for (const reader of HEAD_FIELDS) {
+    const hit = hitOf(slide, reader, clean)
+    if (hit !== null) return hit
+  }
   const items = slide.items ?? []
   const itemText = (item: SlideItem | undefined): string => (typeof item?.text === 'string' ? item.text : '')
   const itemIndex = items.findIndex(item => same(itemText(item), clean))
   if (itemIndex !== -1) return { slide, field: { item: itemIndex }, value: itemText(items[itemIndex]) }
-  const extra = slide as Slide & { subtitle?: string }
-  if (typeof extra.subtitle === 'string' && same(extra.subtitle, clean)) return { slide, field: 'subtitle', value: extra.subtitle }
-  if (same(slide.source, clean)) return { slide, field: 'source', value: slide.source ?? '' }
-  if (same(slide.notes, clean)) return { slide, field: 'notes', value: slide.notes ?? '' }
+  for (const reader of TAIL_FIELDS) {
+    const hit = hitOf(slide, reader, clean)
+    if (hit !== null) return hit
+  }
   return null
+}
+
+/** 整字段 → patch 构造器；新增字段只加一行。 */
+const PATCH_OF: Record<TextField, (value: string) => Partial<Slide>> = {
+  title: value => ({ title: value }),
+  kicker: value => ({ kicker: value }),
+  takeaway: value => ({ takeaway: value }),
+  notes: value => ({ notes: value }),
+  subtitle: value => ({ subtitle: value } as Partial<Slide>),
+  source: value => ({ source: value }),
 }
 
 /**
@@ -65,13 +103,10 @@ export function pickOp(match: PickMatch, next: string): Op | null {
   const value = next.replace(/\s+/g, ' ').trim()
   if (value === '' || value === match.value) return null
   const slideId = match.slide.id
-  if (match.field === 'title') return { type: 'update-slide', slideId, patch: { title: value } }
-  if (match.field === 'kicker') return { type: 'update-slide', slideId, patch: { kicker: value } }
-  if (match.field === 'takeaway') return { type: 'update-slide', slideId, patch: { takeaway: value } }
-  if (match.field === 'notes') return { type: 'update-slide', slideId, patch: { notes: value } }
-  if (match.field === 'subtitle') return { type: 'update-slide', slideId, patch: { subtitle: value } as Partial<Slide> }
-  if (match.field === 'source') return { type: 'update-slide', slideId, patch: { source: value } }
-  const items = [...(match.slide.items ?? [])]
-  items[match.field.item] = { ...items[match.field.item], text: value }
-  return { type: 'update-slide', slideId, patch: { items } }
+  if (typeof match.field === 'object') {
+    const items = [...(match.slide.items ?? [])]
+    items[match.field.item] = { ...items[match.field.item], text: value }
+    return { type: 'update-slide', slideId, patch: { items } }
+  }
+  return { type: 'update-slide', slideId, patch: PATCH_OF[match.field](value) }
 }

@@ -97,6 +97,8 @@ export { StationService, checkPayload } from './services/stations.js'
 export { validateStationPayload, emptyPayload } from '../shared/station-payload.js'
 export { diffParagraphs, chooseSegment } from '../shared/station-diff.js'
 export { runDesignChat, shouldPlan } from './conversation/model-chat.js'
+export { invokeCore } from './bridge/invoke.js'
+export { Limiter } from './bridge/kernel.js'
 export { PRESET_ID, PRESET_TOOLS, PRESET_FILE, presetDefinition, presetOrder, readPresetRows, toolSurface, assertToolSurface, ensurePreset, DEFAULT_PRESET_ORDER } from './conversation/preset.js'
 export { DESIGN_PERSONA }
 export { readModelProviders } from './conversation/model-catalog.js'

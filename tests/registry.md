@@ -154,3 +154,7 @@
 | `src/host` | integration | node | `tests/integration/http-body-limit.test.mjs` | fast, tmpdir, needs-host |
 | `src/shared` | unit | node | `tests/unit/station-kind.test.mjs` | fast, isolated |
 | `src/host` | unit | node | `tests/unit/station-repo-injection.test.mjs` | fast, tmpdir, isolated |
+| `src/shared` | unit | node | `tests/unit/ppt-pick-table.test.mjs` | fast, isolated |
+| `src/client` | unit | node | `tests/unit/conversation-skills-parse.test.mjs` | fast, isolated |
+| `src/client` | unit | node | `tests/unit/bridge-sections.test.mjs` | fast, isolated |
+| `src/host` | unit | node | `tests/unit/error-codes-assert.test.mjs` | fast, tmpdir, isolated |

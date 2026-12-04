@@ -264,6 +264,8 @@ for (const [entry, outfile] of [
   // 画布样式与文案（P30-4 从 theme-core / locale-* 拆出）：单独成包，单测直接 import 校验搬迁无损。
   ['src/client/canvas/style.ts', 'lib/canvas-style.js'],
   ['src/client/canvas/locale.ts', 'lib/canvas-locale.js'],
+  // 桥接试调用区（P32-S4）：拆出子渲染后用假 el 直接断言元素树。
+  ['src/client/settings/bridge-sections.ts', 'lib/bridge-sections.js'],
   ['src/shared/web-samples.ts', 'lib/web-samples.js'],
   ['src/shared/annotation-brief.ts', 'lib/annotation-brief.js'],
   ['src/client/web/dispatch-chat.ts', 'lib/web-dispatch.js'],

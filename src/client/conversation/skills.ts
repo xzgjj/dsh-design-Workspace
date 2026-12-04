@@ -28,6 +28,9 @@ export interface SkillCatalogView {
   complete: boolean
 }
 
+/** 接口失败或不完整时的返回值；菜单据此重试。 */
+const EMPTY: SkillCatalogView = { rows: [], complete: false }
+
 /**
  * 置顶项排前面，其余保持宿主顺序。
  *
@@ -41,6 +44,52 @@ export function orderSkills(rows: SkillRow[]): SkillRow[] {
 }
 
 /**
+ * 组装查询串；没有参数时返回空串（调用方据此决定要不要加 `?`）。
+ *
+ * @param conversationId - 会话 id，空串/缺省时忽略。
+ * @param station - 当前落点，空串/缺省时忽略。
+ */
+export function skillQuery(conversationId?: string, station?: string): string {
+  return [
+    conversationId === undefined || conversationId === '' ? '' : `conversation=${encodeURIComponent(conversationId)}`,
+    station === undefined || station === '' ? '' : `station=${encodeURIComponent(station)}`,
+  ].filter(item => item !== '').join('&')
+}
+
+/**
+ * 把响应里的一项规范化成 `SkillRow`。
+ *
+ * 坏行返回 `null` 而不是抛错：一项脏数据不该让整张菜单变空。
+ *
+ * @param item - 响应数组里的未知元素。
+ */
+export function skillRowOf(item: unknown): SkillRow | null {
+  if (typeof item !== 'object' || item === null) return null
+  const row = item as { name?: unknown; label?: unknown; description?: unknown; modelInvocable?: unknown; pinned?: unknown }
+  if (typeof row.name !== 'string' || row.name === '') return null
+  return {
+    name: row.name,
+    label: typeof row.label === 'string' && row.label !== '' ? row.label : row.name,
+    ...(typeof row.description === 'string' && row.description !== '' ? { description: row.description } : {}),
+    ...(typeof row.modelInvocable === 'boolean' ? { modelInvocable: row.modelInvocable } : {}),
+    ...(row.pinned === true ? { pinned: true } : {}),
+  }
+}
+
+/**
+ * 解析 `/skills` 的响应体。
+ *
+ * @param payload - 已 `json()` 的未知值。
+ * @returns 规范化后的清单；信封不对时返回 `EMPTY`。
+ */
+export function parseSkillCatalog(payload: unknown): SkillCatalogView {
+  const body = payload as { ok?: boolean; data?: { items?: unknown; complete?: unknown } } | null
+  if (body?.ok !== true || !Array.isArray(body.data?.items)) return EMPTY
+  const rows = body.data.items.map(skillRowOf).filter((row): row is SkillRow => row !== null)
+  return { rows: orderSkills(rows), complete: body.data.complete !== false }
+}
+
+/**
  * 拉取技能目录。
  *
  * @param fetchImpl - 宿主注入的 fetch。
@@ -48,34 +97,14 @@ export function orderSkills(rows: SkillRow[]): SkillRow[] {
  * @param station - 当前落点（page/ppt/card/text），宿主据此置顶。
  */
 export async function fetchSkills(fetchImpl: FetchLike, conversationId?: string, station?: string): Promise<SkillCatalogView> {
-  const query = [
-    conversationId === undefined || conversationId === '' ? '' : `conversation=${encodeURIComponent(conversationId)}`,
-    station === undefined || station === '' ? '' : `station=${encodeURIComponent(station)}`,
-  ].filter(item => item !== '').join('&')
+  const query = skillQuery(conversationId, station)
   try {
     const response = await fetchImpl(`${PREFIX}/skills${query === '' ? '' : `?${query}`}`, { cache: 'no-store' })
-    if (!response.ok) return { rows: [], complete: false }
-    const payload = (await response.json()) as {
-      ok?: boolean
-      data?: { items?: unknown; complete?: unknown }
-    } | null
-    if (payload?.ok !== true || !Array.isArray(payload.data?.items)) return { rows: [], complete: false }
-    const rows: SkillRow[] = []
-    for (const item of payload.data.items) {
-      if (typeof item !== 'object' || item === null) continue
-      const row = item as { name?: unknown; label?: unknown; description?: unknown; modelInvocable?: unknown; pinned?: unknown }
-      if (typeof row.name !== 'string' || row.name === '') continue
-      rows.push({
-        name: row.name,
-        label: typeof row.label === 'string' && row.label !== '' ? row.label : row.name,
-        ...(typeof row.description === 'string' && row.description !== '' ? { description: row.description } : {}),
-        ...(typeof row.modelInvocable === 'boolean' ? { modelInvocable: row.modelInvocable } : {}),
-        ...(row.pinned === true ? { pinned: true } : {}),
-      })
-    }
-    return { rows: orderSkills(rows), complete: payload.data.complete !== false }
+    if (!response.ok) return EMPTY
+    return parseSkillCatalog(await response.json())
   } catch {
-    return { rows: [], complete: false }
+    // 网络/解析失败与"不完整"同义：让菜单下次重试，而不是缓存空列表。
+    return EMPTY
   }
 }
 

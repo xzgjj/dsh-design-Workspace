@@ -1,0 +1,11 @@
+{
+  "id": "2026-12-04-p32-s4-build-entry",
+  "kinds": ["rules-change"],
+  "author": "agent",
+  "approvedBy": "user",
+  "approvedAt": "2026-12-04",
+  "expires": "2026-12-18",
+  "paths": ["scripts/build.mjs", "ci/approvals/2026-12-04-p32-s4-build-entry.json"],
+  "limits": { "maxFiles": 3, "maxLines": 30 },
+  "reason": "P32-S4：把 bridge-sections 加入构建入口表，使 callSection 拆分后的子渲染可在 Node 单测里直接断言元素树。"
+}
