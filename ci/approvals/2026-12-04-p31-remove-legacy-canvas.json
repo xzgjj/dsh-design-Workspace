@@ -1,0 +1,14 @@
+{
+  "id": "2026-12-04-p31-remove-legacy-canvas",
+  "kinds": ["test-change", "baseline-relax"],
+  "author": "agent",
+  "approvedBy": "user",
+  "approvedAt": "2026-12-04",
+  "expires": "2027-12-04",
+  "paths": [
+    "tests/unit/canvas-view.test.mjs",
+    "tests/integration/canvas-api.test.mjs",
+    "ci/protected-tests.json"
+  ],
+  "reason": "P31 淘汰内置 Excalidraw 画布：入口、路由、存储与依赖一并删除，随其存在的集成测试 canvas-api.test.mjs 整体删除，canvas-view.test.mjs 去掉 canvasSrc 的两条断言（该函数已不存在）。新行为由 tests/integration/canvas-legacy-removed.test.mjs 正向钉住：旧端点 404、drawai 仍 200。"
+}

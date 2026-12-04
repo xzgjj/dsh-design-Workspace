@@ -101,7 +101,7 @@ npm run ci:gate    # 18 道全量门禁（含复杂度 / 重复 / 未用导出 /
 npm run ci:install-hooks   # 装 .githooks（pre-commit / pre-push 都跑 run-all）
 ```
 
-**构建产物**：`lib/host/index.js`（Host 半，Node ESM）、`lib/client.js`（浏览器 IIFE，只调用一次 `window.__ModuleLoader__`）、`lib/cli.js`、`lib/bridge.js`（MCP 客户端 spawn 的独立入口）、`lib/canvas.js|css`（画布引擎）、以及一批给 Node 单测用的纯逻辑包（`lib/conversation-sse.js`、`lib/browser-model.js` 等）。
+**构建产物**：`lib/host/index.js`（Host 半，Node ESM）、`lib/client.js`（浏览器 IIFE，只调用一次 `window.__ModuleLoader__`）、`lib/cli.js`、`lib/bridge.js`（MCP 客户端 spawn 的独立入口）、`lib/canvas-drawai.js`（画布引擎，唯一的画布产物）、以及一批给 Node 单测用的纯逻辑包（`lib/conversation-sse.js`、`lib/browser-model.js` 等）。
 
 **架构**：单 npm 包、Host / Client 双半结构。
 

@@ -68,11 +68,6 @@ const FLUSH_TIMEOUT_MS = 4000
  */
 const STALL_TIMEOUT_MS = 12000
 
-/** 内置画布（Excalidraw）的 iframe 地址，保留给已有工程回看。 */
-export function canvasSrc(projectId: string): string {
-  return `/des-design/api/canvas/page?projectId=${encodeURIComponent(projectId)}`
-}
-
 /** 目标 → 画布页地址；`generation` 只是重载用的缓存前缀，不改变语义。 */
 /** 画布 iframe 的 src；单测直接用它锁 target → URL 的对应关系。 */
 export function canvasTargetSrc(target: CanvasTarget): string {

@@ -35,7 +35,6 @@ import { readModelProviders, type LlmCatalogLike } from './conversation/model-ca
 import { AnnotationService } from './services/annotations.js'
 import { registerAnnotationRoutes } from './routes/annotations.js'
 import { registerPageAssetRoutes } from './routes/page-assets.js'
-import { CanvasStore } from './services/canvas-store.js'
 import { DrawaiCanvasStore } from './services/drawai-canvas-store.js'
 import { SettingsStore } from './services/settings-store.js'
 import { registerSettingsRoutes } from './routes/settings.js'
@@ -43,7 +42,6 @@ import { MediaService } from './services/media.js'
 import { registerMediaRoutes } from './routes/media.js'
 import { BridgeService } from './bridge/service.js'
 import { registerBridgeRoutes } from './routes/bridge.js'
-import { registerCanvasRoutes } from './routes/canvas.js'
 import { registerDrawaiCanvasRoutes } from './routes/canvas-drawai.js'
 import type { NativeDirectoryPicker } from './host-seam.js'
 import { PRESET_ID, PRESET_TOOLS, PRESET_FILE, assertToolSurface, presetDefinition, presetOrder, readPresetRows, toolSurface, type PresetRegistryLike } from './conversation/preset.js'
@@ -235,7 +233,6 @@ export function createDataApp(
   const engines = createEngineRegistry(typeof (engine as { styles?: unknown }).styles === 'function' ? [createPptAdapter(engine as unknown as Parameters<typeof createPptAdapter>[0]), pageEngine] : [pageEngine])
   stations = new StationService(dataDir, pageEngine, recorder, exportDefaultDir)
   const annotations = new AnnotationService(dataDir)
-  const canvas = new CanvasStore(dataDir)
   const drawaiCanvas = new DrawaiCanvasStore(dataDir)
   const media = new MediaService(settings, dataDir)
   // 模型调用桥：与 MCP / CLI 共用一套内核；入口路径按产物布局推导（lib/host/.. = lib/bridge.js）。
@@ -267,9 +264,8 @@ export function createDataApp(
       registerStationRoutes(instance, stations)
       registerAnnotationRoutes(instance, annotations)
       registerPageAssetRoutes(instance, dataDir)
-      // drawai 画布先注册：旧画布的方法栅栏是 `/canvas/*`，晚注册会把 `/canvas/drawai/*` 一起 405。
+      // 画布工位只保留 drawai 引擎；旧 Excalidraw 画布（P8）已下线，端点不再注册。
       registerDrawaiCanvasRoutes(instance, drawaiCanvas, () => host.get('directoryPicker') as NativeDirectoryPicker | undefined, recorder)
-      registerCanvasRoutes(instance, canvas)
       registerSettingsRoutes(instance, settings)
   registerMediaRoutes(instance, media)
       registerBridgeRoutes(instance, bridge)
