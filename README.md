@@ -150,17 +150,7 @@ npx -y --package @deepseek-ai/dsh dsh plugin --profile desktop add des-design@<�
 
 Windows 为主验证平台（桌面版实机 + 全量门禁）；Linux / macOS 由 GitHub Actions 的 Node 20 / 22 矩阵覆盖单元、集成与 e2e。路径处理按盘符与 `path.win32` 差异做过分叉，跨平台使用请在目标系统先跑一次 `npm run verify` 与 `node lib/cli.js doctor`。
 
-## 📚 文档（本机 `docs/`，不入库）
 
-| 文件 | 用途 |
-|---|---|
-| `docs/CONTRACT.md` | 对外契约：路由表、DTO、错误码、SSE、导出地点 |
-| `docs/CLI.md` | CLI 命令、参数、退出码、profile 与配置加载 |
-| `docs/DESIGN-v1.md` / `docs/设计-工作台与工位.md` | 定位、复用矩阵、信息架构与页面布局 |
-| `docs/SPEC-*.md` | 逐阶段 SPEC（P0–P30），验收项与 `spec-alignment` 对齐 |
-| `docs/testing.md` | 测试矩阵与质量基线口径 |
-| `docs/评审-P*.md` | 三轮独立 review 记录（发现 / 判定 / 处置） |
-| `AGENTS.md` | 给 agent 的硬约束（红线、命名、分层、测试、提交） |
 
 ## 🔗 相关插件
 
