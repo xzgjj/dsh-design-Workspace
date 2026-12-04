@@ -98,17 +98,8 @@
 | `src/client` | unit | node | `tests/unit/conversation-live.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/conversation-dialogue.test.mjs` | fast, isolated |
 | `src/host/conversation` | unit | node | `tests/unit/sse-response.test.mjs` | fast, isolated |
-| `src/shared` | unit | node | `tests/unit/bridge-contract.test.mjs` | fast, isolated |
-| `src/host/bridge` | unit | node | `tests/unit/bridge-policy.test.mjs` | fast, isolated |
-| `src/host/bridge` | unit | node | `tests/unit/bridge-log.test.mjs` | fast, tmpdir |
-| `src/cli` | unit | node | `tests/unit/bridge-cli.test.mjs` | fast, tmpdir |
-| `src/host/bridge` | integration | node | `tests/integration/bridge-api.test.mjs` | fast, tmpdir |
-| `src/host/bridge` | integration | node | `tests/integration/bridge-stdio.test.mjs` | fast, tmpdir |
-| `src/host` | integration | node | `tests/integration/settings-save-root.test.mjs` | fast, tmpdir |
-| `src/client` | unit | node | `tests/unit/bridge-ui.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/conversation-inline-question.test.mjs` | fast, isolated |
 | `src/client` | unit | node | `tests/unit/conversation-question-nav.test.mjs` | fast, isolated |
-| `src/client` | unit | node | `tests/unit/work-navigation.test.mjs` | fast, isolated |
 | `src/client/browser` | unit | node | `tests/unit/browser-dock.test.mjs` | fast, isolated |
 | `src/client/browser` | unit | node | `tests/unit/browser-tabs.test.mjs` | fast, isolated |
 | `src/client/browser` | unit | node | `tests/unit/browser-tab-strip.test.mjs` | fast, isolated |
