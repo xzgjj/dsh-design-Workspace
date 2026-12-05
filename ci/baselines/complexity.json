@@ -314,7 +314,7 @@
       "depth": 2
     },
     "src/client/conversation/style.ts": {
-      "fileLines": 797,
+      "fileLines": 868,
       "functionLines": 0,
       "cyclomatic": 0,
       "depth": 0
@@ -392,13 +392,13 @@
       "depth": 1
     },
     "src/client/locale-en.ts": {
-      "fileLines": 529,
+      "fileLines": 543,
       "functionLines": 0,
       "cyclomatic": 0,
       "depth": 0
     },
     "src/client/locale-zh.ts": {
-      "fileLines": 529,
+      "fileLines": 543,
       "functionLines": 0,
       "cyclomatic": 0,
       "depth": 0
@@ -584,7 +584,7 @@
       "depth": 2
     },
     "src/client/stage.ts": {
-      "fileLines": 518,
+      "fileLines": 530,
       "functionLines": 25,
       "cyclomatic": 9,
       "depth": 4
@@ -968,9 +968,9 @@
       "depth": 2
     },
     "src/host/conversation/rea-mount.ts": {
-      "fileLines": 386,
-      "functionLines": 43,
-      "cyclomatic": 11,
+      "fileLines": 414,
+      "functionLines": 54,
+      "cyclomatic": 13,
       "depth": 4
     },
     "src/host/conversation/skills.ts": {
@@ -1543,5 +1543,7 @@
       "cyclomatic": 3,
       "depth": 0
     }
-  }
+  },
+  "frozenAt": "2026-12-05",
+  "freezeReason": "2026-12-05-ci-freeze"
 }

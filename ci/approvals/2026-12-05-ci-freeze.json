@@ -1,0 +1,18 @@
+{
+  "id": "2026-12-05-ci-freeze",
+  "kinds": ["baseline-relax", "rules-change"],
+  "author": "agent",
+  "approvedBy": "user",
+  "approvedAt": "2026-12-05",
+  "expires": "2027-06-05",
+  "paths": ["ci/baselines/complexity.json"],
+  "frozenMain": "46ca30686a2454260575f9ccf0dd2f0cc5e00434",
+  "raised": {
+    "src/client/conversation/style.ts": { "fileLines": [797, 868] },
+    "src/client/locale-en.ts": { "fileLines": [529, 543] },
+    "src/client/locale-zh.ts": { "fileLines": [529, 543] },
+    "src/client/stage.ts": { "fileLines": [518, 530] },
+    "src/host/conversation/rea-mount.ts": { "fileLines": [386, 414], "functionLines": [43, 54], "cyclomatic": [11, 13] }
+  },
+  "reason": "按用户指令「先冻结 ci；main 保持当前最新版本」：把复杂度基线抬到 46ca306 的实测快照（仅 5 个文件、6 条记录），使 full 门禁回到 18/18，冻结期以该快照为上限。冻结本身不隐藏新增——fresh 机制仍对任何新越界报错；解冻后按只降不升逐条回落。"
+}
