@@ -24,9 +24,11 @@ test('非法值被忽略：非字符串、空白、超长', () => {
   assert.equal(relay.take('c1'), undefined)
 })
 
-test('新会话空 id 的档位可被首次带 id 的回合取走', () => {
+test('空 id 的档位只给空 id 回合：带 id 的会话不能冒领', () => {
   const relay = new EffortRelay()
   relay.remember(undefined, 'medium')
-  assert.equal(relay.take('assigned-id'), 'medium')
+  // P36：曾经"回落到任意会话"，导致并发会话互相冒领档位；现在只按精确键取。
   assert.equal(relay.take('assigned-id'), undefined)
+  assert.equal(relay.take(undefined), 'medium')
+  assert.equal(relay.take(undefined), undefined)
 })

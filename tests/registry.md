@@ -96,6 +96,11 @@
 | `src/host/conversation` | unit | node | `tests/unit/skill-catalog.test.mjs` | fast, isolated |
 | `src/host/conversation` | unit | node | `tests/unit/design-skills.test.mjs` | fast, tmpdir |
 | `src/host/conversation` | unit | node | `tests/unit/effort-relay.test.mjs` | fast, isolated |
+| `src/host/conversation` | unit | node | `tests/unit/effort-relay-scope.test.mjs` | fast, isolated |
+| `src/host/conversation` | integration | node | `tests/integration/rea-effort-stale.test.mjs` | fast, fake-ctx, tmpdir |
+| `src/host/conversation` | integration | node | `tests/integration/chat-budget.test.mjs` | fast, fake-ctx, tmpdir |
+| `src/client` | unit | node | `tests/unit/client-locale-parity.test.mjs` | fast, isolated |
+| `src/client/conversation` | unit | node | `tests/unit/conversation-style-shards.test.mjs` | fast, isolated |
 | `scripts/vendor-drawai` | unit | node | `tests/ci/vendor-drawai.test.mjs` | fast, isolated |
 | `src/host` | integration | node | `tests/integration/canvas-drawai-api.test.mjs` | fast, tmpdir |
 | `src/client/canvas` | unit | node | `tests/unit/canvas-save.test.mjs` | fast, isolated |

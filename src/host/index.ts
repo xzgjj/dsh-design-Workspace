@@ -104,7 +104,7 @@ export { PRESET_ID, PRESET_TOOLS, PRESET_FILE, presetDefinition, presetOrder, re
 export { DESIGN_PERSONA }
 export { readModelProviders } from './conversation/model-catalog.js'
 export { mountDesignSkills, createDesignSkillProvider } from './conversation/design-skills.js'
-export { EffortRelay } from './conversation/rea-mount.js'
+export { EffortRelay } from './conversation/effort-relay.js'
 export { DEFAULT_SETTINGS, normalizeSettings, cloneSettings } from '../shared/settings.js'
 export type { PluginSettings } from '../shared/settings.js'
 export { BridgeService } from './bridge/service.js'
@@ -183,6 +183,7 @@ export function createDataApp(
   const library = new LibraryService(dataDir)
   const model = {
     llm: host.get('llm') as LlmLike | undefined,
+    ...(options.maxTokens === undefined ? {} : { maxTokens: options.maxTokens }),
     selection: (): { provider: string; model: string } | null => {
       try {
         const service = host.get('agentDefaultModel') as { currentSelection?: () => { provider: string; model: string } | null } | undefined

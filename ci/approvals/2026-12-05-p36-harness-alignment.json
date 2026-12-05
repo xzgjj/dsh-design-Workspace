@@ -1,0 +1,17 @@
+{
+  "id": "2026-12-05-p36-harness-alignment",
+  "kinds": ["rules-change", "test-change", "baseline-relax"],
+  "author": "agent",
+  "approvedBy": "user",
+  "approvedAt": "2026-12-05",
+  "expires": "2027-06-05",
+  "paths": [
+    "tests/registry.md",
+    "tests/unit/new-project-panel.test.mjs",
+    "tests/unit/effort-relay.test.mjs",
+    "ci/protected-tests.json",
+    "ci/baselines/complexity.json",
+    "ci/baselines/code-duplication.json"
+  ],
+  "reason": "P36 对齐 Harness 机制并还复杂度冻结债：locale/style/stage/rea-mount 拆分后基线只能下调，需要重写 complexity 基线；拆分把两条按文件名断言源码的测试改成按客户端源码全集断言（语义不变，只是不再绑文件位置），effort-relay 的空 id 回落语义按新不变式修正（原来任意会话可冒领档位），registry 登记 5 个新测试。用户本轮要求“逐一核查问题、对齐机制后调整并测试、每阶段补单测并跑 CI”，并明确“其他不构成风险的一律默认批准”，按既有审批格式记录。"
+}

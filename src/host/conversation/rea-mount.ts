@@ -41,6 +41,7 @@ import { asSubagentService, interruptSubagent, listSubagents } from '../../vendo
 import { modelAttrs, redactAttrs, type TraceAttrs } from '../../shared/trace.js'
 import type { TraceRecorder } from '../trace/recorder.js'
 import { inspectDirectory as inspectDir, STAT_TIMEOUT_MS, withTimeout } from './directory.js'
+import { EffortRelay } from './effort-relay.js'
 import { sseResponse } from './sse-response.js'
 
 const runFile = promisify(execFile)
@@ -48,7 +49,7 @@ const runFile = promisify(execFile)
 /** 宿主能给 rea 依赖面提供的东西；全部可选，缺失即降级。 */
 export interface ReaHostDeps {
   dataDir: string
-  /** 单步输出预算；省略时由 vendor 用 8192 的默认值。 */
+  /** 单步输出预算；省略时交给 Harness 用所选模型自己的上限（DeepSeek 256k）。 */
   maxTokens?: number | undefined
   llm?: LlmLike | undefined
   selection?: (() => { provider: string; model: string } | null) | undefined
@@ -70,50 +71,7 @@ type StreamRequest = Parameters<RouteDeps['chatStream']>[0]
 /** 模型选择器缺省时返回 null，调用方据此报 NO_MODEL 而不是假装有默认模型。 */
 type Selection = () => { provider: string; model: string } | null
 
-/**
- * 思考档中继（reasoning effort relay）。
- *
- * vendor 的 `parseChatRequest` 只认 `model.provider/model`，不解析
- * `reasoningEffort`；而 `AgentRunInput` 支持该字段。挂载层在转发前把请求体里的
- * 档位记在会话上，组装回合时取走一次，既不修改 vendor，也不把它变成全局状态。
- *
- * 键是 conversationId；新会话用空串占位，宿主分配 id 之前只有一条待跑回合。
- */
-export class EffortRelay {
-  private readonly pending = new Map<string, string>()
-
-  /** 记下一次档位；非字符串、空白或过长一律忽略。 */
-  remember(conversationId: unknown, effort: unknown): void {
-    if (typeof effort !== 'string') return
-    const value = effort.trim()
-    if (value === '' || value.length > 32) return
-    const key = typeof conversationId === 'string' ? conversationId : ''
-    this.pending.set(key, value)
-  }
-
-  /** 取走并清除；没有则返回 undefined。 */
-  take(conversationId: string | undefined): string | undefined {
-    const key = conversationId ?? ''
-    let value = this.pending.get(key)
-    let used = key
-    // 新会话在宿主分配 id 之前用空串占位；首轮取不到时回落到它一次。
-    if (value === undefined && key !== '') {
-      value = this.pending.get('')
-      used = ''
-    }
-    if (value !== undefined) this.pending.delete(used)
-    return value
-  }
-
-  /** 丢弃某个会话的待用档位；回合根本没跑起来时用，避免串到下一轮。 */
-  forget(conversationId: unknown): void {
-    const key = typeof conversationId === 'string' ? conversationId : ''
-    this.pending.delete(key)
-    if (key !== '') this.pending.delete('')
-  }
-}
-
-/** 进程内中继：一个挂载实例一份，避免跨插件共享。 */
+/** 进程内中继：一个挂载实例一份，避免跨插件共享。中继类单独成模块（`effort-relay.ts`）。 */
 const EFFORT_RELAY = new EffortRelay()
 
 /** 把可选项拼进 Agent 回合入参；缺省字段不写，让 vendor 走自己的默认。 */
@@ -181,12 +139,18 @@ async function traced<T>(
  */
 async function streamTurn(deps: ReaHostDeps, agents: AgentFactoryLike | undefined, selection: Selection, request: StreamRequest, hooks: StreamHooks): Promise<ChatResponse> {
   const route = request.model ?? selection()
-  if (request.mode === 'annotate' || agents === undefined) {
-    return traced(deps.trace, 'rea.chat', route, () => runChat({ llm: deps.llm, selection }, request, hooks), turnUsage)
-  }
   const conversationId = hooks.conversationId ?? request.conversationId
-  if (conversationId === undefined) throw new ReaError(ERROR_CODES.INVALID_REQUEST, 'conversationId is required')
+  // 档位在任何一条流式路径上都取走一次：批注 / 无 agent 时不消费就没有意义，
+  // 留在表里会被同一会话的下一轮冒领（P5 的残余路径）。
   const effort = EFFORT_RELAY.take(conversationId)
+  if (request.mode === 'annotate' || agents === undefined) {
+    return traced(deps.trace, 'rea.chat', route, () => runChat({
+      llm: deps.llm,
+      selection,
+      ...(deps.maxTokens === undefined ? {} : { maxTokens: deps.maxTokens }),
+    }, request, hooks), turnUsage)
+  }
+  if (conversationId === undefined) throw new ReaError(ERROR_CODES.INVALID_REQUEST, 'conversationId is required')
   return traced(deps.trace, 'rea.agent', route, () => runAgentTurn(agents, {
     ...agentTurnInput(conversationId, request, hooks, route, effort),
     ...(deps.maxTokens === undefined ? {} : { maxTokens: deps.maxTokens }),
@@ -225,7 +189,11 @@ export function createReaDeps(deps: ReaHostDeps): RouteDeps {
     targetInfo: async (path: string): Promise<TargetInfo> => {
       throw new ReaError(ERROR_CODES.INVALID_TARGET, `not a design target: ${path}`)
     },
-    chat: request => runChat({ llm: deps.llm, selection }, request),
+    chat: request => runChat({
+      llm: deps.llm,
+      selection,
+      ...(deps.maxTokens === undefined ? {} : { maxTokens: deps.maxTokens }),
+    }, request),
     chatStream: (request, hooks) => streamTurn(deps, agents, selection, request, hooks),
     cancelChat: conversationId => cancelAgentTurn(conversationId),
     history: store,
@@ -318,16 +286,20 @@ export function mountReaRoutes(app: Hono, routeDeps: RouteDeps): void {
       ? String((read.body as { conversationId: string }).conversationId)
       : ''
     const isChatStream = target.startsWith('/rea/api/chat/stream')
+    let streamed = false
     try {
       // 思考档只对真正跑 agent 的流式回合有意义；在转发前记下，避免 vendor 丢字段。
+      // 批注回合走 `deps.chat`（不跑 agent），记下来只会变成下一轮的幽灵档位。
       if (suffix.startsWith('/chat/stream')) {
         const body = read.body
         if (typeof body === 'object' && body !== null && !Array.isArray(body)) {
           const record = body as Record<string, unknown>
-          EFFORT_RELAY.remember(record.conversationId, record.reasoningEffort)
+          if (record.mode !== 'annotate') EFFORT_RELAY.remember(record.conversationId, record.reasoningEffort)
         }
       }
-      return await forwardRoute(context, target, read.body, turnController, transportController, routeDeps)
+      const response = await forwardRoute(context, target, read.body, turnController, transportController, routeDeps)
+      streamed = response.headers.get('content-type')?.startsWith('text/event-stream') ?? false
+      return response
     } catch (error) {
       // 回合没跑起来，档位不能留到下一轮。
       if (isChatStream) EFFORT_RELAY.forget(relayKey)
@@ -336,8 +308,9 @@ export function mountReaRoutes(app: Hono, routeDeps: RouteDeps): void {
     } finally {
       context.req.raw.signal.removeEventListener('abort', abortTransport)
       // 流式回合的取用发生在 SSE 生成器里（转发只负责把流交出去），这里提前取走
-      // 会让思考档永远传不到 agent；只有确定不会跑 agent 的路径才清。
-      if (!isChatStream) EFFORT_RELAY.take(relayKey)
+      // 会让思考档永远传不到 agent。只有"确定不会有生成器接手"的路径才清：
+      // 非流式路由，以及本该出流却回了 JSON（参数校验失败、会话不存在等）。
+      if (!isChatStream || !streamed) EFFORT_RELAY.take(relayKey)
     }
   })
 }

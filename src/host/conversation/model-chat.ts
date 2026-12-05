@@ -39,6 +39,8 @@ export interface LlmLike {
 export interface ModelDeps {
   llm?: LlmLike
   selection: () => { provider: string; model: string } | null
+  /** 单步输出预算；缺省交给模型适配器自己的上限（DeepSeek 256k），不再写死小额度。 */
+  maxTokens?: number
   /** 旁路追踪；缺省不记录，不影响调用。 */
   trace?: TraceRecorder
 }
@@ -105,17 +107,26 @@ function userBlock(request: ChatRequest): string {
   return lines.join('\n')
 }
 
-async function streamOnce(
-  deps: ModelDeps,
+/**
+ * 计划那一枪的预算：输出是结构化 JSON（标题 + 大纲 + ops），按最大页数留够即可。
+ * 与正文预算分开，避免长正文把计划挤掉、或计划吃掉正文额度。
+ */
+const PLAN_MAX_TOKENS = 900
+
+async function streamOnce(  deps: ModelDeps,
   system: string,
   user: string,
-  maxTokens: number,
+  maxTokens: number | undefined,
   hooks: ChatHooks,
   onUsage?: (usage: LlmChunk['usage']) => void,
   traceName = 'chat.reply',
 ): Promise<string> {
   const route = requireRoute(deps)
-  const prepared = await (deps.llm as LlmLike).prepareCall({ ...route, maxTokens }, hooks.signal, controls => controls)
+  const prepared = await (deps.llm as LlmLike).prepareCall(
+    { ...route, ...(maxTokens === undefined ? {} : { maxTokens }) },
+    hooks.signal,
+    controls => controls,
+  )
   const started = Date.now()
   const span = deps.trace?.span({ kind: 'model', name: traceName, attrs: modelAttrs(route) })
   let usage: LlmChunk['usage']
@@ -199,7 +210,7 @@ async function readReply(
  onUsage: (usage: LlmChunk['usage']) => void,
 ): Promise<{ reply: string; canceled: boolean }> {
  try {
-  const reply = await streamOnce(deps, DESIGN_SYSTEM, userBlock(request), 2400, hooks, onUsage)
+  const reply = await streamOnce(deps, DESIGN_SYSTEM, userBlock(request), deps.maxTokens, hooks, onUsage)
   return { reply, canceled: hooks.signal.aborted && reply.trim() === '' }
  } catch (error) {
   if (hooks.signal.aborted) return { reply: '', canceled: true }
@@ -214,7 +225,7 @@ async function readPlan(
 ): Promise<{ plan: PlanView | null; canceled: boolean }> {
  if (hooks.signal.aborted || !shouldPlan(request.message)) return { plan: null, canceled: hooks.signal.aborted }
  try {
-  const raw = await streamOnce(deps, PLAN_SYSTEM, userBlock(request), 900, { signal: hooks.signal }, undefined, 'chat.plan')
+  const raw = await streamOnce(deps, PLAN_SYSTEM, userBlock(request), PLAN_MAX_TOKENS, { signal: hooks.signal }, undefined, 'chat.plan')
   return { plan: parsePlan(raw, deps.selection()?.model ?? ''), canceled: false }
  } catch (error) {
   if (hooks.signal.aborted) return { plan: null, canceled: true }
