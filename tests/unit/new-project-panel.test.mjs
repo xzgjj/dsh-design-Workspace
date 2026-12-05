@@ -6,9 +6,25 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const BUNDLE = new URL('../../lib/client.js', import.meta.url)
+
+/**
+ * 客户端源码合并视图。
+ *
+ * 断言关心的是"这段文本在客户端源码里存在"，不是"它在哪一个文件里"：
+ * 模块按 400 行门限拆分（locale-zh、stage 都拆过），写死文件名的断言会误报。
+ */
+async function readClientSources() {
+  const root = fileURLToPath(new URL('../../src/client/', import.meta.url))
+  const names = await readdir(root, { recursive: true })
+  const files = names.filter(name => name.endsWith('.ts'))
+  const contents = await Promise.all(files.map(name => readFile(join(root, name), 'utf8')))
+  return contents.join('\n')
+}
 
 /** 取第一条规则体；选择器含属性时手动转义。 */
 function rule(css, selector) {
@@ -76,7 +92,7 @@ test('提示只出现一处：文案不再重复两次', async () => {
 })
 
 test('来源文案缩成三个短词，分段控件不再撑出两行', async () => {
-  const zh = await readFile(new URL('../../src/client/locale-zh.ts', import.meta.url), 'utf8')
+  const zh = await readClientSources()
   assert.match(zh, /'new\.tab\.blueprint': '蓝图'/, '第一段是「蓝图」')
   assert.match(zh, /'new\.tab\.import': '导入'/, '第二段是「导入」')
   assert.match(zh, /'new\.tab\.pptx': '旧演进'/, '第三段是「旧演进」')
@@ -86,7 +102,7 @@ test('导入与旧演进都给真文件选择器：拖拽区 + 原生选择 + �
   const css = await readFile(BUNDLE, 'utf8')
   const src = await readFile(new URL('../../src/client/new-project.ts', import.meta.url), 'utf8')
   const parts = await readFile(new URL('../../src/client/new-project-parts.ts', import.meta.url), 'utf8')
-  const zh = await readFile(new URL('../../src/client/locale-zh.ts', import.meta.url), 'utf8')
+  const zh = await readClientSources()
   assert.match(src, /createFilePick/, '面板要引用文件选择组件')
   assert.match(parts, /createFilePick/, '文件选择是独立组件')
   assert.match(parts, /type: 'file'/, '必须有原生 file input')
@@ -133,7 +149,7 @@ test('三组目录接引擎全量：场景 20、范本 8、主题 24，且每组
 
 test('目录用 getter 注入：异步到位后不必重挂表单，也不会一直显示 0 套', async () => {
   const src = await readFile(new URL('../../src/client/new-project.ts', import.meta.url), 'utf8')
-  const stage = await readFile(new URL('../../src/client/stage.ts', import.meta.url), 'utf8')
+  const stage = await readClientSources()
   assert.match(src, /typeof deps\.styles === 'function'/, '面板每次渲染都要重新取目录')
   assert.match(stage, /styles: \(\) => catalogRef\.current/, '工位把最新目录通过 getter 交给面板')
 })
