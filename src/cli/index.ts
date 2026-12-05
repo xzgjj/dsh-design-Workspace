@@ -118,7 +118,7 @@ async function main(argv: string[]): Promise<number> {
   const dataDir = argv[1] ?? resolveConfig(undefined).dataDir
   const dshHome = resolveDshHome()
   if (!COMMANDS.includes(command)) {
-    console.error(`未知命令：${command}；可用：${COMMANDS.join(' / ')}`) // ci-allow: CLI 错误输出
+    console.error(`未知命令：${command}；可用：${COMMANDS.join(' / ')} / trace / ppt01 / bridge`) // ci-allow: CLI 错误输出
     return 2
   }
   return runCommand(command, dataDir, dshHome)
